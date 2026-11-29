@@ -49,5 +49,11 @@ namespace ZombieCityCleaner.Player
         [Tooltip("A largura do quadril na altura do cinto, de um lado.")]
         public float ladoDoQuadril = 0.18f;
         public float topoDaCabeca = 1.81f;
+
+        // (29/11/2026, a etapa 4 do Mixamo) os movimentos tocados pelo código (girar no lugar, agachar, a proteção baixa)
+        void Awake()
+        {
+            if (animador != null && !animador.TryGetComponent<MovimentosDoCorpo>(out _)) animador.gameObject.AddComponent<MovimentosDoCorpo>();
+        }
     }
 }

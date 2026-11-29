@@ -294,6 +294,14 @@ namespace ZombieCityCleaner.Sobreviventes
             if (corpo != null && corpo.naMao != null) foreach (var a in corpo.naMao) if (a != null) a.SetActive(false);
             var capsula = GetComponent<CapsuleCollider>();
             if (capsula != null) capsula.enabled = false;
+            // (29/11/2026, a etapa 3 do Mixamo) a morte animada pelo lado do empurrão, e o boneco com física no fim, já
+            // deitado (Player/MorteDoCorpo.cs); quem já chegou morto, ou sem espaço para cair, desaba na hora como antes
+            if (!ja && corpo != null && corpo.animador != null)
+            {
+                var morte = Player.MorteDoCorpo.De(corpo.animador);
+                if (morte != null && morte.Tocar(Player.MorteDoCorpo.LadoDoGolpe(corpo.animador.transform, _empurrao.Value), false, () => Desmoronar(true)))
+                    return;
+            }
             Desmoronar(ja);
         }
 

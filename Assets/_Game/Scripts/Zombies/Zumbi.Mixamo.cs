@@ -25,6 +25,8 @@ namespace ZombieCityCleaner.Zombies
         /// <summary>O "Pernas" com as do Mixamo por cima: rastejando e mordendo (8), o Brutamonte girando no lugar (9).</summary>
         int PernasComOMixamo(int pernas)
         {
+            int devorar = PernasDoDevorar(pernas);   // (29/11/2026: descendo, comendo e levantando do corpo, Zumbi.Devorar.cs)
+            if (devorar >= 0) return devorar;
             if (pernas == 4 && Time.time < _mordendoAte && animador.HasState(0, MordendoNoChaoId)) return PernasMordendo;
             if (pernas == 7 && tipo == TipoDeZumbi.Brutamonte && FaseBruto == FaseDoBruto.Procurando && Velocidade < 0.15f
                 && animador.HasState(0, VirandoNoLugarId)) return PernasVirando;

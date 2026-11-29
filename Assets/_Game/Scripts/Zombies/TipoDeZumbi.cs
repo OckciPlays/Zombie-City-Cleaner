@@ -119,5 +119,14 @@ namespace ZombieCityCleaner.Zombies
         [Tooltip("Sem ninguém a menos disto (m) por este tempo (s), ele volta para a terra (guardando a vida).")]
         public float voltaParaATerra = 120f;
         public float tempoSemNinguem = 60f;
+        // (29/11/2026, a etapa 2 do plano do Mixamo: Zumbi.Brutamonte.Mixamo.cs)
+        [Tooltip("O salto no lugar do avanço: a chance (de 0 a 1) e a distância do ponto em que ele salta (m, do mínimo ao máximo). Ele cai com o golpe no chão mais forte da fúria (×1,35).")]
+        public float chanceDoSalto = 0.5f;
+        public float saltoMinimo = 5f;
+        public float saltoMaximo = 12f;
+        [Tooltip("O tapa em quem encosta nele (procurando ou cansado, na frente): até onde ele sente (m), o dano e o empurrão (m/s).")]
+        public float alcanceDoTapa = 2.2f;
+        public float danoDoTapa = 30f;
+        public float empurraoDoTapa = 7f;
     }
 }

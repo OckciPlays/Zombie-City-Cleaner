@@ -92,6 +92,13 @@ namespace ZombieCityCleaner.UI
                 Avisar("O Brutamonte mais perto (até 40 m) vira para você e bate no chão com os dois punhos, três vezes, onde está.");
             }
             y += 30 * u;
+            // (29/11/2026, a etapa 2 do Mixamo) o salto do Brutamonte agora, para testar sem esperar o sorteio
+            if (GUI.Button(new Rect(x, y, meio, 26 * u), "Salto do Brutamonte", BotaoQueCabe("Salto do Brutamonte", meio)))
+            {
+                SaltoDoBrutamonteRpc();
+                Avisar("O Brutamonte mais perto (até 40 m) salta em você (até 12 m na sua direção) e cai com o golpe no chão.");
+            }
+            y += 30 * u;
             if (GUI.Button(new Rect(x, y, w, 26 * u), "Horda de 8 vindo atrás de mim", _botao))
             {
                 HordaRpc(8);
@@ -214,6 +221,24 @@ namespace ZombieCityCleaner.UI
                 if (d < menor) { menor = d; melhor = z; }
             }
             if (melhor != null) melhor.FuriaAgora(transform.position);
+        }
+
+        // (29/11/2026) o salto do Brutamonte mais perto (até 40 m) em quem pediu
+        [Rpc(SendTo.Server)]
+        void SaltoDoBrutamonteRpc(RpcParams parametros = default)
+        {
+            var zm = ZombieManager.Instancia;
+            if (!Aceita(parametros) || zm == null) return;
+            Zumbi melhor = null;
+            float menor = 40f * 40f;
+            foreach (var z in zm.Ativos)
+            {
+                if (z == null || z.Morto || z.tipo != TipoDeZumbi.Brutamonte) continue;
+                float d = (z.transform.position - transform.position).sqrMagnitude;
+                if (d < menor) { menor = d; melhor = z; }
+            }
+            if (melhor == null) Debug.Log("[Brutamonte] Nenhum Brutamonte a até 40 m para o salto.");
+            else if (!melhor.SaltarAgora(transform.position)) Debug.Log("[Brutamonte] O salto não deu (brotando, sem o estado no controlador ou uma parede no caminho).");
         }
 
         // arranca a coxa (a perna inteira) de um lado sorteado do zumbi de pé, com as duas pernas, mais perto (até 25 m)

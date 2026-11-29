@@ -258,9 +258,7 @@ namespace ZombieCityCleaner.World
                 var c = GUI.color;
                 GUI.color = new Color(0.85f, 0.18f, 0.14f, a);
                 GUI.Label(new Rect(0, Screen.height * 0.38f, Screen.width, 80 * u), "A FUGA FALHOU", _grande);
-                GUI.color = new Color(1f, 1f, 1f, a);
-                GUI.Label(new Rect(Screen.width * 0.25f, Screen.height * 0.38f + 84 * u, Screen.width * 0.5f, 30 * u),
-                          "Alguém não conseguiu. A noite recomeça na casa.", new GUIStyle(_texto) { alignment = TextAnchor.MiddleCenter });
+                // (29/11/2026, a pedido: só o título; "Alguém não conseguiu. A noite recomeça na casa." saiu)
                 GUI.color = c;
                 return;
             }

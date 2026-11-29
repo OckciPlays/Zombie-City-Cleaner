@@ -30,7 +30,7 @@ namespace ZombieCityCleaner.Zombies
         // amanhecer, indo para um abrigo do sol (Zumbi.Sol.cs); Esquivando: pulando para fora do facho de uma lanterna ou
         // de um farol (Zumbi.Luz.cs). O estado vai pela rede em 4 bits (até 15).
         // (o estado vai em 4 bits na rede: até 15. SemComando, 07/11/2026: Zumbi.SemComando.cs)
-        public enum Estado : byte { Parado, Vagando, Investigando, Procurando, Perseguindo, Atacando, Morto, Fugindo, Petrificado, Abrigando, Esquivando, SemComando }
+        public enum Estado : byte { Parado, Vagando, Investigando, Procurando, Perseguindo, Atacando, Morto, Fugindo, Petrificado, Abrigando, Esquivando, SemComando, Devorando }   // (Devorando, 29/11/2026: Zumbi.Devorar.cs; vão 4 bits pela rede, até 15)
         public enum Nivel : byte { Perto, Medio, Longe }
 
         public const int CamadaZumbi = 7;
@@ -212,6 +212,7 @@ namespace ZombieCityCleaner.Zombies
                 AnimarChefe(dt);   // a "Velocidade" do controlador dele (Zumbi.Chefes.cs)
                 return;
             }
+            MudancasDoEstado();   // (29/11/2026: o alerta e o devorar, Zumbi.Devorar.cs)
             float alvo = Atual == Estado.Atacando || Morto ? 0f : Velocidade;
             _velAnimacao = Mathf.Lerp(_velAnimacao, alvo, 1f - Mathf.Exp(-8f * dt));
             if (animador.enabled) animador.SetFloat(SpeedId, _velAnimacao);
@@ -468,6 +469,7 @@ namespace ZombieCityCleaner.Zombies
             _alvo = null; _alerta = 0f; _girando = false; _engajadoAte = 0f; _golpeEm = 0f; _ameacadoAte = 0f; _feridoAte = 0f; _temCerco = false; _noAlcanceDesde = -1f; ZerarLuz();
             CacaQuemRecebe = false;   // a cópia que volta ao pool não caça mais ninguém (04/11/2026)
             _danoNoCorpo = 0f; SemCabeca = false; _parteDaMorte = 0; DirecaoDaMorte = 0f; _arremessado = false;
+            _corpoComido = null; _levantandoAte = -99f; _devorarDesde = -99f; _seguraLevantando = false; _estadoVisto = Estado.Parado; _comeOPonto = false; _jaComendo = false; _acordaCom = AcordaCom;   // (29/11/2026, o devorar)
             for (int i = 0; i < _vidaDosMembros.Length; i++) _vidaDosMembros[i] = _m != null ? VidaDoMembro : 3f;
             ZerarEspecial();
             if (Cortes != 0 || estavaSemCabeca)
@@ -615,6 +617,7 @@ namespace ZombieCityCleaner.Zombies
                 PensarLong(agora);   // fica longe e cospe (Zumbi.Long.cs)
                 return;
             }
+            if (PensarNoDevorar(agora, a)) return;   // (29/11/2026: o Oco comendo um corpo, e levantando dele: Zumbi.Devorar.cs)
             if (NivelAtual == Nivel.Perto && Atual != Estado.Perseguindo && Atual != Estado.Atacando) Perceber(agora, dt, a);
             switch (Atual)
             {
@@ -1113,6 +1116,7 @@ namespace ZombieCityCleaner.Zombies
             if (primeira) _pedraVista = Pedra;
             bool eraPedra = Petrificado;
             bool ficouSemComando = estado == Estado.SemComando && !_semComando;
+            if (primeira && estado == Estado.Devorando) _jaComendo = true;   // (29/11/2026: visto pela primeira vez comendo, já comendo)
             Atual = estado;
             if (ficouSemComando)
             {

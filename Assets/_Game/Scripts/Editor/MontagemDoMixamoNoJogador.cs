@@ -44,7 +44,8 @@ namespace ZombieCityCleaner.EditorTools
         // os que andam em laço (os outros tocam uma vez)
         static bool EmLaco(string nome) =>
             nome.StartsWith("Strafe_Andar") || nome.StartsWith("Strafe_Correr") || nome == "Andar_Tras" || nome.StartsWith("Agachado_")
-            || nome == "Rifle_Parado" || nome.StartsWith("Rifle_Strafe") || nome == "Rifle_Andar_Tras" || nome.StartsWith("Rifle_Agachado_");
+            || nome == "Rifle_Parado" || nome.StartsWith("Rifle_Strafe") || nome == "Rifle_Andar_Tras" || nome.StartsWith("Rifle_Agachado_")
+            || nome.StartsWith("Girar_");   // (29/11/2026: os passos do girar no lugar)
 
         [MenuItem("Zombie City Cleaner/Jogador/Pôr as animações do Mixamo no jogador")]
         public static void Montar()
@@ -61,11 +62,13 @@ namespace ZombieCityCleaner.EditorTools
             }
             Importar();
             int n = CopiarOsClipes();
+            MortesNoResources();   // (29/11/2026, a etapa 3: as mortes do corpo, Player/MorteDoCorpo.cs)
             MontagemDoPuloParado.Compor();   // (28/11/2026) o Subir_Caixa emendado no pulo de duas mãos
             PorOPuloNoControlador();
             // a locomoção com a direção: de lado e de costas (MontagemDasArmas.ArvoreComDirecao)
             MontagemDasArmas.PorOAbaixarNoControlador();
             TrasDasArmasLongas();
+            MontagemDosMovimentosDoCorpo.Por();   // (29/11/2026, a etapa 4: girar no lugar, agachar, a proteção baixa)
             Debug.Log($"[Mixamo] {n} animações do Mixamo no jogador ({Pasta}); o pulo da janela é o {ClipeDoPulo}; a locomoção anda de lado e de costas.");
         }
 
@@ -160,6 +163,29 @@ namespace ZombieCityCleaner.EditorTools
             return n;
         }
 
+        /// <summary>
+        /// (29/11/2026, a etapa 3 do Mixamo) As mortes do corpo num asset do Resources ("MortesDoCorpo"), que o
+        /// <see cref="Player.MorteDoCorpo"/> acha no jogo: a de frente, a de costas, a pela direita e a pela esquerda (a da
+        /// direita espelhada no Blender: retarget.py, o modo "-espelho").
+        /// </summary>
+        [MenuItem("Zombie City Cleaner/Jogador/Pôr as mortes do Mixamo no Resources")]
+        public static void MortesNoResources()
+        {
+            const string caminho = "Assets/_Game/Resources/" + Player.MortesDoCorpo.NoResources + ".asset";
+            var m = AssetDatabase.LoadAssetAtPath<Player.MortesDoCorpo>(caminho);
+            bool nova = m == null;
+            if (nova) m = ScriptableObject.CreateInstance<Player.MortesDoCorpo>();
+            AnimationClip Clipe(string nome) => AssetDatabase.LoadAssetAtPath<AnimationClip>($"{Pasta}/{nome}.anim");
+            m.frente = Clipe("Morte_Frente");
+            m.costas = Clipe("Morte_Costas");
+            m.direita = Clipe("Morte_Direita");
+            m.esquerda = Clipe("Morte_Esquerda");
+            if (nova) AssetDatabase.CreateAsset(m, caminho);
+            else EditorUtility.SetDirty(m);
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[Mixamo] As mortes do corpo ({caminho}): frente {(m.frente != null)}, costas {(m.costas != null)}, direita {(m.direita != null)}, esquerda {(m.esquerda != null)}.");
+        }
+
         static bool Constante(AnimationCurve curva)
         {
             if (curva == null || curva.length == 0) return true;
@@ -180,16 +206,26 @@ namespace ZombieCityCleaner.EditorTools
         {
             var comum = Clipe("Andar_Tras");
             var rifle = Clipe("Rifle_Andar_Tras");
+            // (29/11/2026, a etapa 4) parado com a arma longa: as pernas e o quadril do "Rifle Aiming Idle" (os pés abertos)
+            // no lugar do "Parado" do corpo (do peito para cima manda a camada dos braços, com a arma)
+            var paradoComRifle = Clipe("Rifle_Parado");
             if (comum == null || rifle == null) return;
             for (int p = 0; p < Player.Personagens.Modelos.Length; p++)
                 foreach (var arma in ArmasLongas)
                 {
                     var ov = AssetDatabase.LoadAssetAtPath<AnimatorOverrideController>(MontagemDasArmas.ControladorTPDoPersonagem(p, (int)arma));
                     if (ov == null) continue;
-                    ov.ApplyOverrides(new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<AnimationClip, AnimationClip>>
+                    var trocas = new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<AnimationClip, AnimationClip>>(ov.overridesCount);
+                    ov.GetOverrides(trocas);
+                    for (int k = 0; k < trocas.Count; k++)
                     {
-                        new System.Collections.Generic.KeyValuePair<AnimationClip, AnimationClip>(comum, rifle),
-                    });
+                        var chave = trocas[k].Key;
+                        if (chave == null) continue;
+                        if (chave == comum) trocas[k] = new System.Collections.Generic.KeyValuePair<AnimationClip, AnimationClip>(chave, rifle);
+                        else if (chave.name == "Parado" && paradoComRifle != null)
+                            trocas[k] = new System.Collections.Generic.KeyValuePair<AnimationClip, AnimationClip>(chave, paradoComRifle);
+                    }
+                    ov.ApplyOverrides(trocas);
                     EditorUtility.SetDirty(ov);
                 }
             AssetDatabase.SaveAssets();

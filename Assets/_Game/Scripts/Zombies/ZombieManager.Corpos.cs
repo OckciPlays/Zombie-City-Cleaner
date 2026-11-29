@@ -79,7 +79,11 @@ namespace ZombieCityCleaner.Zombies
                 : new Vector2(velocidade.x, velocidade.z).magnitude > 2.2f ? CorpoDeZumbi.Morte.Correndo
                 : CorpoDeZumbi.Morte.Comum;
             if (arremessado) velocidade = direcao.normalized * arremesso.x + Vector3.up * arremesso.y;
-            livre.Cair(z.raizDoModelo, z.esqueleto, velocidade, semCabeca, parte, empurrao, cortes, z.MaterialDaPele, z.Pedra, false, jeito);
+            // (29/11/2026, a etapa 3 do Mixamo) a morte animada: o Oco inteiro na morte comum; o Brutamonte em qualquer uma
+            // que não o arremesse (o tiro no olho também). O corpo ainda confere se estava de pé e se a queda tem espaço
+            bool animar = !arremessado && !z.Desligou && z.Pedra < 0.5f && cortes == 0 && !semCabeca
+                          && (z.tipo == TipoDeZumbi.Brutamonte || jeito == CorpoDeZumbi.Morte.Comum);
+            livre.Cair(z.raizDoModelo, z.esqueleto, velocidade, semCabeca, parte, empurrao, cortes, z.MaterialDaPele, z.Pedra, false, jeito, animar);
         }
 
         /// <summary>
@@ -114,7 +118,7 @@ namespace ZombieCityCleaner.Zombies
             foreach (var lista in _corpos)
                 foreach (var c in lista)
                 {
-                    if (!c.emUso || c.vivo || c.NoTornado) continue;   // (rodando no tornado, ele espera: CorpoDeZumbi.Tornado.cs)
+                    if (!c.emUso || c.vivo || c.NoTornado || c.Animando) continue;   // (29/11/2026: tocando a morte, o tempo espera)   // (rodando no tornado, ele espera: CorpoDeZumbi.Tornado.cs)
                     float t = agora - c.caiuEm;
                     if (t > tempoDoCorpo)
                     {

@@ -141,14 +141,16 @@ namespace ZombieCityCleaner.World
 
         /// <summary>
         /// No anfitrião (a figura de um Oco acordou, <see cref="DiaZero.FiguraDeOco"/>): um Oco de verdade no lugar dela,
-        /// virado para quem chegou.
+        /// virado para quem chegou; ou (29/11/2026, o devorador: <paramref name="comendo"/>) já comendo o corpo, que ele só deixa
+        /// com um jogador a <see cref="DiaZero.FiguraDeOco.Acorda"/> m, um barulho ou o chamado de outro Oco (e se levanta dele).
         /// </summary>
-        public void NascerUmOcoNaFuga(Vector3 ponto, float yaw)
+        public void NascerUmOcoNaFuga(Vector3 ponto, float yaw, Vector3? comendo = null)
         {
             var zm = ZombieManager.Instancia;
             if (zm == null || !zm.IsSpawned) return;
             if (NavMesh.SamplePosition(ponto, out var hit, 3f, NavMesh.AllAreas)) ponto = hit.position;
-            zm.NascerEspecial(TipoDeZumbi.Oco, ponto, yaw);
+            var z = zm.NascerEspecial(TipoDeZumbi.Oco, ponto, yaw);
+            if (z != null && comendo.HasValue) z.ComerAqui(comendo.Value, DiaZero.FiguraDeOco.Acorda);
         }
 
         /// <summary>O meio do portão do bunker, no chão do pátio (no mundo). False sem o bunker.</summary>

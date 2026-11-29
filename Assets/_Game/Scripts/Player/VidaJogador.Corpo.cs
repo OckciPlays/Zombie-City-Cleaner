@@ -748,19 +748,14 @@ namespace ZombieCityCleaner.Player
 
         // ------------------------------------------------ no dono ------------------------------------------------
 
-        // no dono, no GolpeRpc: o aviso do que o golpe fez (a lesão nova primeiro, que é a pior notícia)
+        // no dono, no GolpeRpc: o que o golpe fez (o estalo do osso na fratura). (29/11/2026, a pedido: os avisos escritos das
+        // lesões saíram, "A cabeça está sangrando: só a bandagem estanca", "Quebrou o braço: ponha uma tala"...: o corpo no
+        // inventário e o HUD mostram)
         void AvisarDoGolpe(ParteDoCorpo parte, TipoDeGolpe tipo, Lesao nova, bool abriu)
         {
             if (!PartesDoCorpo.Valida(parte)) return;
             Golpeado?.Invoke(parte, tipo, nova, abriu);
             if (nova >= Lesao.Fratura) Efeitos.Som(SomDosCurativos.Estalo, transform.position + Vector3.up * 1f, 0.9f, false);
-            string texto = null;
-            var nome = PartesDoCorpo.NomeComArtigo(parte);
-            if (nova == Lesao.Entorse) texto = $"Torceu o tornozelo {(parte == ParteDoCorpo.PernaE ? "esquerdo" : "direito")}: ponha uma tala";
-            else if (nova == Lesao.Fratura) texto = $"Quebrou {nome}: ponha uma tala";
-            else if (nova == Lesao.Exposta) texto = $"Fratura exposta {PartesDoCorpo.NaParte(parte)}: estanque o sangue e ponha a tala";
-            else if (abriu) texto = $"{Maiuscula(nome)} está sangrando: só a bandagem estanca";
-            if (texto != null) InventarioJogador.AvisoLocal(texto);
         }
 
         // ------------------------------------------------ os testes (F1) ------------------------------------------------

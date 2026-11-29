@@ -45,6 +45,42 @@ Um tanque cego e surdo, que não liga para a luz nem para o sol.
   6. **Cansado:** 2 s com o olho abrindo devagar, e volta a procurar.
   - **Tonto:** batendo numa parede ou num carro no avanço, fica 4 s tonto, com o olho aberto. É a hora de mirar.
   - **Acertar o olho** enquanto ele procura, está cansado ou está tonto faz ele travar em quem atirou.
+- **As animações do mutante do Mixamo (29/11/2026, a etapa 2 do plano do Mixamo):**
+  - **O rugido:** travando e preparando, ele toca o começo do "Mutant Roaring" (o peito abrindo) no lugar do parado. O
+    tempo do preparo não muda.
+  - **O giro de 90°:** se o ponto onde viu o jogador está a mais de 60° da frente dele (quase sempre, porque o olho fica nas
+    costas), o preparo vira o giro. Para a direita é o "Mutant Right Turn 90"; para a esquerda, o mesmo clipe gravado
+    espelhado. Ele vira o ângulo inteiro nos 0,6 s do preparo, com o clipe no dobro do ritmo.
+  - **O salto ("Mutant Jump Attack"):**
+    - com o ponto de 5 a 12 m, metade das vezes ele salta em vez de avançar;
+    - ele agacha (0,6 s), voa em linha reta (até 1,53 s) e pousa 0,65 m antes do ponto, para as mãos baterem onde o jogador
+      estava;
+    - a batida (1,7 s) é o golpe no chão mais forte da fúria (×1,35: 54 no meio, até 1,8 m; um quarto na borda, a 4,5 m),
+      com a poeira, o estrondo e as barricadas caindo;
+    - depois, cansado (o clipe inteiro dura 3,7 s);
+    - com uma parede, um teto, um poste ou um tronco a menos de 0,6 m do caminho do voo (a 2,2 m de altura), ele
+      avança, como antes;
+    - no ar, ele passa por cima de carros e muros baixos (sai do NavMesh e volta no pouso).
+  - **O tapa ("Mutant Swiping"):** procurando ou cansado, quem chegar a 2,2 m na frente dele (75° para cada lado) leva o
+    tapa da mão esquerda, que acerta a 1,3 s: 30 de dano e um empurrão de 7 m/s. Ele é cego, mas sente. Vale para os
+    jogadores e os NPCs; depois, ele anda para onde sentiu e espera 1,5 s para outro tapa. No tapa o olho fica aberto.
+  - **Os músculos ("Mutant Flexing Muscles"):** depois de um golpe dele (o avanço, a fúria, o salto ou o tapa) que derrubou
+    um jogador, ele se exibe por 2 s, com o olho aberto (um tiro no olho corta a exibição e o faz travar).
+  - **Na rede:** o byte dele agora tem 4 bits de fase e 4 de vida (a barra em 16 degraus); a versão da rede subiu para 39.
+  - **F1, aba Zumbis, "Salto do Brutamonte":** o mais perto (até 40 m) salta em você.
+  - **Onde:** `Zombies/Zumbi.Brutamonte.Mixamo.cs`; os números novos em `AjustesDoBrutamonte` (`chanceDoSalto`,
+    `saltoMinimo`, `saltoMaximo`, `alcanceDoTapa`, `danoDoTapa`, `empurraoDoTapa`); os clipes gravados pelo menu
+    "Zombie City Cleaner/Zumbis/Gravar as animações do Mixamo (sem remontar)" (`Editor/MontagemDosZumbis.Mixamo.cs`).
+  - **O olho trava de verdade (bug achado no teste, consertado):** antes, quando o olho via alguém, ele já começava a
+    andar até a pessoa; andando, virava de frente para ela, e o olho, nas costas, a perdia antes de completar o 1 s. Quem
+    ficava parado atrás dele quase nunca era travado (e sem travar não há avanço, giro nem salto). Agora, vendo alguém, ele
+    fica parado e não gira até travar; só anda até o último lugar visto depois de perder a pessoa de vista. No teste, o
+    olho travou em 1,06 s em todas as vezes (de 100° a 155° da frente, a 15 m).
+  - **Testado no Play (29/11/2026, rodadas 2 a 7, `Trabalho-Claude/mixamo_bruto`):** o salto pelo F1 e 4 saltos de
+    verdade, todos pousando no ponto, com 54 de dano; o tapa com 30 de dano e o empurrão (1,45 m); o giro para a direita
+    (126° e 95°) e para a esquerda (134° e 155°), com o rugido no travar; os músculos por 2 s depois de derrubar o jogador e
+    o cansado depois deles; a fase na rede igual em 722 amostras; 0 erros.
+  - **Falta (a etapa 3):** a morte dele animada, com o corpo virando física no fim.
 - **Onde:**
   - `Zombies/Zumbi.Brutamonte.cs`;
   - os números estão em `AjustesDeZumbi` > `brutamonte` (`TipoDeZumbi.cs`);
@@ -150,6 +186,126 @@ A barricada, a cama e a fogueira já se montam com a sombra (feita em 31/10):
 3. R ou a roda giram; o clique esquerdo monta; o botão direito, G ou ESC desistem.
 
 Isso foi conferido no Play em 01/11: a sombra verde apareceu e o clique montou a fogueira acesa.
+
+## 8. As mortes animadas (29/11/2026, a etapa 3 do plano do Mixamo)
+
+Antes, o zumbi morto virava na hora o corpo com física, o jogador tombava duro 90° para trás e o NPC desabava com física.
+Agora cada um toca uma morte do Mixamo e só depois vira física (ou, no jogador, fica na última pose até renascer).
+
+- **Os Ocos:**
+  - **quando:** na morte comum, de pé e inteiros. O tiro na cabeça, o arremesso, a pedra, o que corria e o sem membro caem
+    como antes;
+  - **para que lado:** o tiro pela frente o derruba de costas ("Oco_Morte_Costas", 3 s); o tiro pelas costas, para a
+    frente ("Oco_Morte_Frente", 3,3 s);
+  - **o fim:** no último quadro, deitado, ele vira o corpo com física, parado ali;
+  - **onde:** é o próprio corpo que cai (`Zombies/CorpoDeZumbi.Morte.cs`). Os clipes são gravados em cada modelo pela
+    gravação do Mixamo e ligados nos prefabs `Corpo_<modelo>`.
+- **O Brutamonte:** a morte dele, de costas ("Bruta_Morte", 4,6 s), em qualquer tiro que não o arremesse (o tiro no olho
+  também).
+- **O jogador** (`Player/VidaJogador.Morte.cs`, `Player/MorteDoCorpo.cs`):
+  - **para que lado:** pelo golpe que matou. Golpe por trás, ou sem direção (fome, sede, infecção), cai para a frente;
+    pela direita, cai para a esquerda; pela esquerda, para a direita (a da direita espelhada no Blender);
+  - **o golpe de frente:** tomba como antes (decidido em 29/11/2026: o clipe de cair de costas fica para depois);
+  - **até renascer:** fica na última pose;
+  - **o que não muda:** o desmaio e o sono deitam como antes;
+  - **na rede:** o rumo do golpe vai num valor novo (`GolpeQueMatou`); a versão da rede subiu para 40.
+- **Os NPCs** (`Sobreviventes/Sobrevivente.cs`): a mesma morte do jogador, pelo empurrão do tiro ou do golpe, e no fim o
+  boneco com física, já deitado. Quem já chega morto (entrando no jogo depois) desaba na hora.
+- **Quando não toca:** em todos, se o caminho da queda bate em algo (uma parede, um carro, uma árvore) ou o chão de lá é um
+  degrau, ele cai como antes (a física na hora).
+- **Nada novo na rede para os zumbis e os NPCs:** cada máquina decide pelo que já ia (a direção do tiro e o jeito da morte).
+- **Testado no Play (29/11/2026, `Trabalho-Claude/mortes`):**
+  - os Ocos de frente e de costas e o Brutamonte animaram. Ao virar física, o quadril andou só de 2 a 18 cm (sem tranco);
+  - o tiro na cabeça caiu como antes;
+  - o jogador: por trás, pelos dois lados e sem golpe;
+  - dois NPCs animaram e viraram boneco no fim; o terceiro tinha algo no caminho e desabou como antes;
+  - 0 erros.
+
+## 9. As armas e o abaixar no corpo (29/11/2026, a etapa 4 do plano do Mixamo)
+
+O que os outros veem do jogador (e dos NPCs), sem nada pesado novo na rede:
+
+- **A recarga vista de fora:**
+  - antes, só os braços da primeira pessoa recarregavam; agora cada recarga (cada cartucho, na espingarda) dispara o
+    "Reload" do corpo em todas as máquinas, com o clipe da arma (o do Blender, que segura a arma certa);
+  - no jogador, por um aviso de rede (`Player/JogadorRede.Recarga.cs`); no NPC, pelo anfitrião
+    (`Sobreviventes/Sobrevivente.Recarga.cs`);
+  - a versão da rede continua 40 (ela ainda não saiu).
+- **Parado com a arma longa:** com o rifle, a espingarda e a sniper, as pernas e o quadril do "Rifle Aiming Idle" (os pés
+  abertos) no lugar do parado comum. Do peito para cima continua a camada dos braços, com a arma.
+- **Girar no lugar** (o jogador e os NPCs):
+  - parado e girando, os pés dão os passos do "Rifle Turn 45", para a direita ou para a esquerda;
+  - o ritmo dos passos acompanha a velocidade do giro;
+  - o giro do corpo saiu do clipe no Blender (o `retarget.py`, o modo "-semgiro"), porque o jogo já gira a raiz.
+- **Agachar e levantar parado** (o jogador): o pedaço do "Agachar" e do "Levantar" do Mixamo, apertado nos 0,25 s de sempre,
+  no lugar da mistura das poses.
+- **A proteção baixa** (o jogador): ao mirar, ele sobe com o pedaço do "Cover To Shooting"; ao soltar, desce com o outro
+  pedaço (0,33 s cada). Os NPCs espiam meio agachados e continuam com a mistura.
+- **Onde:**
+  - `Player/MovimentosDoCorpo.cs`, posto em cada corpo pelo `CorpoDoPersonagem`;
+  - os estados entram no controlador do corpo pela `Editor/MontagemDosMovimentosDoCorpo.cs`, chamada pela montagem do
+    Mixamo no jogador;
+  - o parado do rifle, pelo `TrasDasArmasLongas`.
+- **Testado no Play:**
+  - o giro (34 a 50°/s, para os dois lados), o agachar, o levantar, a proteção baixa e as duas recargas;
+  - 0 erros nos testes que terminaram;
+  - na primeira rodada, a Unity caiu no Animator, logo depois de os controladores serem mexidos na mesma sessão. Reaberta,
+    o mesmo teste rodou duas vezes sem cair;
+  - ainda não testados no Play: o parado do rifle e o girar dos NPCs.
+
+## 10. Os Ocos: o alerta e o devorar (29/11/2026, a etapa 5 do plano do Mixamo)
+
+Só os Ocos (os especiais e os chefes têm os deles). Tudo em `Zombies/Zumbi.Devorar.cs`.
+
+- **O alerta** (o "Zombie Transition", o clipe `Oco_Alerta`, 1,17 s):
+  - o Oco calmo (parado, vagando, procurando ou investigando) que passa a perseguir endireita o tronco e se curva;
+  - só se o jogador mais perto estiver a mais de 8 m (de perto, ele já vai para o golpe);
+  - fica na camada das ações (do tronco para cima): as pernas já correm atrás, sem atrasar a perseguição;
+  - em cada máquina, pela troca do estado que já vai na rede (nada novo na rede).
+- **O devorar** (o "Descer para morder", o clipe `Oco_Descer_Morder`, 6,93 s, e a mordida no chão de sempre):
+  - **quando:** o Oco calmo, sem jogador a 12 m, com o corpo de um NPC a menos de 6 m (o que ele mesmo matou, ou um que
+    achou), confere a cada ~1 s;
+  - **o caminho:** ele anda até o quadril do corpo (no passo de vagar), para ao lado e fica de frente para ele;
+  - **a descida:** o pedaço da descida do clipe (0,35 a 1,05 s), e então a mordida no chão em laço;
+  - **o estado novo:** `Devorando`, que vai pela rede como os outros;
+  - **no máximo três** Ocos num corpo;
+  - **fora:** os corpos dentro das zonas seguras (o bunker, os acampamentos) e os que estão mais de 1,5 m acima ou abaixo;
+  - **o que o acorda:** um jogador a 12 m, um barulho (o Investigar de sempre) ou o chamado de outro Oco;
+  - **o levantar:** o pedaço do fim do clipe (4,2 a 6,4 s, no dobro do ritmo: 1,1 s), parado; depois vai para onde o
+    acordaram;
+  - os NPCs vivos não acordam quem come.
+- **No controlador** (a `MontagemDosZumbis.Mixamo`): os estados "DescendoParaComer", "Comendo" e "LevantandoDoChao" na
+  base (pelo "Pernas" 10, 12 e 11) e o "Alerta" na camada das ações, nos 19 modelos. Sem eles, nada muda.
+- **Testado no Play** (o roteiro `etapa5`):
+  - o alerta: o Oco a 15 m passou a perseguir, com o Vazio → Alerta → Vazio no tronco enquanto andava;
+  - o devorar: um grupo de NPCs morto e um Oco a 4 m: Vagando → Devorando, a descida e a mordida em laço;
+  - o jogador a 10 m: ele levantou (o levantar segurou 1,6 s) e foi atrás, andando;
+  - fora da câmera, o Animator dos zumbis não anda (o culling de sempre): a animação só vale olhando para ele;
+  - 0 erros.
+- **A boca no corpo** (29/11/2026, depois do primeiro teste, em que ele mordia perto das pernas):
+  - no "MorderNoChao", a cabeça fica 0,44 m à direita e 0,38 m à frente da raiz (medido no Oco_Original);
+  - por isso ele vai até o ponto de onde a boca alcança o corpo (`LugarDeComer`) e fica virado 49° para a esquerda dele
+    (`GiroParaComer`);
+  - ao acordar, ele para na hora: antes, escorregava uns centímetros até o levantar começar.
+  - Testado à noite: ele mordeu em cima do tronco de um dos NPCs, levantou e foi atrás (0 erros). Ao meio-dia, o Oco do teste
+    fugiu do sol e virou pedra antes, como deve.
+- **Na noite do colapso (o Dia 0)** (29/11/2026, o Pedro: "no D0 agora, da para colocar alguns zumbis na posição de
+  devorando alguns npcs"):
+  - **as figuras** (`DiaZero/WoodcreekDoDiaZero.Colapso.cs`, `FiguraDeOco`):
+    - todas de quatro, mordendo, na pose do Oco que come os NPCs (antes, metade ficava de pé, curvada);
+    - com a boca no tronco do corpo, a 1 m dos pés, ou na coxa (antes, ficavam em volta dos pés);
+    - num a cada três corpos, dois Ocos, um de cada lado: são 16 devoradores nos 12 corpos;
+  - **a troca:** com um jogador a 30 m, a figura dá lugar a um Oco de verdade **ainda comendo** (`Zumbi.ComerAqui`):
+    - ele nasce já na mordida, sem a descida;
+    - quem entra no meio, ou o vê pela primeira vez, também o vê já comendo;
+  - **o acordar:** um jogador a 14 m (como antes), um barulho ou o chamado de outro Oco. Ele se levanta do corpo (1,1 s,
+    parado) e vem;
+  - **testado no Play:**
+    - fluxo: o Dia 0, a casa trancada e a noite da fuga; os corpos 1, 2 (com dois) e 4;
+    - a 40 m: as figuras; a 22 m: os Ocos de verdade comendo, com a cabeça a 9–31 cm do meio do corpo;
+    - a 10 m: eles levantaram em 0,1 a 1,1 s e vieram andando;
+    - 0 erros nas duas rodadas;
+    - não testado: com dois jogadores, o que o outro vê (só pela leitura do código).
 
 ## O que ficou faltando
 

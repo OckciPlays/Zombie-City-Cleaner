@@ -1081,6 +1081,7 @@ namespace ZombieCityCleaner.Sobreviventes
             _recarregando = true;
             _recarregaAte = Time.time + Random.Range(1.8f, 2.6f);
             Falar(Frase.Recarregando);
+            RecargaRpc();   // (29/11/2026: o corpo recarrega para todos, Sobrevivente.Recarga.cs)
             return true;
         }
 

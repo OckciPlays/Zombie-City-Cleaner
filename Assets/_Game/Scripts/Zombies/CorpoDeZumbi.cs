@@ -47,6 +47,7 @@ namespace ZombieCityCleaner.Zombies
             vivo = false;
             _vigiando = false;
             _comMusculos = false;
+            _animando = false;   // (29/11/2026: a morte animada, CorpoDeZumbi.Morte.cs)
             foreach (var p in partes)
             {
                 p.isKinematic = true;
@@ -86,6 +87,7 @@ namespace ZombieCityCleaner.Zombies
             _repousoPos = new Vector3[esqueleto.Length];
             for (int i = 0; i < esqueleto.Length; i++) esqueleto[i].GetLocalPositionAndRotation(out _repousoPos[i], out _repouso[i]);
             ConhecerOsMusculos();
+            ConhecerAAlturaDePe();   // (29/11/2026: de pé, para a morte animada)
         }
 
         /// <summary>
@@ -145,7 +147,7 @@ namespace ZombieCityCleaner.Zombies
         /// de um zumbi caindo sem uma perna, com o rosto que ele tinha).
         /// </summary>
         internal void Cair(Transform modelo, Transform[] pose, Vector3 velocidade, bool semCabeca, int parte, Vector3 empurrao, byte cortes,
-                           Material aparencia = null, float pedra = 0f, bool vivo = false, Morte jeito = Morte.Comum)
+                           Material aparencia = null, float pedra = 0f, bool vivo = false, Morte jeito = Morte.Comum, bool animar = false)
         {
             ConhecerAsJuntas();
             if (pedra < 0.5f) Estatua(false);   // (a estátua trava as juntas depois, na pose copiada)
@@ -200,6 +202,14 @@ namespace ZombieCityCleaner.Zombies
             }
             Colidir(ParteCabeca, true);   // (a estátua que perdeu a cabeça a desligou: o corpo pode voltar sem passar pelo pool)
             pele.enabled = true;
+            _animando = false;
+            if (!animar) PorQueNaoAnimou = "sem pedido (o jeito da morte)";
+            // (29/11/2026, a etapa 3 do Mixamo) de pé e inteiro: a morte do Mixamo antes da física (CorpoDeZumbi.Morte.cs)
+            if (animar && !vivo && pedra < 0.5f && ComecarMorteAnimada(empurrao.sqrMagnitude > 0.0001f ? empurrao : velocidade))
+            {
+                enabled = true;
+                return;
+            }
             foreach (var p in partes)
             {
                 // a interpolação desenharia a parte entre a pose antiga (onde o corpo estava, às vezes do outro lado da
@@ -255,13 +265,13 @@ namespace ZombieCityCleaner.Zombies
             PassoDosMusculos();
             PassoDaEstatua();
             bool tornado = PassoDoTornado();   // (o tornado perto: o corpo sobe e roda; CorpoDeZumbi.Tornado.cs)
-            if (_passosSemInterpolar <= 0 && !_comMusculos && !_vigiando && !tornado) enabled = false;
+            if (_passosSemInterpolar <= 0 && !_comMusculos && !_vigiando && !tornado && !_animando) enabled = false;
         }
 
         /// <summary>Depois de assentar, a física para (o corpo vira cinemático, parado no lugar).</summary>
         internal void Assentar()
         {
-            if (_parado) return;
+            if (_parado || _animando) return;
             _parado = true;
             _comMusculos = false;
             foreach (var p in partes)

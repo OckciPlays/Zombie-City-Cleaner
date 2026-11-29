@@ -349,6 +349,9 @@ namespace ZombieCityCleaner.DiaZero
             }
         }
 
+        /// <summary>Os corpos ficam esta altura acima do chão (m): o ponto deles, nos <see cref="LugaresDasVitimas"/>.</summary>
+        public const float AlturaDosCorpos = 0.12f;
+
         // os corpos no chão, com o sangue embaixo (na rua e nas calçadas, perto do caminho)
         void PorOsCorpos(LakewoodNaCena lw, GameObject npc)
         {
@@ -362,7 +365,7 @@ namespace ZombieCityCleaner.DiaZero
             {
                 float lado = (i % 2 == 0 ? 1f : -1f) * (1.5f + (float)rnd.NextDouble() * 3.5f);
                 float giro = (float)rnd.NextDouble() * 360f;
-                var mundo = NoCaminhoNoMundo(0.06f + i * 0.075f + (float)rnd.NextDouble() * 0.03f, lado, 0.12f);
+                var mundo = NoCaminhoNoMundo(0.06f + i * 0.075f + (float)rnd.NextDouble() * 0.03f, lado, AlturaDosCorpos);
                 LugaresDasVitimas.Add((mundo, giro));
                 // deitado de costas (como os doentes da introdução, no chão), vestido pelo sorteio
                 var corpo = Instantiate(npc, mundo, Quaternion.Euler(-90f, giro, 0f), _caos);

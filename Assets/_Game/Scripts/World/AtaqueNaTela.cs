@@ -8,7 +8,7 @@ namespace ZombieCityCleaner.World
     /// <summary>
     /// A falha do ataque dos rebeldes na tela de cada máquina (28/11/2026, a etapa 1 do Docs/26-O-Ataque-dos-Rebeldes.md, a
     /// pedido: "Nosso quadro quebrou, alguém morreu. A missão é fracassada e volta ao último checkpoint"): escurece, "A MISSÃO
-    /// FALHOU", o porquê (alguém caiu, ou a caminhonete quebrou) e que o ataque recomeça na casa. Fica enquanto a
+    /// FALHOU" (29/11/2026: só o título; o porquê e o "recomeça na casa" saíram, a pedido). Fica enquanto a
     /// <see cref="MundoDeLakewood.AtaqueFalhou"/> durar (o anfitrião monta o checkpoint por baixo dela) e some aos poucos.
     /// Posta pelo <see cref="LakewoodNaCena"/>, como a <see cref="FugaNaTela"/>.
     /// </summary>
@@ -58,10 +58,7 @@ namespace ZombieCityCleaner.World
             GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
             GUI.color = new Color(0.85f, 0.18f, 0.14f, a);
             GUI.Label(new Rect(0, Screen.height * 0.38f, Screen.width, 80 * u), "A MISSÃO FALHOU", _grande);
-            GUI.color = new Color(1f, 1f, 1f, a);
-            string porque = MundoDeLakewood.TextoDaFalha(_motivo);   // (28/11/2026: como a caminhonete quebrou)
-            GUI.Label(new Rect(Screen.width * 0.2f, Screen.height * 0.38f + 84 * u, Screen.width * 0.6f, 50 * u),
-                      porque + " O ataque recomeça na casa da família, com a caminhonete consertada.", _texto);
+            // (29/11/2026, a pedido: só o título; o subtítulo, com o porquê e onde o ataque recomeça, saiu)
             GUI.color = c;
         }
     }

@@ -33,7 +33,7 @@ namespace ZombieCityCleaner.Zombies
             {
                 tipo = TipoDeGolpe.Esmagamento;
                 causa = "Esmagado pelo Brutamonte.";
-                noChao = z.FaseBruto == Zumbi.FaseDoBruto.Furia;
+                noChao = z.FaseBruto == Zumbi.FaseDoBruto.Furia || z.FaseBruto == Zumbi.FaseDoBruto.Saltando;   // (29/11/2026: a batida do salto)
                 pesos = noChao ? PartesDoCorpo.Pesos.Chao : PartesDoCorpo.Pesos.Avanco;
             }
             else if (z != null && z.tipo == TipoDeZumbi.Corredor) pesos = PartesDoCorpo.Pesos.Corredor;

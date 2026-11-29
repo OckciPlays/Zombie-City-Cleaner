@@ -239,6 +239,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 13906c0aec9cf954499f8c3143f965a1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ZombieCityCleaner.Zombies.CorpoDeZumbi
+  morteParaFrente: {fileID: 7400000, guid: 45e90493acb9d774d89799bd7f36aaec, type: 2}
+  morteDeCostas: {fileID: 7400000, guid: 20e5b48c9064c7248a96c45ad913c2ce, type: 2}
   pele: {fileID: 2240915039832743690}
   malhaInteira: {fileID: 4300000, guid: 365f54d76970bd841992c2123850acf6, type: 2}
   malhaSemCabeca: {fileID: 4300000, guid: c2e52fd5983d8354b8ab6b392c62d7eb, type: 2}

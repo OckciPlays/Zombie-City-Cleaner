@@ -18,11 +18,21 @@ namespace ZombieCityCleaner.Zombies
     /// poeira e a terra; 05/11/2026, no lugar das braçadas no ar) → Cansado (o olho abre devagar) → Procurando. Acertar o
     /// olho enquanto ele procura faz ele travar em quem atirou.
     /// </para>
+    /// <para>
+    /// (29/11/2026, a etapa 2 do plano do Mixamo: Zumbi.Brutamonte.Mixamo.cs) Travando e preparando, ele ruge; com o ponto de
+    /// lado (mais de 60°), o preparo é o giro de 90° (para a direita, ou o espelho para a esquerda). Com o ponto de 5 a 12 m,
+    /// metade das vezes, ele salta em vez de avançar e cai com o golpe no chão mais forte. Procurando ou cansado, quem encosta
+    /// nele na frente leva o tapa (cego, ele sente). Derrubou um jogador, ele mostra os músculos.
+    /// </para>
     /// </summary>
     public partial class Zumbi
     {
-        /// <summary>A fase do Brutamonte (3 bits na rede).</summary>
-        public enum FaseDoBruto : byte { Emergindo, Procurando, Travando, Preparando, Avancando, Furia, Cansado, Tonto }
+        /// <summary>
+        /// A fase do Brutamonte (4 bits na rede). (29/11/2026, a etapa 2 do plano do Mixamo: Zumbi.Brutamonte.Mixamo.cs) O
+        /// salto no lugar do avanço, o tapa em quem encosta, os músculos depois de derrubar um jogador e o preparo girando 90°
+        /// para a direita ou para a esquerda.
+        /// </summary>
+        public enum FaseDoBruto : byte { Emergindo, Procurando, Travando, Preparando, Avancando, Furia, Cansado, Tonto, Saltando, Tapa, Musculos, GirandoD, GirandoE }
 
         static readonly int EmergirId = Animator.StringToHash("Emergir");
         static readonly int FuriaId = Animator.StringToHash("Furia");
@@ -49,7 +59,7 @@ namespace ZombieCityCleaner.Zombies
 
         float _faseBrutoDesde, _olhoVendo, _percorrido, _parado, _proximoPassoDoBruto;
         Vector3 _pontoDoAvanco, _direcaoDoAvanco, _fimDoAvanco, _ultimoVistoPeloOlho;
-        bool _bateuNaParede, _temUltimoVisto, _emergirVisto;
+        bool _bateuNaParede, _temUltimoVisto, _emergirVisto, _olhoNoAlvo;
         IAlvoDeZumbi _travadoEm;
         readonly System.Collections.Generic.List<IAlvoDeZumbi> _atingidosNoAvanco = new System.Collections.Generic.List<IAlvoDeZumbi>(4);
         // o olho e as pálpebras: o repouso e os eixos (no espaço do pai), das bindposes da malha (PoseDoOlho), uma vez
@@ -61,12 +71,14 @@ namespace ZombieCityCleaner.Zombies
         bool _furiaDepoisDoTonto;
         Vector3 _furiaPara;
 
-        byte BrutamonteNaRede => (byte)(((int)FaseBruto & 7) | (Mathf.Clamp(Mathf.RoundToInt(FracaoDaVida * 31f), 0, 31) << 3));
+        // (29/11/2026, a etapa 2 do Mixamo: as fases novas não cabiam nos 3 bits) a fase em 4 bits e a vida em 4 (a barra em 16
+        // degraus; eram 5 bits, 32)
+        byte BrutamonteNaRede => (byte)(((int)FaseBruto & 15) | (Mathf.Clamp(Mathf.RoundToInt(FracaoDaVida * 15f), 0, 15) << 4));
 
         void ReceberBrutamonte(byte valor, bool comEfeito)
         {
-            _fracaoRecebida = ((valor >> 3) & 31) / 31f;
-            var f = (FaseDoBruto)(valor & 7);
+            _fracaoRecebida = ((valor >> 4) & 15) / 15f;
+            var f = (FaseDoBruto)(valor & 15);
             if (f != FaseBruto) MudarFaseBruto(f, comEfeito);
         }
 
@@ -74,6 +86,7 @@ namespace ZombieCityCleaner.Zombies
         {
             agente.updateRotation = false;   // ele vira por conta própria (o olho vasculha girando o corpo)
             _temUltimoVisto = false;
+            _olhoNoAlvo = false;
             semNinguemDesde = -1f;
             MudarFaseBruto(FaseDoBruto.Emergindo, true);
         }
@@ -91,6 +104,7 @@ namespace ZombieCityCleaner.Zombies
             _distraidoAte = 0f;
             _tontoPor = 0f;
             _furiaDepoisDoTonto = false;
+            ZerarOMixamoDoBruto();   // (29/11/2026: Zumbi.Brutamonte.Mixamo.cs)
             if (agente != null) agente.updateRotation = true;
         }
 
@@ -98,9 +112,12 @@ namespace ZombieCityCleaner.Zombies
         {
             FaseBruto = nova;
             _faseBrutoDesde = Time.time;
-            bool acao = nova == FaseDoBruto.Emergindo || nova == FaseDoBruto.Furia;
+            // (29/11/2026, a etapa 2 do Mixamo) as fases com a animação do mutante também são ações (o "Pernas" em 6, sem
+            // transição: o código entra no estado), se o controlador tem o estado dela
+            bool acao = nova == FaseDoBruto.Emergindo || nova == FaseDoBruto.Furia || EstadoDoMixamoDaFase(nova) != 0;
             _acaoNoAnimador = acao;
             AplicarPernasNoAnimador();
+            ComecarAFaseDoMixamo(nova, comEfeito);
             switch (nova)
             {
                 case FaseDoBruto.Emergindo:
@@ -131,6 +148,7 @@ namespace ZombieCityCleaner.Zombies
         void PensarBrutamonte(float agora)
         {
             if (FaseBruto != FaseDoBruto.Procurando || !NoNavMesh) return;
+            if (_olhoNoAlvo) return;   // (29/11/2026: vendo alguém, ele fica parado até travar; só anda depois de perder de vista)
             if (_temUltimoVisto && (_ultimoVistoPeloOlho - transform.position).sqrMagnitude > 9f)
             {
                 if (agora >= _proximoPassoDoBruto)
@@ -151,6 +169,7 @@ namespace ZombieCityCleaner.Zombies
         {
             var b = A.brutamonte;
             float naFase = agora - _faseBrutoDesde;
+            if (FaseBruto != FaseDoBruto.Saltando) AgenteDeVoltaAoChao();   // (29/11/2026: o voo do salto acabou de outro jeito)
             switch (FaseBruto)
             {
                 case FaseDoBruto.Emergindo:
@@ -159,23 +178,47 @@ namespace ZombieCityCleaner.Zombies
                     break;
                 case FaseDoBruto.Procurando:
                 {
-                    // o corpo gira devagar (o olho nas costas varre em volta); andando, vira para onde anda
-                    if (agente.enabled && agente.hasPath && agente.velocity.sqrMagnitude > 0.05f) VirarPara(transform.position + agente.velocity, 120f, dt);
-                    else transform.Rotate(0f, 22f * dt, 0f);
+                    if (SentiuDePerto(agora, b)) break;   // (29/11/2026: o tapa em quem encosta, Zumbi.Brutamonte.Mixamo.cs)
                     var visto = JogadorNoOlho(b);
+                    _olhoNoAlvo = visto != null;
                     if (visto != null)
                     {
+                        // (29/11/2026, achado no teste da etapa 2 do Mixamo) vendo, ele para e não gira: andando até quem o
+                        // olho viu, ele virava de frente para a pessoa, e o olho, nas costas, a perdia antes de travar (quem
+                        // ficava parado atrás dele nunca era travado, e o giro e o salto quase não aconteciam)
+                        PararAgente();
                         _olhoVendo += dt;
                         _ultimoVistoPeloOlho = visto.transform.position;
                         _temUltimoVisto = true;
                         if (_olhoVendo >= b.tempoParaTravar) Travar(visto);
+                        break;
                     }
-                    else _olhoVendo = Mathf.Max(0f, _olhoVendo - dt * 0.5f);
+                    _olhoVendo = Mathf.Max(0f, _olhoVendo - dt * 0.5f);
+                    // o corpo gira devagar (o olho nas costas varre em volta); andando (para onde viu alguém por último,
+                    // depois de perdê-lo de vista), vira para onde anda
+                    if (agente.enabled && agente.hasPath && agente.velocity.sqrMagnitude > 0.05f) VirarPara(transform.position + agente.velocity, 120f, dt);
+                    else transform.Rotate(0f, 22f * dt, 0f);
                     break;
                 }
                 case FaseDoBruto.Travando:
                     PararAgente();
-                    if (naFase >= TempoDeTravar) MudarFaseBruto(FaseDoBruto.Preparando, true);
+                    if (naFase >= TempoDeTravar) MudarFaseBruto(FaseDoPreparo(b), true);   // (29/11/2026: girando, se o ponto está de lado)
+                    break;
+                case FaseDoBruto.GirandoD:
+                case FaseDoBruto.GirandoE:
+                    PararAgente();
+                    VirarPara(_pontoDoAvanco, _giroDoPreparo, dt);
+                    if (naFase >= b.preparo) ComecarAvanco();
+                    break;
+                case FaseDoBruto.Saltando:
+                    Saltar(naFase, b);
+                    break;
+                case FaseDoBruto.Tapa:
+                    DarTapa(naFase, dt, b);
+                    break;
+                case FaseDoBruto.Musculos:
+                    PararAgente();
+                    if (naFase >= TempoDosMusculos) MudarFaseBruto(_depoisDosMusculos, true);
                     break;
                 case FaseDoBruto.Preparando:
                     PararAgente();
@@ -193,10 +236,11 @@ namespace ZombieCityCleaner.Zombies
                         GolpeNoChao(ForcaDosGolpes[_golpeDaFuria], b);
                         _golpeDaFuria++;
                     }
-                    if (naFase >= TempoDaFuria) MudarFaseBruto(FaseDoBruto.Cansado, true);
+                    if (naFase >= TempoDaFuria) DepoisDoGolpe(FaseDoBruto.Cansado);   // (29/11/2026: derrubou alguém, os músculos antes)
                     break;
                 case FaseDoBruto.Cansado:
                     PararAgente();
+                    if (SentiuDePerto(agora, b)) break;
                     if (naFase >= b.cansado) MudarFaseBruto(FaseDoBruto.Procurando, true);
                     break;
                 case FaseDoBruto.Tonto:
@@ -333,6 +377,7 @@ namespace ZombieCityCleaner.Zombies
 
         void ComecarAvanco()
         {
+            if (TentarSaltar()) return;   // (29/11/2026: de 5 a 12 m, metade das vezes, o salto: Zumbi.Brutamonte.Mixamo.cs)
             Vector3 d = _pontoDoAvanco - transform.position;
             d.y = 0f;
             float dist = Mathf.Min(d.magnitude + 1.5f, A.brutamonte.avancoMaximo);   // passa um pouco do ponto
@@ -387,7 +432,7 @@ namespace ZombieCityCleaner.Zombies
                 Vector3 d = p.pes - transform.position;
                 if (Mathf.Abs(d.y) > 1.6f || new Vector2(d.x, d.z).sqrMagnitude > 1.7f * 1.7f) continue;
                 _atingidosNoAvanco.Add(p.quem);
-                _m.Golpear(p.quem, b.danoDoAvanco, transform.position);
+                GolpearEContar(p.quem, b.danoDoAvanco, transform.position);
                 _m.BaqueDoBrutamonte(this);
             }
             // as barricadas no caminho caem
@@ -423,7 +468,7 @@ namespace ZombieCityCleaner.Zombies
                 float dist = new Vector2(d.x, d.z).magnitude;
                 if (dist > raio || !_m.Enxerga(ponto + Vector3.up * 0.4f, p.peito)) continue;
                 float k = dist <= cheio ? 1f : Mathf.Lerp(1f, 0.25f, (dist - cheio) / (raio - cheio));
-                _m.Golpear(p.quem, b.danoDoGolpeNoChao * forca * k, ponto);
+                GolpearEContar(p.quem, b.danoDoGolpeNoChao * forca * k, ponto);
             }
             Loot.ConstrucoesNoMundo.Instancia?.QuebrarBarricadasPerto(ponto, 1.4f + 0.6f * forca, this);
         }
@@ -485,7 +530,8 @@ namespace ZombieCityCleaner.Zombies
             if (!noOlho) return;
             Reacoes++;
             MostrarReacao();
-            if (autor != null && (FaseBruto == FaseDoBruto.Procurando || FaseBruto == FaseDoBruto.Cansado || FaseBruto == FaseDoBruto.Tonto))
+            if (autor != null && (FaseBruto == FaseDoBruto.Procurando || FaseBruto == FaseDoBruto.Cansado || FaseBruto == FaseDoBruto.Tonto
+                                  || FaseBruto == FaseDoBruto.Musculos))   // (29/11/2026: o tiro no olho corta a exibição)
                 Travar(autor);
         }
 
@@ -493,7 +539,8 @@ namespace ZombieCityCleaner.Zombies
 
         float AberturaAlvo(float naFase) => FaseBruto switch
         {
-            FaseDoBruto.Procurando or FaseDoBruto.Tonto => 1f,
+            // (29/11/2026) no tapa e nos músculos, o olho fica aberto (ele não está atacando de longe: a deixa para o tiro)
+            FaseDoBruto.Procurando or FaseDoBruto.Tonto or FaseDoBruto.Tapa or FaseDoBruto.Musculos => 1f,
             FaseDoBruto.Cansado => Mathf.Clamp01(naFase / Mathf.Max(0.2f, A != null ? A.brutamonte.cansado : 2f)),
             FaseDoBruto.Emergindo => naFase > TempoDeEmergir - 0.6f ? 1f : 0f,
             _ => 0f,
@@ -505,8 +552,20 @@ namespace ZombieCityCleaner.Zombies
         /// </summary>
         void GarantirAcaoDoBruto()
         {
-            int estado = FaseBruto == FaseDoBruto.Emergindo ? EmergirId : FaseBruto == FaseDoBruto.Furia ? FuriaId : 0;
+            // (29/11/2026) e as do mutante (o rugido, o giro, o salto, o tapa e os músculos), do ponto em que a fase está
+            int estado = FaseBruto == FaseDoBruto.Emergindo ? EmergirId : FaseBruto == FaseDoBruto.Furia ? FuriaId : EstadoDoMixamoDaFase(FaseBruto);
             if (estado == 0 || !animador.isActiveAndEnabled) return;
+            bool doMixamo = FaseBruto != FaseDoBruto.Emergindo && FaseBruto != FaseDoBruto.Furia;
+            if (doMixamo && !animador.HasState(0, estado))
+            {
+                // (o controlador montado antes, sem o estado: o andar de sempre)
+                if (_acaoNoAnimador)
+                {
+                    _acaoNoAnimador = false;
+                    AplicarPernasNoAnimador();
+                }
+                return;
+            }
             float naFase = Time.time - _faseBrutoDesde;
             if (!_emergirVisto && FaseBruto == FaseDoBruto.Emergindo)
             {
@@ -520,13 +579,15 @@ namespace ZombieCityCleaner.Zombies
             }
             if (animador.IsInTransition(0)) return;
             if (animador.GetCurrentAnimatorStateInfo(0).shortNameHash == estado) return;
-            Tocar(estado, 0f, FaseBruto == FaseDoBruto.Emergindo ? Mathf.Min(naFase, TempoDeEmergir - 0.05f) : 0f);
+            Tocar(estado, 0f, FaseBruto == FaseDoBruto.Emergindo ? Mathf.Min(naFase, TempoDeEmergir - 0.05f)
+                              : doMixamo ? PontoDoMixamoNaFase(FaseBruto, naFase) : 0f);
         }
 
         void OlhoDepoisDaAnimacao(float dt)
         {
             GarantirAcaoDoBruto();
             GolpesNoChaoDepoisDaAnimacao();
+            EfeitosDoMixamoDoBruto();   // (29/11/2026: a batida do salto no chão, Zumbi.Brutamonte.Mixamo.cs)
             float naFase = Time.time - _faseBrutoDesde;
             float alvo = AberturaAlvo(naFase);
             // fecha rápido, abre devagar (cansado: segue a fase)

@@ -1,0 +1,18 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b23463a09e226a74b820c5dc58bd595d, type: 3}
+  m_Name: MortesDoCorpo
+  m_EditorClassIdentifier: Assembly-CSharp::ZombieCityCleaner.Player.MortesDoCorpo
+  frente: {fileID: 7400000, guid: d9486dd9fa576094c9dd61005b33b08a, type: 2}
+  costas: {fileID: 0}
+  direita: {fileID: 7400000, guid: 3ad2a42e94700264d8f4ade1862ae0c3, type: 2}
+  esquerda: {fileID: 7400000, guid: cbddcbdce501b92449c137907563f230, type: 2}

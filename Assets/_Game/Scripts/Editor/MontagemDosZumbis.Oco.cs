@@ -181,7 +181,13 @@ namespace ZombieCityCleaner.EditorTools
             var ctrl = new AnimatorController { name = "Gravação do " + nomeDoModelo };
             ctrl.AddLayer("Base");
             var sm = ctrl.layers[0].stateMachine;
-            foreach (var f in fontes) sm.AddState(f.Key).motion = f.Value;
+            foreach (var f in fontes)
+            {
+                var estado = sm.AddState(f.Key);
+                estado.motion = f.Value;
+                // (29/11/2026) o giro de 90° do Brutamonte para a esquerda: o espelho do da direita (MontagemDosZumbis.Mixamo.cs)
+                estado.mirror = ClipesEspelhados.Contains(f.Key);
+            }
             animador.runtimeAnimatorController = ctrl;
 
             var smr = inst.GetComponentInChildren<SkinnedMeshRenderer>();

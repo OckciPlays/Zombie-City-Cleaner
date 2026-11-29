@@ -897,6 +897,7 @@ namespace ZombieCityCleaner.EditorTools
             c.esqueleto = smr.bones;
             c.partes = partes;
             c.pescoco = Osso("neck");
+            MorteNoCorpo(c, m.nome, m.clipes);   // (29/11/2026: a morte animada, MontagemDosZumbis.Mixamo.cs)
 
             var salvo = PrefabUtility.SaveAsPrefabAsset(raiz, $"{Prefabs}/Corpo_{m.nome}.prefab");
             Object.DestroyImmediate(raiz);

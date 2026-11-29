@@ -3,6 +3,7 @@ using System.Linq;
 using UnityEditor;
 using UnityEditor.Animations;
 using UnityEngine;
+using ZombieCityCleaner.Zombies;
 
 namespace ZombieCityCleaner.EditorTools
 {
@@ -21,7 +22,10 @@ namespace ZombieCityCleaner.EditorTools
     /// <item>o Brutamonte (o NovoBrutamonte): o parado, o andar e o correr do mutante no lugar dos do Oco (o override dele) e
     /// o giro de 45° no estado novo "VirandoNoLugar" ("Pernas" em 9: procurando, parado, ele gira 22°/s).</item>
     /// </list>
-    /// O golpe, o pulo de ataque, o rugido, os músculos e as mortes também estão na pasta, ainda sem lugar no jogo.
+    /// (29/11/2026, a etapa 2 do plano do Mixamo: Zumbi.Brutamonte.Mixamo.cs) As ações do Brutamonte, gravadas no lugar (o
+    /// andar do clipe sai da pose; o código anda o corpo) e em estados sem transição, onde o código entra: o salto
+    /// (BrutoSalto), o tapa (BrutoTapa), o rugido (BrutoRugir), os músculos (BrutoMusculos) e o giro de 90° (BrutoVirar90,
+    /// e o espelho dele, BrutoVirar90E, os dois no dobro do ritmo). As mortes ficam para a etapa 3.
     /// Menu Zombie City Cleaner > Zumbis > Gravar as animações do Mixamo (sem remontar); a montagem completa dos zumbis
     /// também as grava (<see cref="ClipesHumanoides"/>, <see cref="GravarClipes"/>, <see cref="ControladorDoZumbi"/>,
     /// <see cref="Sobrepor"/>).
@@ -42,6 +46,12 @@ namespace ZombieCityCleaner.EditorTools
         {
             ("MorderNoChao", "Oco_Morder_Chao", true, false, 0f, false),
             ("RastejarMixamo", "Oco_Rastejar", true, false, 0.35f, true),
+            // (29/11/2026, a etapa 3) as mortes, tocadas no corpo que cai (CorpoDeZumbi.Morte.cs), com o andar na pose
+            ("MorteParaFrente", "Oco_Morte_Frente", false, false, 0f, false),
+            ("MorteDeCostas", "Oco_Morte_Costas", false, false, 0f, false),
+            // (29/11/2026, a etapa 5) o alerta (na camada das ações) e o descer para comer (os pedaços: Zumbi.Devorar.cs)
+            ("Alerta", "Oco_Alerta", false, false, 0f, false),
+            ("DescerParaComer", "Oco_Descer_Morder", false, false, 0f, false),
         };
         static readonly (string nome, string fbx, bool loop, bool giroNaRaiz, float velocidade, bool pelasMaos)[] DoMixamoNoBruto =
         {
@@ -49,6 +59,29 @@ namespace ZombieCityCleaner.EditorTools
             ("BrutoAndar", "Bruta_Andar", true, false, 1.12f, false),
             ("BrutoCorrer", "Bruta_Correr", true, false, 3.8f, false),
             ("BrutoVirar", "Bruta_Virar_D45", true, true, 0f, false),
+            // (29/11/2026, a etapa 2) as ações dele
+            ("BrutoSalto", "Bruta_Pulo_Ataque", false, false, 0f, false),
+            ("BrutoTapa", "Bruta_Golpe", false, false, 0f, false),
+            ("BrutoRugir", "Bruta_Rugir", false, false, 0f, false),
+            ("BrutoMusculos", "Bruta_Musculos", false, false, 0f, false),
+            ("BrutoVirar90", "Bruta_Virar_D90", false, true, 0f, false),
+            // (29/11/2026, a etapa 3) a morte dele (de costas), no corpo que cai
+            ("BrutoMorte", "Bruta_Morte", false, false, 0f, false),
+        };
+        /// <summary>(29/11/2026) Os do Oco que o Brutamonte não grava: as mortes (ele tem a dele, a "BrutoMorte"), o alerta e o devorar.</summary>
+        static readonly HashSet<string> MortesDoOco = new HashSet<string> { "MorteParaFrente", "MorteDeCostas", "Alerta", "DescerParaComer" };
+        /// <summary>
+        /// (29/11/2026) Os clipes gravados no lugar: o andar do clipe (o salto anda 1,7 m, o tapa 0,7) sai da pose para a raiz
+        /// (o "Bake Into Pose" do XZ desligado); no jogo, o código anda o corpo. A altura fica na pose (o arco do salto).
+        /// </summary>
+        static readonly HashSet<string> NoLugar = new HashSet<string> { "BrutoSalto", "BrutoTapa", "BrutoRugir", "BrutoMusculos", "BrutoVirar90" };
+        /// <summary>(29/11/2026) Os espelhos: o nome no jogo e o clipe de que ele é o espelho (gravado com o estado espelhado).</summary>
+        static readonly (string espelho, string fonte)[] Espelhos = { ("BrutoVirar90E", "BrutoVirar90") };
+        internal static readonly HashSet<string> ClipesEspelhados = new HashSet<string>(Espelhos.Select(e => e.espelho));
+        /// <summary>(29/11/2026) As ações do Brutamonte no controlador (sem transição) e o ritmo de cada estado.</summary>
+        static readonly (string nome, float ritmo)[] AcoesDoBruto =
+        {
+            ("BrutoSalto", 1f), ("BrutoTapa", 1f), ("BrutoRugir", 1f), ("BrutoMusculos", 1f), ("BrutoVirar90", 2f), ("BrutoVirar90E", 2f),
         };
         // no override do Brutamonte: o clipe do Oco (do controlador) e o do mutante no lugar dele
         static readonly (string doOco, string doBruto)[] TrocasDoBruto =
@@ -57,8 +90,10 @@ namespace ZombieCityCleaner.EditorTools
         };
 
         static IEnumerable<(string nome, bool loop)> ListaDoMixamo(string modelo) =>
-            DoMixamo.Concat(modelo == Bruto ? DoMixamoNoBruto : new (string nome, string fbx, bool loop, bool giroNaRaiz, float velocidade, bool pelasMaos)[0])
-                    .Select(d => (d.nome, d.loop));
+            DoMixamo.Where(d => modelo != Bruto || !MortesDoOco.Contains(d.nome))
+                    .Concat(modelo == Bruto ? DoMixamoNoBruto : new (string nome, string fbx, bool loop, bool giroNaRaiz, float velocidade, bool pelasMaos)[0])
+                    .Select(d => (d.nome, d.loop))
+                    .Concat(modelo == Bruto ? Espelhos.Select(e => (e.espelho, false)) : Enumerable.Empty<(string, bool)>());
 
         /// <summary>Os clipes Humanoid do Mixamo (os que já estão na pasta), pelo nome do jogo.</summary>
         static Dictionary<string, AnimationClip> ClipesHumanoidesDoMixamo()
@@ -69,8 +104,10 @@ namespace ZombieCityCleaner.EditorTools
                 string fbx = $"{PastaDoMixamo}/{d.fbx}.fbx";
                 if (!(AssetImporter.GetAtPath(fbx) is ModelImporter imp)) continue;
                 var clipe = AssetDatabase.LoadAllAssetsAtPath(fbx).OfType<AnimationClip>().FirstOrDefault(c => c.name == d.nome);
+                bool noLugar = NoLugar.Contains(d.nome);
                 bool pronto = clipe != null && imp.animationType == ModelImporterAnimationType.Human && imp.clipAnimations.Length == 1
-                              && imp.clipAnimations[0].loopTime == d.loop && imp.clipAnimations[0].lockRootRotation == !d.giroNaRaiz;
+                              && imp.clipAnimations[0].loopTime == d.loop && imp.clipAnimations[0].lockRootRotation == !d.giroNaRaiz
+                              && imp.clipAnimations[0].lockRootPositionXZ == !noLugar;
                 if (!pronto)
                 {
                     imp.animationType = ModelImporterAnimationType.Human;
@@ -97,7 +134,7 @@ namespace ZombieCityCleaner.EditorTools
                     c.keepOriginalOrientation = true;
                     c.lockRootHeightY = true;
                     c.keepOriginalPositionY = true;
-                    c.lockRootPositionXZ = true;
+                    c.lockRootPositionXZ = !noLugar;   // (29/11/2026: no lugar, o andar vai para a raiz e sai)
                     c.keepOriginalPositionXZ = true;
                     imp.clipAnimations = new[] { c };
                     imp.SaveAndReimport();
@@ -105,6 +142,8 @@ namespace ZombieCityCleaner.EditorTools
                 }
                 if (clipe != null) saida[d.nome] = clipe;
             }
+            foreach (var (espelho, fonte) in Espelhos)
+                if (saida.TryGetValue(fonte, out var c)) saida[espelho] = c;   // (o mesmo clipe; o Gravar espelha)
             return saida;
         }
 
@@ -378,8 +417,72 @@ namespace ZombieCityCleaner.EditorTools
                 e.writeDefaultValues = false;
             }
             EstadoSemVolta(EstadoDaMordida, c.TryGetValue("MorderNoChao", out var morder) ? morder : null, 8, 1f);
+            // (29/11/2026, a etapa 5) o devorar: descer (10), comer (12) e levantar (11), cada um pelo "Pernas", a descida e o
+            // levantar como pedaços do "Oco_Descer_Morder" (o começo pelo deslocamento da transição)
+            if (c.TryGetValue("DescerParaComer", out var descer) && morder != null)
+            {
+                float dur = Mathf.Max(0.01f, descer.length);
+                EstadoPeloPernas(sm, "DescendoParaComer", descer, 10, 1f, Zumbi.DescerComerDe / dur);
+                EstadoPeloPernas(sm, "Comendo", morder, 12, 1f, 0f);
+                EstadoPeloPernas(sm, "LevantandoDoChao", descer, 11, Zumbi.RitmoDoLevantarDoComer, Zumbi.LevantarDoComerDe / dur);
+            }
+            // o alerta, na camada das ações (só o tronco): o código entra nele, e ele volta sozinho para o "Vazio"
+            if (c.TryGetValue("Alerta", out var alerta) && ctrl.layers.Length > 1)
+            {
+                var acoes = ctrl.layers[1].stateMachine;
+                var vazio = acoes.states.Select(s => s.state).FirstOrDefault(s => s.name == "Vazio");
+                var e = acoes.states.Select(s => s.state).FirstOrDefault(s => s.name == "Alerta");
+                if (e == null && vazio != null)
+                {
+                    e = acoes.AddState("Alerta", new Vector3(300f, 260f, 0f));
+                    var volta = e.AddTransition(vazio);
+                    volta.hasExitTime = true;
+                    volta.exitTime = 0.92f;
+                    volta.duration = 0.2f;
+                }
+                if (e != null)
+                {
+                    e.motion = alerta;
+                    e.writeDefaultValues = false;
+                }
+            }
             EstadoSemVolta(EstadoDoGiro, bruto != null && bruto.TryGetValue("BrutoVirar", out var virar) ? virar : null, 9, GiroDoBruto / GiroDoClipe);
+            // (29/11/2026, a etapa 2) as ações do Brutamonte: sem transição (o "Pernas" em 6), o código entra no estado
+            // (Zumbi.Brutamonte.Mixamo.cs); o "Pernas" de antes leva de volta, como na fúria
+            if (bruto != null)
+                foreach (var (nome, ritmo) in AcoesDoBruto)
+                {
+                    if (!bruto.TryGetValue(nome, out var clipe) || clipe == null) continue;
+                    var e = Achar(nome) ?? Estado(sm, nome, clipe);
+                    e.motion = clipe;
+                    e.speed = ritmo;
+                    e.writeDefaultValues = false;
+                }
             EditorUtility.SetDirty(ctrl);
+        }
+
+        /// <summary>
+        /// (29/11/2026) Um estado da camada base que entra pelo "Pernas" (sem volta: o "Pernas" de antes leva de volta), no
+        /// ritmo e começando do ponto (normalizado) do clipe.
+        /// </summary>
+        static void EstadoPeloPernas(AnimatorStateMachine sm, string nome, Motion clipe, int pernas, float ritmo, float comeco)
+        {
+            var e = sm.states.Select(s => s.state).FirstOrDefault(s => s.name == nome);
+            AnimatorStateTransition ida = null;
+            if (e == null)
+            {
+                e = Estado(sm, nome, clipe);
+                ida = sm.AddAnyStateTransition(e);
+                ida.AddCondition(AnimatorConditionMode.Equals, pernas, "Pernas");
+                ida.canTransitionToSelf = false;
+                ida.hasExitTime = false;
+                ida.duration = 0.2f;
+            }
+            else ida = sm.anyStateTransitions.FirstOrDefault(t => t.destinationState == e);
+            if (ida != null) ida.offset = Mathf.Clamp01(comeco);
+            e.motion = clipe;
+            e.speed = ritmo;
+            e.writeDefaultValues = false;
         }
 
         /// <summary>As trocas do override de um modelo para os clipes do Mixamo (do primeiro modelo para os dele; no
@@ -455,8 +558,39 @@ namespace ZombieCityCleaner.EditorTools
                 TrocasDoMixamo(aoc, nome, doPrimeiro, ClipesGravados(nome));
             }
             MordidaNoOcoDeTeste(fontes["MorderNoChao"]);
+            // (29/11/2026, a etapa 3) as mortes nos corpos que caem
+            int comMorte = 0;
+            foreach (var nome in TodosOsModelos)
+            {
+                var corpo = AssetDatabase.LoadAssetAtPath<CorpoDeZumbi>($"{Prefabs}/Corpo_{nome}.prefab");
+                if (corpo == null || !porModelo.TryGetValue(nome, out var gravados)) continue;
+                if (MorteNoCorpo(corpo, nome, gravados)) comMorte++;
+                EditorUtility.SetDirty(corpo);
+                PrefabUtility.SavePrefabAsset(corpo.gameObject);
+            }
             AssetDatabase.SaveAssets();
-            Debug.Log($"[Mixamo] As animações do Mixamo gravadas em {porModelo.Count} modelos (o Brutamonte: {(b != null ? "sim" : "não")}).");
+            Debug.Log($"[Mixamo] As animações do Mixamo gravadas em {porModelo.Count} modelos (o Brutamonte: {(b != null ? "sim" : "não")}); a morte animada em {comMorte} corpos.");
+        }
+
+        /// <summary>
+        /// (29/11/2026, a etapa 3) As mortes do Mixamo no corpo que cai do modelo (CorpoDeZumbi.Morte.cs): nos Ocos, para a
+        /// frente e de costas; no Brutamonte, a dele (de costas). True: tem pelo menos uma.
+        /// </summary>
+        internal static bool MorteNoCorpo(CorpoDeZumbi corpo, string modelo, Dictionary<string, AnimationClip> clipes)
+        {
+            if (corpo == null || clipes == null) return false;
+            AnimationClip Clipe(string nome) => clipes.TryGetValue(nome, out var c) ? c : null;
+            if (modelo == Bruto)
+            {
+                corpo.morteParaFrente = null;
+                corpo.morteDeCostas = Clipe("BrutoMorte");
+            }
+            else
+            {
+                corpo.morteParaFrente = Clipe("MorteParaFrente");
+                corpo.morteDeCostas = Clipe("MorteDeCostas");
+            }
+            return corpo.morteParaFrente != null || corpo.morteDeCostas != null;
         }
     }
 }

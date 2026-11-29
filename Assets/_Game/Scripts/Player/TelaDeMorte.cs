@@ -87,15 +87,9 @@ namespace ZombieCityCleaner.Player
             y += 76 * u;
             GUI.Label(new Rect(0, y, Screen.width, 32 * u), _vida.Causa, _causa);
             y += 40 * u;
-            if (NaFuga)
+            // (29/11/2026, a pedido) na fuga e no ataque, sem a linha de onde tudo recomeça: só o "VOCÊ MORREU" e a causa
+            if (NaFuga || NoAtaque)
             {
-                GUI.Label(new Rect(0, y, Screen.width, 26 * u), "A fuga falhou: em instantes, a noite recomeça na casa, para todos.", _texto);
-                GUI.color = antes;
-                return;
-            }
-            if (NoAtaque)
-            {
-                GUI.Label(new Rect(0, y, Screen.width, 26 * u), "A missão falhou: em instantes, o ataque recomeça na casa da família, sem perder nada.", _texto);
                 GUI.color = antes;
                 return;
             }

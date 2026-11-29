@@ -1502,6 +1502,7 @@ namespace ZombieCityCleaner.Player
                 while (Municao < d.capacidade && Reserva > 0)
                 {
                     Acao(ReloadId);
+                    rede?.MostrarRecarga();   // (29/11/2026: o corpo recarrega para todos, JogadorRede.Recarga.cs)
                     yield return new WaitForSeconds(d.tempoRecarga * 0.72f * rapido);
                     if (Reserva <= 0) break;
                     Efeitos.Som(Efeitos.Cartucho, Boca.position, 0.7f, false);
@@ -1513,6 +1514,7 @@ namespace ZombieCityCleaner.Player
             else
             {
                 Acao(ReloadId);
+                rede?.MostrarRecarga();
                 yield return new WaitForSeconds(d.carregadorSai * rapido);
                 Efeitos.Som(Efeitos.CarregadorSai(Atual), Boca.position, 0.6f, false);
                 yield return new WaitForSeconds((d.carregadorEntra - d.carregadorSai) * rapido);

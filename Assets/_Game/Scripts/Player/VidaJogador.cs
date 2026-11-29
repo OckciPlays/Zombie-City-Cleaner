@@ -108,6 +108,7 @@ namespace ZombieCityCleaner.Player
         {
             if (!IsServer || !IsSpawned || Caido.Value) return;
             _ultimoGolpe = Time.time;
+            _golpeDe = de;   // (29/11/2026: o lado da queda, se este golpe matar: VidaJogador.Morte.cs)
             _ultimaCausa = causa;
             bool abriu = false;
             var nova = Lesao.Nenhuma;
@@ -155,6 +156,7 @@ namespace ZombieCityCleaner.Player
                 return;
             }
             Vida.Value = 0f;
+            MarcarOGolpeQueMatou();   // (29/11/2026: antes do Caido, para ir junto pela rede)
             Caido.Value = true;
             _caiuNoServidor = Time.time;
             MenteDeQuemViuCair();   // a mente (06/11/2026): quem está perto vê o amigo cair
@@ -294,10 +296,20 @@ namespace ZombieCityCleaner.Player
             var corpo = _rede.animadorCorpo.transform;
             if (caido)
             {
-                _giroDoCorpo = corpo.localRotation;
-                corpo.localRotation = Quaternion.Euler(-90f, 0f, 0f) * _giroDoCorpo;
+                // (29/11/2026) morto: a morte do Mixamo pelo lado do golpe (VidaJogador.Morte.cs); sem ela, tomba como antes
+                _girouOCorpo = !DeitarMorto(true);
+                if (_girouOCorpo)
+                {
+                    _giroDoCorpo = corpo.localRotation;
+                    corpo.localRotation = Quaternion.Euler(-90f, 0f, 0f) * _giroDoCorpo;
+                }
             }
-            else corpo.localRotation = _giroDoCorpo;
+            else
+            {
+                DeitarMorto(false);
+                if (_girouOCorpo) corpo.localRotation = _giroDoCorpo;
+                _girouOCorpo = false;
+            }
             _rede.animadorCorpo.speed = caido ? 0f : 1f;
             // no dono, os braços da primeira pessoa somem atrás da tela de morte
             if (IsOwner && _rede.cameraBracos != null) _rede.cameraBracos.enabled = !caido;
