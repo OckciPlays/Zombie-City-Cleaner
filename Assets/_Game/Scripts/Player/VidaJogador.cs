@@ -164,8 +164,11 @@ namespace ZombieCityCleaner.Player
             // a mochila, com tudo dentro, e as roupas vestidas ficam onde ele caiu (02/11 e 03/11/2026, a pedido); no Dia 0
             // não se perde nada
             bool diaZero = World.MundoDoJogo.NaAbertura;   // (nos dois mapas, e na fuga do Lakewood)
-            if (!diaZero) Loot.MochilasNoChao.Instancia?.DaMorte(GetComponent<InventarioJogador>());
-            MorreuRpc(causa ?? _ultimaCausa ?? "Mordido pelos zumbis.", diaZero);
+            // (28/11/2026) na fuga do ataque dos rebeldes, também não: a missão falha e volta ao checkpoint, com tudo
+            var lw = World.MundoDeLakewood.Instancia;
+            bool noAtaque = lw != null && lw.NaFugaDoAtaque;
+            if (!diaZero && !noAtaque) Loot.MochilasNoChao.Instancia?.DaMorte(GetComponent<InventarioJogador>());
+            MorreuRpc(causa ?? _ultimaCausa ?? "Mordido pelos zumbis.", diaZero || noAtaque);
         }
 
         [Rpc(SendTo.Owner)]
@@ -220,7 +223,8 @@ namespace ZombieCityCleaner.Player
             if (Time.time - _caiuNoServidor < esperaParaRenascer - 0.5f) return;
             Vida.Value = vidaMaxima;
             SararTudo();   // a morte não muda (05/11/2026): renasce com tudo inteiro
-            MenteAoVoltar();   // (a mente fica como estava, mas não volta em colapso)
+            MenteAoVoltar();   // (27/11/2026: a mente, a fome e a sede voltam cheias)
+            if (_fomeESede != null) _fomeESede.AoRenascer();
             Caido.Value = false;
             _ultimaCausa = null;
             VoltarRpc();
@@ -233,6 +237,7 @@ namespace ZombieCityCleaner.Player
             Vida.Value = vidaMaxima;
             SararTudo();
             MenteAoVoltar();
+            if (_fomeESede != null) _fomeESede.AoRenascer();
             Caido.Value = false;
             _ultimaCausa = null;
             VoltarRpc();

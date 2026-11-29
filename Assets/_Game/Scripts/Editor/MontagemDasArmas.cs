@@ -419,6 +419,7 @@ namespace ZombieCityCleaner.EditorTools
                 MontarOverride(corpo, fbx, fbx, CamadaDeCima,
                                c => Qual(c) == "Atirar" ? "Cigarro_Tragar" : Qual(c) == "Recarregar" ? "Cigarro_Peteleco" : "Cigarro_Segurar", ControladorTPDoCigarroDoPersonagem(p));
             }
+            MontagemDoMixamoNoJogador.TrasDasArmasLongas();   // (26/11/2026: o andar de costas com o rifle, nas armas longas)
             AssetDatabase.SaveAssets();
         }
 
@@ -581,10 +582,13 @@ namespace ZombieCityCleaner.EditorTools
         /// <summary>
         /// A árvore da locomoção do corpo, em 2D: o Speed (parado, andando a 2 e correndo a 4,2) e o Agachado (de 0 a 1:
         /// o agachado parado e andando a 1,2 m/s; 03/11/2026, a pedido: o C, <see cref="MovimentoPrimeiraPessoa.Agachado"/>;
-        /// o <see cref="JogadorRede"/> põe o parâmetro aos poucos).
+        /// o <see cref="JogadorRede"/> põe o parâmetro aos poucos). Com as animações do Mixamo no projeto (26/11/2026), a
+        /// árvore tem também a direção (<see cref="ArvoreComDirecao"/>).
         /// </summary>
         static void ArvoreDaLocomocao(BlendTree arvore, string fbx)
         {
+            TirarAsSubarvores(arvore);
+            if (ArvoreComDirecao(arvore, fbx)) return;
             arvore.blendType = BlendTreeType.FreeformCartesian2D;
             arvore.blendParameter = "Speed";
             arvore.blendParameterY = "Agachado";
@@ -595,6 +599,85 @@ namespace ZombieCityCleaner.EditorTools
             arvore.AddChild(Clipe(fbx, "Correr"), new Vector2(4.2f, 0f));
             arvore.AddChild(Clipe(fbx, "Agachado"), new Vector2(0f, 1f));
             arvore.AddChild(Clipe(fbx, "Andar_Agachado"), new Vector2(1.2f, 1f));
+        }
+
+        // (26/11/2026, a pedido do Pedro: "strafe", "walk crouching backward", "crouch walking"...) de lado e de costas, das
+        // animações do Mixamo (MontagemDoMixamoNoJogador): o clipe, onde ele fica na árvore ("Lado" e "Frente", em m/s: as
+        // velocidades do MovimentoPrimeiraPessoa, que são as mesmas para todo lado) e a velocidade dele, medida pelo pé no
+        // chão (Trabalho-Claude/retarget/medir_passos.cs). O ritmo do clipe é a razão das duas (até 1,8: o andar de costas do
+        // Mixamo é lento, e mais rápido que isso ele fica afobado; os pés deslizam um pouco). Correndo, só para a frente e na
+        // diagonal: o correr de lado entra na mistura das diagonais
+        // (o andar de costas: o comum do Mixamo; com o rifle, a espingarda e a sniper na mão, o de costas com o rifle, pelo
+        // override da arma: MontagemDoMixamoNoJogador.TrasDasArmasLongas. 26/11/2026, a pedido do Pedro)
+        static readonly (string clipe, float lado, float frente, float natural)[] DePeDoMixamo =
+        {
+            ("Andar_Tras", 0f, -2.0f, 0.47f), ("Strafe_Andar_D", 2.0f, 0f, 1.67f), ("Strafe_Andar_E", -2.0f, 0f, 1.68f),
+            ("Strafe_Correr_D", 4.2f, 0f, 3.45f), ("Strafe_Correr_E", -4.2f, 0f, 3.45f),
+        };
+        static readonly (string clipe, float lado, float frente, float natural)[] AgachadoDoMixamo =
+        {
+            ("Agachado_Tras", 0f, -1.2f, 1.08f), ("Agachado_D", 1.2f, 0f, 1.11f), ("Agachado_E", -1.2f, 0f, 1.19f),
+        };
+        const float RitmoMaximo = 1.8f;
+
+        /// <summary>
+        /// A locomoção com a direção (26/11/2026): pelo "Agachado" (0 de pé, 1 agachado), duas árvores direcionais pelo "Lado" e
+        /// pela "Frente" (o <see cref="JogadorRede"/> põe, do quanto e para onde anda em relação a para onde olha): de pé, o
+        /// parado, o andar e o correr de antes, mais as de lado e de costas do Mixamo; agachado, o agachado e o andar agachado
+        /// de antes, mais as de lado e de costas. Sem as do Mixamo no projeto, devolve false (a árvore de antes).
+        /// </summary>
+        static bool ArvoreComDirecao(BlendTree arvore, string fbx)
+        {
+            var mixamo = DePeDoMixamo.Concat(AgachadoDoMixamo).ToDictionary(c => c.clipe, c => MontagemDoMixamoNoJogador.Clipe(c.clipe));
+            if (mixamo.Values.Any(c => c == null)) return false;
+            arvore.blendType = BlendTreeType.Simple1D;
+            arvore.blendParameter = "Agachado";
+            arvore.useAutomaticThresholds = false;
+            arvore.children = new ChildMotion[0];
+            void Encher(BlendTree sub, string nome, (Motion clipe, float lado, float frente)[] deAntes, (string clipe, float lado, float frente, float natural)[] novos)
+            {
+                sub.name = nome;
+                sub.blendType = BlendTreeType.FreeformDirectional2D;
+                sub.blendParameter = "Lado";
+                sub.blendParameterY = "Frente";
+                sub.useAutomaticThresholds = false;
+                foreach (var (clipe, lado, frente) in deAntes) sub.AddChild(clipe, new Vector2(lado, frente));
+                foreach (var c in novos) sub.AddChild(mixamo[c.clipe], new Vector2(c.lado, c.frente));
+                var filhos = sub.children;
+                for (int i = 0; i < novos.Length; i++)
+                {
+                    var c = novos[i];
+                    filhos[deAntes.Length + i].timeScale = Mathf.Min(RitmoMaximo, new Vector2(c.lado, c.frente).magnitude / c.natural);
+                }
+                sub.children = filhos;
+            }
+            Encher(arvore.CreateBlendTreeChild(0f), "De pé",
+                   new (Motion, float, float)[] { (Clipe(fbx, "Parado"), 0f, 0f), (Clipe(fbx, "Andar"), 0f, 2.0f), (Clipe(fbx, "Correr"), 0f, 4.2f) },
+                   DePeDoMixamo);
+            Encher(arvore.CreateBlendTreeChild(1f), "Agachado",
+                   new (Motion, float, float)[] { (Clipe(fbx, "Agachado"), 0f, 0f), (Clipe(fbx, "Andar_Agachado"), 0f, 1.2f) },
+                   AgachadoDoMixamo);
+            return true;
+        }
+
+        // as árvores de dentro (de uma montagem anterior) saem do arquivo do controlador, antes de a árvore ser refeita
+        static void TirarAsSubarvores(BlendTree arvore)
+        {
+            foreach (var filho in arvore.children)
+            {
+                if (!(filho.motion is BlendTree sub)) continue;
+                TirarAsSubarvores(sub);
+                if (AssetDatabase.IsSubAsset(sub)) AssetDatabase.RemoveObjectFromAsset(sub);
+                Object.DestroyImmediate(sub, true);
+            }
+            arvore.children = new ChildMotion[0];
+        }
+
+        /// <summary>Os parâmetros da direção ("Lado" e "Frente", em m/s), se faltam.</summary>
+        static void ParametrosDaDirecao(AnimatorController ctrl)
+        {
+            if (!ctrl.parameters.Any(x => x.name == "Frente")) ctrl.AddParameter("Frente", AnimatorControllerParameterType.Float);
+            if (!ctrl.parameters.Any(x => x.name == "Lado")) ctrl.AddParameter("Lado", AnimatorControllerParameterType.Float);
         }
 
         /// <summary>
@@ -608,6 +691,7 @@ namespace ZombieCityCleaner.EditorTools
                 var ctrl = AssetDatabase.LoadAssetAtPath<AnimatorController>(ControladorDoCorpo(p));
                 if (ctrl == null) continue;
                 if (!ctrl.parameters.Any(x => x.name == "Agachado")) ctrl.AddParameter("Agachado", AnimatorControllerParameterType.Float);
+                ParametrosDaDirecao(ctrl);
                 var loc = ctrl.layers[0].stateMachine.states.Select(s => s.state).FirstOrDefault(s => s.name == "Locomoção");
                 if (loc != null && loc.motion is BlendTree arvore)
                 {
@@ -638,6 +722,7 @@ namespace ZombieCityCleaner.EditorTools
             ctrl.AddParameter("Lugar", AnimatorControllerParameterType.Int);
             ctrl.AddParameter("Janela", AnimatorControllerParameterType.Trigger);
             ctrl.AddParameter("Agachado", AnimatorControllerParameterType.Float);
+            ParametrosDaDirecao(ctrl);
             var baseSm = ctrl.layers[0].stateMachine;
             var arvore = new BlendTree { name = "Locomoção" };
             AssetDatabase.AddObjectToAsset(arvore, ctrl);
@@ -661,13 +746,17 @@ namespace ZombieCityCleaner.EditorTools
             // pular a janela (o PuloDaJanela): o corpo todo, uma vez, e de volta à locomoção (a camada dos braços sai
             // enquanto isso, pelo código)
             var janela = baseSm.AddState("Pular_Janela");
-            janela.motion = Clipe(fbx, "Pular_Janela");
+            // (26/11/2026) o pulo do Mixamo, se já estiver no projeto (MontagemDoMixamoNoJogador); senão, o de antes
+            janela.motion = (Motion)MontagemDoMixamoNoJogador.Clipe(MontagemDoMixamoNoJogador.ClipeDoPulo) ?? Clipe(fbx, "Pular_Janela");
             janela.writeDefaultValues = false;
             var pula = baseSm.AddAnyStateTransition(janela);
             pula.AddCondition(AnimatorConditionMode.If, 0f, "Janela");
             pula.canTransitionToSelf = false; pula.hasExitTime = false; pula.duration = 0.1f; pula.hasFixedDuration = true;
             var sai = janela.AddTransition(loc);
             sai.hasExitTime = true; sai.exitTime = 1f; sai.duration = 0.1f; sai.hasFixedDuration = true;
+            // (28/11/2026) o pulo correndo, se o clipe já estiver no projeto (o "Pulo" escolhe qual)
+            if (MontagemDoMixamoNoJogador.Clipe(MontagemDoMixamoNoJogador.ClipeDoPuloCorrendo) != null) MontagemDoMixamoNoJogador.PorOPuloCorrendo(ctrl, janela);
+            if (MontagemDoMixamoNoJogador.Clipe(MontagemDoPuloParado.ClipeDoPuloParado) != null) MontagemDoMixamoNoJogador.PorOPuloParado(ctrl, janela);
 
             ctrl.AddLayer("Braços");
             var camadas = ctrl.layers;

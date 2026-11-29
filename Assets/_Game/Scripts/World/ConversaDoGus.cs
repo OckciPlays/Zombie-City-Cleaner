@@ -22,6 +22,10 @@ namespace ZombieCityCleaner.World
         static MundoDeLakewood M => MundoDeLakewood.Instancia;
         static bool Em(int passo) => M != null && M.Em(FaseDaCampanha.OBunker, passo);
         static bool NaFase => M != null && M.Fase == FaseDaCampanha.OBunker;
+        // (28/11/2026, a etapa 1 do Docs/26) depois do ataque dos rebeldes, o Gus espera no pátio para ouvir o que houve
+        static bool NoAtaque => M != null && M.Fase == FaseDaCampanha.SobrevivaAoAtaque;
+        static bool ContarAoGus => M != null && M.Em(FaseDaCampanha.SobrevivaAoAtaque, ConteAoGus);
+        static bool DepoisDoAtaque => ContarAoGus || (M != null && M.Fase == FaseDaCampanha.Livre);
 
         public string NomeNaConversa => "o Gus, líder do bunker";
         public Vector3 Onde => transform.position;
@@ -35,6 +39,9 @@ namespace ZombieCityCleaner.World
 
         public string Saudacao()
         {
+            if (ContarAoGus) return "Ouvi os tiros daqui de baixo. Vocês estão inteiros? O que aconteceu lá fora?";
+            if (NoAtaque) return "Ouvi tiros para os lados da Woodcreek. Onde estão a caminhonete e o Capitão?";
+            if (M != null && M.Fase == FaseDaCampanha.Livre) return "Fiquem de olho no portão. Eles vão voltar.";
             if (!NaFase) return "Está tudo em ordem aqui dentro. O Capitão cuida das saídas.";
             switch (M.Passo)
             {
@@ -90,6 +97,17 @@ namespace ZombieCityCleaner.World
             if (Em(JunteOMetal))
                 lista.Add(new Pergunta("Onde acho o metal?",
                     "Pelo pátio, perto do portão: peças de metal, fita e alguma sucata. Peguem uma peça e uma fita para cada lança."));
+            // (28/11/2026, a pedido: "contamos tudo o que aconteceu com o gus e ele vê que está ficando mais perigoso o local
+            // por ter chance de mais invasões e ele nos explica quem são eles. Que são liderados pelo rival (o cris)... uma
+            // rebelião rebelde que se instalou após a pandemia")
+            if (ContarAoGus)
+                lista.Add(new Pergunta("Fomos atacados na casa da família. Gente armada, não Ocos.",
+                    "Gente... então eram eles: os rebeldes do Cristian, o Cris. Se viram a caminhonete, já sabem que tem gente viva aqui perto, e isso vai trazer mais ataques. De hoje em diante, ninguém sai sozinho, e o portão fica vigiado dia e noite.")
+                { acao = () => m?.ConcluirPelaConversaRpc((byte)FaseDaCampanha.SobrevivaAoAtaque, (byte)ConteAoGus) });
+            if (DepoisDoAtaque)
+                lista.Add(new Pergunta("Quem é esse Cristian?",
+                    "Ninguém sabe direito quem ele era antes. Depois da pandemia, quando o governo sumiu, ele juntou quem sobrou nas ruas e chamou aquilo de rebelião. Eles não plantam nem consertam nada: tomam. Comida, combustível, carros.",
+                    "O Cris manda nos rebeldes desde o começo de tudo. Eles se instalaram na cidade depois da pandemia e tomam o que querem de quem encontram. Agora eles sabem de nós."));
             if (Em(VolteAoGus))
                 lista.Add(new Pergunta("Fizemos tudo.",
                     "Então vocês estão prontos para lá fora. Falem com o Capitão, no portão: ele tem um trabalho para vocês.")

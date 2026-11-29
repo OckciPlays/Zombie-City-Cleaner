@@ -52,7 +52,8 @@ namespace ZombieCityCleaner.World
         void AcompanharOTutorial(MundoDeLakewood m)
         {
             bool naFase = m.Fase == FaseDaCampanha.OBunker;
-            PorOGus(naFase);
+            // (28/11/2026, o ataque dos rebeldes) o Gus também espera no pátio durante o ataque, para ouvir o que houve
+            PorOGus(naFase || m.Fase == FaseDaCampanha.SobrevivaAoAtaque);
             if (!naFase || Time.time < _proximaContaDoTutorial) return;
             _proximaContaDoTutorial = Time.time + 0.5f;
             int jogadores = 0, toras = 0, madeiras = 0, metal = 0, fita = 0, lancas = 0, tochas = 0;

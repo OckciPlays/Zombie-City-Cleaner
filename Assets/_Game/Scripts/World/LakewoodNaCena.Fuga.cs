@@ -184,8 +184,9 @@ namespace ZombieCityCleaner.World
             foreach (var j in JogadorRede.Todos)
             {
                 if (j == null) continue;
-                // a lanterna da gaveta da casa, para quem não tem uma (a noite do colapso é escura)
-                if (j.Inventario != null && j.Inventario.Quantos(Loot.Item.Lanterna) == 0) j.Inventario.Receber(Loot.Item.Lanterna);
+                // (29/11/2026, a pedido: "estamos começando com uma lanterna e eu não sei o pq... o correto seria fazer a tocha
+                // pela missão do Gus") a lanterna da gaveta da casa saiu: foge-se só com as roupas (quem comprou uma no Dia 0
+                // a deixou no armazém da garagem), e a primeira luz é a tocha do tutorial do Gus
                 var vida = j.GetComponent<VidaJogador>();
                 if (vida == null) continue;
                 if (vida.Caido.Value) vida.RenascerAgora();

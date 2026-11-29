@@ -98308,25 +98308,25 @@ MonoBehaviour:
   volumeDia: {fileID: 858249104}
   volumeNoite: {fileID: 2042970590}
   dia:
-    neblina: {r: 0.6, g: 0.63, b: 0.63, a: 1}
-    ceu: {r: 0.55, g: 0.57, b: 0.59, a: 1}
-    horizonte: {r: 0.43, g: 0.45, b: 0.46, a: 1}
-    chao: {r: 0.29, g: 0.29, b: 0.27, a: 1}
-    luz: {r: 0.78, g: 0.77, b: 0.72, a: 1}
-    densidade: 0.032
-    intensidadeLuz: 0.9
-    alturaLuz: 55
-    neblinaDeAltura: 0.07
+    neblina: {r: 0.64, g: 0.68, b: 0.71, a: 1}
+    ceu: {r: 0.6, g: 0.64, b: 0.7, a: 1}
+    horizonte: {r: 0.5, g: 0.52, b: 0.52, a: 1}
+    chao: {r: 0.32, g: 0.3, b: 0.27, a: 1}
+    luz: {r: 1, g: 0.95, b: 0.85, a: 1}
+    densidade: 0.017
+    intensidadeLuz: 1.8
+    alturaLuz: 58
+    neblinaDeAltura: 0.035
   noite:
-    neblina: {r: 0.085, g: 0.1, b: 0.12, a: 1}
-    ceu: {r: 0.12, g: 0.15, b: 0.19, a: 1}
-    horizonte: {r: 0.08, g: 0.1, b: 0.12, a: 1}
-    chao: {r: 0.04, g: 0.045, b: 0.055, a: 1}
-    luz: {r: 0.56, g: 0.65, b: 0.78, a: 1}
-    densidade: 0.042
-    intensidadeLuz: 0.4
-    alturaLuz: 38
-    neblinaDeAltura: 0.05
+    neblina: {r: 0.06, g: 0.08, b: 0.11, a: 1}
+    ceu: {r: 0.17, g: 0.22, b: 0.32, a: 1}
+    horizonte: {r: 0.1, g: 0.13, b: 0.19, a: 1}
+    chao: {r: 0.05, g: 0.06, b: 0.08, a: 1}
+    luz: {r: 0.55, g: 0.68, b: 0.95, a: 1}
+    densidade: 0.028
+    intensidadeLuz: 0.6
+    alturaLuz: 40
+    neblinaDeAltura: 0.04
   limpo:
     neblina: {r: 0.7, g: 0.78, b: 0.86, a: 1}
     ceu: {r: 0.6, g: 0.68, b: 0.78, a: 1}
@@ -98338,25 +98338,25 @@ MonoBehaviour:
     alturaLuz: 47
     neblinaDeAltura: 0.003
   tempestadeDia:
-    neblina: {r: 0.4, g: 0.43, b: 0.45, a: 1}
-    ceu: {r: 0.3, g: 0.32, b: 0.35, a: 1}
-    horizonte: {r: 0.26, g: 0.28, b: 0.3, a: 1}
-    chao: {r: 0.17, g: 0.17, b: 0.17, a: 1}
+    neblina: {r: 0.44, g: 0.47, b: 0.5, a: 1}
+    ceu: {r: 0.34, g: 0.36, b: 0.4, a: 1}
+    horizonte: {r: 0.29, g: 0.31, b: 0.33, a: 1}
+    chao: {r: 0.19, g: 0.19, b: 0.19, a: 1}
     luz: {r: 0.62, g: 0.66, b: 0.72, a: 1}
-    densidade: 0.05
-    intensidadeLuz: 0.25
-    alturaLuz: 55
-    neblinaDeAltura: 0.1
+    densidade: 0.04
+    intensidadeLuz: 0.4
+    alturaLuz: 58
+    neblinaDeAltura: 0.08
   tempestadeNoite:
-    neblina: {r: 0.05, g: 0.06, b: 0.07, a: 1}
-    ceu: {r: 0.07, g: 0.085, b: 0.1, a: 1}
-    horizonte: {r: 0.05, g: 0.06, b: 0.07, a: 1}
-    chao: {r: 0.025, g: 0.028, b: 0.032, a: 1}
+    neblina: {r: 0.05, g: 0.06, b: 0.08, a: 1}
+    ceu: {r: 0.17, g: 0.21, b: 0.27, a: 1}
+    horizonte: {r: 0.1, g: 0.13, b: 0.17, a: 1}
+    chao: {r: 0.05, g: 0.06, b: 0.075, a: 1}
     luz: {r: 0.4, g: 0.46, b: 0.56, a: 1}
-    densidade: 0.05
-    intensidadeLuz: 0.12
-    alturaLuz: 38
-    neblinaDeAltura: 0.07
+    densidade: 0.04
+    intensidadeLuz: 0.25
+    alturaLuz: 40
+    neblinaDeAltura: 0.06
   corDoClarao: {r: 0.75, g: 0.8, b: 1, a: 1}
   alturaBase: 0.2
   queda: 0.32
@@ -98380,8 +98380,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ZombieCityCleaner.World.CicloDoDia
   ShowTopMostFoldoutHeaderGroup: 1
   climaLigado: 1
-  ritmoDeTeste: 1
-  chanceDoTornado: 0.6
+  chanceDoTornadoNoJogo: 0.1
   horaInicial: 21
   minutosPorDia: 24
 --- !u!1 &1252322428
@@ -130524,9 +130523,16 @@ MonoBehaviour:
     esperaAteACoragem: 30
     tempoDeCoragem: 45
     esperaAteACoragemDeNoiteNaFogueira: 90
+    raioDoLampiao: 4
+    raioDoMolotov: 8
+    distanciaDoPanico: 6
+    velocidadeDoPanico: 4
     zumbisParaOLong: 6
     paradoParaOLong: 60
     recargaDoLongDaFogueira: 180
+    chanceDeAndarSemCabeca: 0.15
+    tempoSemCabeca: {x: 2.5, y: 3.5}
+    chanceDoGolpeSemCabeca: 0.35
     corredor:
       vida: 60
       vidaDoMembro: 30
@@ -130580,6 +130586,71 @@ MonoBehaviour:
       chanceDeDia: 0.05
       intervaloDoNascimento: 180
       voltaParaATerra: 120
+      tempoSemNinguem: 60
+    chefes:
+      vidaDoBlindado: 5000
+      vidaDoAgregado: 1500
+      vidaDoAlongado: 3500
+      vidaDoLongo: 1000
+      vidaDoCondutor: 4500
+      velocidadeDoBlindado: 1.7
+      velocidadeDoAgregado: 2.3
+      velocidadeDoAlongado: 1.5
+      velocidadeDoLongo: 3.5
+      velocidadeDoCondutor: 1.4
+      multiplicadorNaCabeca: 2
+      multiplicadorNoPontoFraco: 3
+      danoNosMembros: 0.6
+      cascoDoBlindado: 0.55
+      danoAbsorvendo: 0.12
+      maiorAcerto: 150
+      danoParaSoltar: 140
+      alcanceDaVisao: 45
+      sentePerto: 14
+      desisteA: 90
+      tempoSemVer: 14
+      danoDoGolpe: 45
+      raioDoGolpe: 6.5
+      velocidadeDaInvestida: 8.5
+      danoDaInvestida: 50
+      investidaMaxima: 28
+      tontoDoBlindado: 3
+      danoDoAperto: 16
+      arremessoDoBlindado: 11
+      danoParaAbsorver: 260
+      curaAbsorvendo: 0.08
+      alcanceDaMao: 10
+      danoDaMao: 10
+      danoDoGolpeDoAgregado: 24
+      alcanceDoAlongado: 12
+      danoDaVarrida: 30
+      arremessoDoAlongado: 15
+      danoDoArremesso: 22
+      danoDoBote: 32
+      boteMaximo: 7
+      intervaloDoCuspe: {x: 4.5, y: 7}
+      danoDoAcido: 20
+      venenoDoAcido: 45
+      venenoTotalDoAcido: 15
+      queimaNaPoca: 3
+      danoDaVarredura: 38
+      raioDoGrito: 70
+      intervaloDoGrito: 28
+      comunsNoGrito: {x: 12, y: 20}
+      fracaoDeCorredoresNoGrito: 0.3
+      longsNoGrito: {x: 1, y: 3}
+      brutamontesNoGrito: {x: 0, y: 2}
+      hordaMaxima: 40
+      tempoDoChamado: 45
+      raioDoFrenesi: 30
+      fatorDoFrenesi: 1.35
+      tempoDoFrenesi: 15
+      nascerNoMundo: 1
+      intervaloDoNascimento: 480
+      chanceDeNoite: 0.3
+      chanceDeDia: 0.04
+      primeiroDepoisDe: 600
+      voltaSemNinguem: 160
       tempoSemNinguem: 60
 --- !u!1 &1669386826
 GameObject:
@@ -138720,6 +138791,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b11dcbe826e15ff49a598361a07ee38d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ZombieCityCleaner.Loot.Bancada
+  oficina: 0
+  alturaDoTampo: -1
 --- !u!1 &1765934175
 GameObject:
   m_ObjectHideFlags: 0

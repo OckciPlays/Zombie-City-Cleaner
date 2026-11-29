@@ -21,7 +21,14 @@ namespace ZombieCityCleaner.Loot
                                                 Item.OlhoDoBrutamonte, Item.GargantaDoLong, Item.CabecaDoOco, Item.CabecaDeChefe,
                                                 Item.NucleoDaBase, Item.MuroDeToras, Item.PortaoDeToras,
                                                 // (25/11/2026, o kit da mesa de ferramentas: ItensDaCaca.Base.cs)
-                                                Item.MesaDeFerramentas };
+                                                Item.MesaDeFerramentas,
+                                                // (27/11/2026, os peixes novos do Docs/25-Os-Peixes.md: ItensDaCaca.Peixes.cs)
+                                                Item.PercaAmarela, Item.Crappie, Item.TrutaDeRiacho, Item.Smallmouth, Item.TrutaMarrom, Item.Carpa,
+                                                Item.Walleye, Item.Lucio, Item.Steelhead, Item.BagreCabecaChata, Item.Muskie, Item.TrutaAncia,
+                                                Item.EsturjaoDoLago, Item.EsturjaoBranco, Item.LucioOco, Item.Guardiao,
+                                                // (28/11/2026, as iscas novas da pesca: ItensDaCaca.Iscas.cs)
+                                                Item.Ovas, Item.Colher, Item.CarneDeUrso, Item.CarneDeOco, Item.CarneDeLong,
+                                                Item.CarneDeBrutamonte, Item.CarneDeChefe };
 
         struct Caixa
         {
@@ -158,7 +165,8 @@ namespace ZombieCityCleaner.Loot
             Item.MuroDeToras => KitDoMuro(false),
             Item.PortaoDeToras => KitDoMuro(true),
             Item.MesaDeFerramentas => KitDaMesa(),
-            _ => null,
+            // os peixes novos (27/11/2026: ItensDaCaca.Peixes.cs) e as iscas (28/11/2026: ItensDaCaca.Iscas.cs); null para o resto
+            _ => PecasDoPeixe(i) ?? PecasDaIsca(i),
         };
 
         static int Indice(Item i)
@@ -277,6 +285,24 @@ namespace ZombieCityCleaner.Loot
             (2, 3) => new Color32(0x1b, 0x1c, 0x1f, 255),
             // (os instrumentos)
             (14, 3) => new Color32(0xa3, 0xa6, 0xa4, 255),
+            // (27/11/2026, os peixes novos: ItensDaCaca.Peixes.cs)
+            (2, 2) => new Color32(0x46, 0x59, 0x3f, 255),
+            (6, 10) => new Color32(0xb8, 0xa2, 0x4a, 255),
+            (6, 1) => new Color32(0xc2, 0xa9, 0x65, 255),
+            (13, 1) => new Color32(0x5c, 0x60, 0x5f, 255),
+            (5, 5) => new Color32(0xb4, 0xb8, 0xb0, 255),
+            (14, 11) => new Color32(0xf0, 0xee, 0xe6, 255),
+            (15, 7) => new Color32(0x53, 0x6c, 0x34, 255),
+            (8, 2) => new Color32(0x6c, 0x77, 0x3e, 255),
+            (8, 11) => new Color32(0xe0, 0x7a, 0x20, 255),
+            (12, 2) => new Color32(0x8a, 0x82, 0x56, 255),
+            (3, 6) => new Color32(0xb8, 0x9a, 0x3a, 255),
+            (15, 3) => new Color32(0x56, 0x65, 0x3f, 255),
+            (12, 7) => new Color32(0x62, 0x78, 0x3c, 255),
+            (3, 5) => new Color32(0x8e, 0x9a, 0x86, 255),
+            (5, 13) => new Color32(0xe0, 0xe0, 0xd8, 255),
+            (0, 9) => new Color32(0x6e, 0x7b, 0x6a, 255),
+            (15, 11) => new Color32(0xd0, 0xd0, 0xc8, 255),
             _ => new Color32(0x80, 0x80, 0x80, 255),
         };
 

@@ -109,5 +109,32 @@ namespace ZombieCityCleaner.Zombies
             }
             return n;
         }
+
+        /// <summary>
+        /// (28/11/2026, a etapa 4 do Docs/26-O-Ataque-dos-Rebeldes.md) Uma horda que vem pelo barulho: nasce junta perto de
+        /// <paramref name="nasce"/> e vai atrás do <paramref name="alvo"/> (os rebeldes em volta do carro que explodiu) ou, sem
+        /// ele, ver o <paramref name="onde"/>. Eles foram "ameaçados": vêm mesmo de dia. Nascem já no nível Médio e engajados por
+        /// <paramref name="engajados"/> segundos (longe dos jogadores, no nível Longe, eles nem andavam: o teste). Devolve
+        /// quantos nasceram.
+        /// </summary>
+        public int CriarHordaPeloBarulho(Vector3 nasce, Vector3 onde, IAlvoDeZumbi alvo, int quantidade, float engajados = 30f)
+        {
+            if (!IsServer || !IsSpawned || quantidade <= 0) return 0;
+            float agora = Time.time;
+            int n = 0;
+            for (int t = 0; t < quantidade * 6 && n < quantidade; t++)
+            {
+                if (!Sortear(nasce, 3f, out var p, false)) continue;
+                var z = Nascer(p);
+                if (z == null) break;
+                z.MudarNivelNoServidor(Zumbi.Nivel.Medio);
+                z.Engajar(agora, engajados);
+                z.Ameacar(agora);
+                if (alvo != null && alvo.AlvoValido) z.ComecarPerseguicao(alvo, agora);
+                else z.Investigar(onde, agora);
+                n++;
+            }
+            return n;
+        }
     }
 }

@@ -100,6 +100,8 @@ namespace ZombieCityCleaner.Sobreviventes
         /// matava o jogador com um tiro; agora 80).
         /// </summary>
         public const float DanoNoJogador = 0.7f;
+        /// <summary>(28/11/2026, a etapa 3) dentro do carro, o vidro e a porta seguram uma parte: 40% do tiro passa.</summary>
+        public const float DanoDentroDoCarro = 0.4f;
         // o que o tiro dele pega: o cenário, os zumbis (7), os jogadores (9), os carros (11) e os outros sobreviventes (12)
         const int MascaraDoTiro = (1 << 0) | (1 << 7) | (1 << 9) | (1 << 11) | (1 << Camada) | (1 << World.PortasDoMundo.Camada)
                                   | (1 << JogadorRede.CamadaDaCabeca);   // (a cabeça do jogador na proteção, 18/11/2026)
@@ -125,7 +127,15 @@ namespace ZombieCityCleaner.Sobreviventes
             }
         }
 
-        void AoSumirNoServidor() => grupo?.membros.Remove(this);
+        void AoSumirNoServidor()
+        {
+            grupo?.membros.Remove(this);
+            // (28/11/2026) sentado num carro: o lugar fica livre (Sobrevivente.Banco.cs)
+            // (pelo id: saindo da rede, o IsSpawned já pode estar falso)
+            ulong id = _carroDoBanco.Value;
+            if (id != 0 && NetworkManager != null && NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(id, out var no))
+                no.GetComponent<Vehicles.Carro>()?.MarcarNpcNoLugar(_lugarNoBanco.Value, false);
+        }
 
         /// <summary>
         /// No anfitrião: uma fala (no máximo uma a cada 3 s por sobrevivente; sempre: os avisos antes do tiro e as respostas
@@ -147,6 +157,12 @@ namespace ZombieCityCleaner.Sobreviventes
             if (NaCacamba)
             {
                 PensarNaCacamba(Time.time);
+                return;
+            }
+            // (28/11/2026) sentado num carro (Sobrevivente.Banco.cs): quem dirige é o MotoristaNpc
+            if (NoBanco)
+            {
+                PensarNoBanco();
                 return;
             }
             if (AlcancarOsJogadores()) return;   // (24/11/2026: o aliado que ficou para trás, Sobrevivente.Escolta.cs)
@@ -224,8 +240,10 @@ namespace ZombieCityCleaner.Sobreviventes
             if (combate)
             {
                 var inimigo = grupo.inimigo;
-                Vector3 peito = inimigo.transform.position + Vector3.up * 1.3f;
-                if ((peito - Olho).sqrMagnitude < AlcanceDaVista * AlcanceDaVista && !Physics.Linecast(Olho, peito, MascaraDoCenario, QueryTriggerInteraction.Ignore))
+                var jp = inimigo as JogadorRede;
+                Vector3 peito = jp != null ? PeitoDoJogador(jp) : inimigo.transform.position + Vector3.up * 1.3f;
+                if ((peito - Olho).sqrMagnitude < AlcanceDaVista * AlcanceDaVista
+                    && (jp != null ? VeOJogador(Olho, jp, peito) : !Physics.Linecast(Olho, peito, MascaraDoCenario, QueryTriggerInteraction.Ignore)))
                 {
                     grupo.Ver(inimigo, inimigo.transform.position, null);
                     AtirarNo(inimigo, peito, agora);
@@ -261,7 +279,7 @@ namespace ZombieCityCleaner.Sobreviventes
             foreach (var j in JogadorRede.Todos)
             {
                 if (j == null || !j.AlvoValido || !j.Criado) continue;
-                Vector3 peito = j.transform.position + Vector3.up * 1.3f;
+                Vector3 peito = PeitoDoJogador(j);   // (28/11/2026: sentado num carro, o peito pela janela)
                 Vector3 para = peito - Olho;
                 float d = para.magnitude;
                 // (o militar vê mais longe: 90 m de dia, e o de sniper 150; à noite, 20)
@@ -281,7 +299,7 @@ namespace ZombieCityCleaner.Sobreviventes
                 }
                 if (d > alcance) continue;
                 if (d > 3f && Vector3.Angle(transform.forward, para) > 75f && !(grupo.estado == EstadoDoGrupo.Combate)) continue;
-                if (Physics.Linecast(Olho, peito, MascaraDoCenario, QueryTriggerInteraction.Ignore)) continue;
+                if (!VeOJogador(Olho, j, peito)) continue;
                 grupo.Ver(j, j.transform.position, this);
                 break;
             }
@@ -295,6 +313,7 @@ namespace ZombieCityCleaner.Sobreviventes
             foreach (var z in zm.Ativos)
             {
                 if (z == null || z.Morto || z.Petrificado || z.NivelAtual == Zumbi.Nivel.Longe) continue;
+                if (z.Distraido) continue;   // (28/11/2026: o Brutamonte do ataque, brotando na beira da rua, ainda não ameaça)
                 float d2 = (z.transform.position - transform.position).sqrMagnitude;
                 if (d2 > menor) continue;
                 bool atrasDeMim = ReferenceEquals(z.Alvo, this);
@@ -876,10 +895,11 @@ namespace ZombieCityCleaner.Sobreviventes
             // só atira virado para o alvo, e depois de levantar a arma (meio segundo)
             Vector3 para = ponto - transform.position;
             para.y = 0f;
-            if (Vector3.Angle(transform.forward, para) > 12f || agora < _proximoTiro) return;
+            // (28/11/2026, a etapa 3) sentado num carro, o corpo não vira (o tronco gira para a janela: MirarDoBanco)
+            if ((!NoBanco && Vector3.Angle(transform.forward, para) > 12f) || agora < _proximoTiro) return;
             // (18/11/2026) levanta a arma em 0,3 s (o militar, 0,22; a sniper, 0,5, olhando pela luneta); antes, 0,45. Às
-            // cegas, sem levantar
-            float levantar = Arma == TipoDeArma.Sniper ? 0.5f : Militar ? 0.22f : 0.3f;
+            // cegas, sem levantar. (28/11/2026) Sentado, 0,6 s: o tronco vira para a janela e a arma sai por ela
+            float levantar = NoBanco ? 0.6f : Arma == TipoDeArma.Sniper ? 0.5f : Militar ? 0.22f : 0.3f;
             if (!cego && (_mirandoDesde < 0f || agora - _mirandoDesde < levantar)) return;
             var d = DadosDaArma;
             // a cadência (18/11/2026): as automáticas em rajadas de uns 4 a 9 tiros, com pausas curtas (antes, de 3 a 6, e uma
@@ -903,6 +923,8 @@ namespace ZombieCityCleaner.Sobreviventes
         {
             // (18/11/2026) a boca da arma na pose (agachado, inclinado); às cegas, da quina da proteção, sem olhar
             Vector3 origem = (cego ? OlhoNaPose(_ladoDoEspiar * 0.55f, _protecaoBaixa ? 0.35f : 0f) : OlhoAgora) + transform.forward * 0.4f;
+            // (28/11/2026) sentado: a arma para fora da janela, do olho para onde ele mira (o corpo fica virado como o carro)
+            if (NoBanco) origem = OlhoAgora + (ponto - OlhoAgora).normalized * 0.4f;
             Vector3 direcao = (ponto - origem).normalized;
             float distancia = Vector3.Distance(origem, ponto);
             float abertura = Dispersao(d, distancia, quem) * (cego ? 3.2f : prender ? 1.8f : 1f);
@@ -912,6 +934,7 @@ namespace ZombieCityCleaner.Sobreviventes
             var noZumbi = _noZumbi;
             danoNoJogador.Clear();
             noZumbi.Clear();
+            _noOutroNpc.Clear();
             for (int k = 0; k < d.chumbos; k++)
             {
                 Vector2 desvio = Random.insideUnitCircle * abertura;
@@ -920,12 +943,21 @@ namespace ZombieCityCleaner.Sobreviventes
             }
             // o tiro sempre abre uma ferida, na parte onde o chumbo maior pegou (05/11/2026, o corpo do jogador)
             foreach (var (j, a) in danoNoJogador)
-                j.Vida?.Dano(a.dano * DanoNoJogador, origem, DaBase ? "Baleado por um militar." : "Baleado por um sobrevivente.",
+                j.Vida?.Dano(a.dano * DanoNoJogador * (j.CarroEmQueEsta != null ? DanoDentroDoCarro : 1f), origem, DaBase ? "Baleado por um militar." : "Baleado por um sobrevivente.",
                              TipoDeGolpe.Tiro, PartesDoCorpo.PeloPonto(j.transform, a.ponto));
             foreach (var (z, a) in noZumbi) ZombieManager.Acertar(z.Id, z.Geracao, a.h.regiao, a.h.membro, a.dano, a.p, false, this);
+            // (28/11/2026) o tiro do aliado num hostil: como no jogador (70%), e a cabeça sem matar de uma vez (2,5 vezes)
+            if (_noOutroNpc.Count > 0)
+            {
+                _feridosAgora.Clear();
+                foreach (var kv in _noOutroNpc) _feridosAgora.Add((kv.Key, kv.Value.regiao, kv.Value.ponto, kv.Value.dano));
+                foreach (var f in _feridosAgora)
+                    if (f.s != null && !f.s.Morto) f.s.LevarTiro(f.r, f.dano * DanoNoJogador, f.p, null, false);
+            }
             TiroRpc((byte)Arma, impactos);
             ZombieManager.Barulho(origem, this);
             Vehicles.PecasDosCarrosDoMundo.Instancia?.TiroNosCarros(impactos);
+            if (NoBanco) TirosPelaJanela++;
             if (Random.value < 0.04f) Falar(Frase.Atirando);
         }
 
@@ -935,18 +967,40 @@ namespace ZombieCityCleaner.Sobreviventes
             var impacto = new JogadorRede.Impacto { tipo = JogadorRede.TipoDeAcerto.Nada, normal = Vector3.up };
             int n = Physics.RaycastNonAlloc(origem, dir, _acertos, d.alcance, MascaraDoTiro, QueryTriggerInteraction.Ignore);
             System.Array.Sort(_acertos, 0, n, PorDistancia);
+            // (28/11/2026, a etapa 3 do ataque dos rebeldes) sentado num carro, o tiro sai pela janela dele; e as rodas (sem
+            // colisor) são conferidas à parte, como no tiro do jogador
+            var meuCarro = NoBanco ? CarroDoBanco : null;
+            Vehicles.Carro carroDaRoda = null;
+            int roda = -1;
+            float naRoda = PneusQueOTiroAindaFura != 0 ? Vehicles.Carro.TiroNasRodas(origem, dir, d.alcance, out carroDaRoda, out roda, out _) : float.PositiveInfinity;
+            if (carroDaRoda != null && carroDaRoda == meuCarro) carroDaRoda = null;
             for (int i = 0; i < n; i++)
             {
                 var hit = _acertos[i];
+                if (carroDaRoda != null && (naRoda < hit.distance
+                    || (hit.rigidbody != null && hit.rigidbody.gameObject == carroDaRoda.gameObject && naRoda - hit.distance < 0.35f)))
+                    return NoPneu(carroDaRoda, roda, origem + dir * naRoda, -dir);
                 var parte = hit.collider.GetComponent<ParteDoSobrevivente>();
                 if (hit.collider.gameObject.layer == Camada && (parte == null || parte.sobrevivente == null || parte.sobrevivente.Morto)) continue;   // os corpos no chão
                 if (parte != null)
                 {
                     if (parte.sobrevivente == this) continue;   // as próprias partes
+                    if (meuCarro != null && parte.sobrevivente.CarroDoBanco == meuCarro) continue;   // (quem está sentado com ele)
+                    // (28/11/2026, a etapa 3) o aliado (o Capitão na caçamba, "eu cubro a traseira") fere quem é hostil; antes, o
+                    // tiro de um NPC parava em outro NPC sem ferir, e o Capitão atirava nos rebeldes à toa
+                    var outro = parte.sobrevivente;
+                    if (Aliado && !outro.Morto && outro.grupo != null && outro.grupo.Hostil)
+                    {
+                        float dano = Armas.Dano(d, hit.distance);
+                        if (!_noOutroNpc.TryGetValue(outro, out var antes) || dano > antes.dano) _noOutroNpc[outro] = (parte.regiao, hit.point, dano);
+                    }
                     return new JogadorRede.Impacto { tipo = JogadorRede.TipoDeAcerto.Carne, ponto = hit.point, normal = hit.normal };   // um colega na frente
                 }
                 if (hit.collider.gameObject == gameObject) continue;
                 var jogador = hit.collider.gameObject.layer == JogadorRede.CamadaDaCabeca ? hit.collider.GetComponentInParent<JogadorRede>() : hit.collider.GetComponent<JogadorRede>();
+                // (29/11/2026, a pedido: "tirar o dano que o NPC do Capitão dá na gente e nos outros jogadores") o tiro do aliado
+                // (o Capitão, o Gus) passa pelos jogadores sem ferir
+                if (jogador != null && (Aliado || Imortal)) continue;
                 if (jogador != null && jogador.AlvoValido)
                 {
                     float dano = Armas.Dano(d, hit.distance);
@@ -961,10 +1015,31 @@ namespace ZombieCityCleaner.Sobreviventes
                     if (!noZumbi.TryGetValue(hitbox.zumbi, out var antes) || dano > antes.Item3) noZumbi[hitbox.zumbi] = (hitbox, hit.point, dano);
                     return new JogadorRede.Impacto { tipo = JogadorRede.TipoDeAcerto.Carne, ponto = hit.point, normal = hit.normal };
                 }
+                // (28/11/2026) o carro: o dele não segura o tiro; o vidro do carro com gente dentro deixa passar (a bala pega
+                // quem está sentado); a porta e a lataria seguram
+                var carro = hit.rigidbody != null ? hit.rigidbody.GetComponent<Vehicles.Carro>() : null;
+                if (carro != null && (carro == meuCarro || carro.VidroDeixaPassar(hit.point))) continue;
                 var tipo = hit.rigidbody != null || hit.collider is CharacterController ? JogadorRede.TipoDeAcerto.Outro : JogadorRede.TipoDeAcerto.Cenario;
                 return new JogadorRede.Impacto { tipo = tipo, ponto = hit.point, normal = hit.normal };
             }
+            if (carroDaRoda != null) return NoPneu(carroDaRoda, roda, origem + dir * naRoda, -dir);
             return impacto;
+        }
+
+        /// <summary>
+        /// O tiro pegou o pneu (28/11/2026, a etapa 3): fura (se o limite do ataque deixar; senão só as faíscas no aro) e
+        /// devolve o impacto (as faíscas para todos).
+        /// </summary>
+        static JogadorRede.Impacto NoPneu(Vehicles.Carro carro, int roda, Vector3 ponto, Vector3 normal)
+        {
+            if (PneusQueOTiroAindaFura != 0 && carro.PneuBomNaRoda(roda) && (PneusQueOTiroAindaFura < 0 || carro.PneusRuinsAgora == 0))
+            {
+                carro.FurarPeloTiro(roda);
+                PneusFuradosPeloTiro++;
+                if (PneusQueOTiroAindaFura > 0) PneusQueOTiroAindaFura--;
+                Debug.Log($"[Ataque] Um tiro de NPC furou o pneu {Vehicles.Carro.NomesDasRodas[Mathf.Clamp(roda, 0, 3)]} de {carro.name}.");
+            }
+            return new JogadorRede.Impacto { tipo = JogadorRede.TipoDeAcerto.Outro, ponto = ponto, normal = normal };
         }
 
         /// <summary>
@@ -989,6 +1064,10 @@ namespace ZombieCityCleaner.Sobreviventes
                 if (j.Velocidade > 3f) a += 1.5f * (1f - 0.5f * _conhece);
             }
             if (_velocidade > 1f) a += 1.5f;
+            // (28/11/2026, a etapa 3) sentado, atirando pela janela de um carro andando: bem menos certeiro (os testes: com 1,5×
+            // + 2°, uns 5 de vida por segundo com os dois carros colados; com 2× + 3,5° e 55% no carro, 128 em 90 s de fuga, e
+            // sozinho quem dirige não atira de volta; agora uns 0,6 por segundo)
+            if (NoBanco) a = a * 2.2f + 4f;
             return a;
         }
 
@@ -1022,7 +1101,7 @@ namespace ZombieCityCleaner.Sobreviventes
             // (25/11/2026, a pedido: o Capitão não morre; Sobrevivente.Cacamba.cs) nem o zumbi nem o fogo tiram vida dele
             if (Imortal)
             {
-                if (autor != null) Reclamar();
+                if (autor != null) Reclamar(autor.transform.position);
                 return;
             }
             vida -= dano;
@@ -1045,11 +1124,15 @@ namespace ZombieCityCleaner.Sobreviventes
             // o empurrão da queda: para longe de quem atirou (ou de quem golpeou)
             Vector3 dir = autor != null ? de - autor.transform.position : transform.position - de;
             dir.y = 0f;
+            // (28/11/2026, o ataque dos rebeldes) no log, quem derrubou cada rebelde
+            if (Identidade.Value.grupo == World.LakewoodNaCena.GrupoDosRebeldes)
+                Debug.Log($"[Ataque] Um rebelde caiu: {(autor != null ? "o tiro de um jogador" : "sem jogador (um zumbi, o fogo, uma armadilha ou outro NPC)")}, a {Vector3.Distance(de, transform.position):0.0} m de onde veio o golpe.");
             Morrer(dir.sqrMagnitude > 0.01f ? dir.normalized : -transform.forward);
         }
 
         void Morrer(Vector3 para)
         {
+            if (NoBanco) DescerDoCarro();   // (28/11/2026: morrendo sentado, ele cai do lado da porta, Sobrevivente.Banco.cs)
             _empurrao.Value = para * 35f + Vector3.up * 6f;
             _morto.Value = true;
             _mirando.Value = false;

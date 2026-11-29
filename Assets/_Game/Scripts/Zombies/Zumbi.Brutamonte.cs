@@ -56,6 +56,10 @@ namespace ZombieCityCleaner.Zombies
         PoseDoOlho _poseDoOlho;
         bool _temRepousoDoOlho, _avisouDoOlho;
         float _giroDoOlho, _inclinacaoDoOlho, _giroAlvo, _inclinacaoAlvo, _velGiro, _velIncl, _proximaOlhadaDoBruto;
+        // (28/11/2026, a etapa 4 do Docs/26) o ataque dos rebeldes: o olho sem travar até, o tonto da batida e a fúria depois dele
+        float _distraidoAte, _tontoPor;
+        bool _furiaDepoisDoTonto;
+        Vector3 _furiaPara;
 
         byte BrutamonteNaRede => (byte)(((int)FaseBruto & 7) | (Mathf.Clamp(Mathf.RoundToInt(FracaoDaVida * 31f), 0, 31) << 3));
 
@@ -84,6 +88,9 @@ namespace ZombieCityCleaner.Zombies
             _olhoVendo = 0f;
             _travadoEm = null;
             _atingidosNoAvanco.Clear();
+            _distraidoAte = 0f;
+            _tontoPor = 0f;
+            _furiaDepoisDoTonto = false;
             if (agente != null) agente.updateRotation = true;
         }
 
@@ -194,9 +201,65 @@ namespace ZombieCityCleaner.Zombies
                     break;
                 case FaseDoBruto.Tonto:
                     PararAgente();
-                    if (naFase >= b.tonto) MudarFaseBruto(FaseDoBruto.Procurando, true);
+                    if (naFase >= (_tontoPor > 0f ? _tontoPor : b.tonto))
+                    {
+                        _tontoPor = 0f;
+                        // (28/11/2026) depois da batida de um carro, a fúria virado para ele
+                        if (_furiaDepoisDoTonto)
+                        {
+                            _furiaDepoisDoTonto = false;
+                            FuriaAgora(_furiaPara);
+                        }
+                        else MudarFaseBruto(FaseDoBruto.Procurando, true);
+                    }
                     break;
             }
+        }
+
+        // ------------------------------------------------------------------ o ataque dos rebeldes (28/11/2026)
+
+        /// <summary>
+        /// No anfitrião (a etapa 4 do Docs/26-O-Ataque-dos-Rebeldes.md): por tantos segundos, o olho não trava em ninguém (o
+        /// Brutamonte que acabou de brotar na beira da rua olha em volta). Um tiro no olho ainda o faz travar em quem atirou.
+        /// </summary>
+        internal void Distrair(float segundos) => _distraidoAte = Time.time + segundos;
+
+        /// <summary>Distraído (o olho não trava em ninguém): os NPCs não o tomam por ameaça e não gastam tiro nele.</summary>
+        internal bool Distraido => tipo == TipoDeZumbi.Brutamonte && Time.time < _distraidoAte;
+
+        /// <summary>No anfitrião, procurando: ele anda até o ponto, como até onde o olho viu alguém por último.</summary>
+        internal void AndarAte(Vector3 ponto)
+        {
+            _ultimoVistoPeloOlho = ponto;
+            _temUltimoVisto = true;
+            _proximoPassoDoBruto = 0f;
+        }
+
+        /// <summary>
+        /// No anfitrião: um carro bateu nele a tantos km/h, vindo de <paramref name="deOnde"/>. O casco leva o dano do
+        /// atropelamento ((km/h - 10) × 5, vezes o do casco: a 60 km/h, 75), ele fica tonto <paramref name="tonto"/> segundos e
+        /// depois entra na fúria, virado para o carro. Brotando ainda da terra, só o dano.
+        /// </summary>
+        internal void BateuUmCarro(Vector3 deOnde, float kmh, float tonto)
+        {
+            if (tipo != TipoDeZumbi.Brutamonte || Morto) return;
+            var b = A.brutamonte;
+            float agora = Time.time;
+            _danoNoCorpo += Mathf.Max(1f, (kmh - Vehicles.Carro.KmhSemDano) * Vehicles.Carro.DanoPorKmh) * b.danoNoCasco;
+            if (_danoNoCorpo >= b.vida)
+            {
+                Morrer(agora, false, transform.position + Vector3.up, transform.position - deOnde, false);
+                return;
+            }
+            _engajadoAte = agora + 20f;
+            _distraidoAte = 0f;
+            if (FaseBruto == FaseDoBruto.Emergindo) return;
+            _tontoPor = Mathf.Max(0.3f, tonto);
+            _furiaDepoisDoTonto = true;
+            _furiaPara = deOnde;
+            Velocidade = 0f;
+            MudarFaseBruto(FaseDoBruto.Tonto, true);
+            PararAgente();
         }
 
         void PararAgente()
@@ -219,7 +282,7 @@ namespace ZombieCityCleaner.Zombies
         /// </summary>
         IAlvoDeZumbi JogadorNoOlho(AjustesDoBrutamonte b)
         {
-            if (!OlhoExposto) return null;
+            if (!OlhoExposto || Time.time < _distraidoAte) return null;   // (28/11/2026: distraído, Distrair)
             Vector3 deOnde = olho != null ? olho.position : transform.position + Vector3.up * 1.6f - transform.forward * 0.3f;
             Vector3 costas = -transform.forward;
             float menor = b.alcanceDoOlho;

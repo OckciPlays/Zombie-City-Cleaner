@@ -25,6 +25,8 @@ namespace ZombieCityCleaner.Zombies
     {
         /// <summary>A chance de a cabeça do Oco (inteira) ficar boa para o núcleo.</summary>
         public const float ChanceDaCabecaDoOco = 0.03f;
+        /// <summary>A chance de o Oco (e o corredor) deixar um pedaço de carne que serve de isca (28/11/2026, a pesca).</summary>
+        public const float ChanceDaCarneDoOco = 0.2f;
         /// <summary>A chance de um corpo comum ter alguma coisa nos bolsos.</summary>
         public const float ChanceDeTerAlgo = 0.6f;
 
@@ -56,7 +58,7 @@ namespace ZombieCityCleaner.Zombies
             L(Item.Comida, 7), L(Item.Feijao, 5), L(Item.Milho, 3), L(Item.Sopa, 3), L(Item.BarraDeEnergia, 5), L(Item.Chocolate, 3),
             L(Item.Atadura, 5), L(Item.Gaze, 3), L(Item.Comprimidos, 3), L(Item.Desinfetante, 2), L(Item.Antibiotico, 1), L(Item.Calmante, 1),
             L(Item.Pano, 6, 1, 3), L(Item.Roupa, 3), L(Item.Corda, 3), L(Item.FitaAdesiva, 3), L(Item.Fios, 2),
-            L(Item.Pilhas, 3, 1, 3), L(Item.Lanterna, 1), L(Item.Isca, 1, 2, 5),
+            L(Item.Pilhas, 3, 1, 3), L(Item.Lanterna, 1), L(Item.Isca, 1, 2, 5), L(Item.Ovas, 1, 1, 2),
             L(Item.Municao9mm, 3, 4, 12), L(Item.Municao12, 1, 2, 5), L(Item.MunicaoPrego, 2, 4, 10),
             R("Jaqueta_Lona", 1), R("Calca_Cargo", 1), R("Bota_Trabalho", 1), R("Luva_Sem_Dedos", 1), R("Gola_Tubular", 1),
         };
@@ -113,18 +115,33 @@ namespace ZombieCityCleaner.Zombies
             int dinheiro = 0;
             Vector2Int grade = new Vector2Int(4, 3);
 
-            // os troféus dos especiais (o núcleo da base)
+            // os troféus dos especiais (o núcleo da base) e, desde 28/11/2026 (a etapa 3 da pesca), a carne deles: a isca dos
+            // peixes da água contaminada (o Oco às vezes; o Long, o Brutamonte e o chefe sempre)
             switch (z.tipo)
             {
-                case TipoDeZumbi.Brutamonte: Por(itens, Item.OlhoDoBrutamonte, 1); break;
-                case TipoDeZumbi.Long: Por(itens, Item.GargantaDoLong, 1); break;
+                case TipoDeZumbi.Brutamonte:
+                    Por(itens, Item.OlhoDoBrutamonte, 1);
+                    Por(itens, Item.CarneDeBrutamonte, Random.Range(1, 3));
+                    break;
+                case TipoDeZumbi.Long:
+                    Por(itens, Item.GargantaDoLong, 1);
+                    Por(itens, Item.CarneDeLong, Random.Range(1, 3));
+                    break;
                 case TipoDeZumbi.Chefe:
                     // (o Blindado se divide e o Alongado vira o Longo: a cabeça é de quem morre de vez)
-                    if (z.qualChefe != QualChefe.Blindado && z.qualChefe != QualChefe.Alongado) Por(itens, Item.CabecaDeChefe, 1);
+                    if (z.qualChefe != QualChefe.Blindado && z.qualChefe != QualChefe.Alongado)
+                    {
+                        Por(itens, Item.CabecaDeChefe, 1);
+                        Por(itens, Item.CarneDeChefe, 2);
+                    }
                     grade = new Vector2Int(5, 4);
                     break;
                 case TipoDeZumbi.Oco:
                     if (!z.SemCabeca && Random.value < ChanceDaCabecaDoOco) Por(itens, Item.CabecaDoOco, 1);
+                    if (Random.value < ChanceDaCarneDoOco) Por(itens, Item.CarneDeOco, 1);
+                    break;
+                case TipoDeZumbi.Corredor:
+                    if (Random.value < ChanceDaCarneDoOco) Por(itens, Item.CarneDeOco, 1);
                     break;
             }
 

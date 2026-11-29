@@ -1,7 +1,10 @@
 namespace ZombieCityCleaner.World
 {
-    /// <summary>A fase da campanha do Lakewood (25/11/2026, o caderno das missões: <see cref="CampanhaDeLakewood"/>).</summary>
-    public enum FaseDaCampanha : byte { Nenhuma, DiaZero, Fuga, OBunker, RetomeAWoodcreek, Livre }
+    /// <summary>
+    /// A fase da campanha do Lakewood (25/11/2026, o caderno das missões: <see cref="CampanhaDeLakewood"/>). (28/11/2026) As
+    /// fases novas entram depois da Livre (o save guarda o número): a ordem de verdade é a do <see cref="CampanhaDeLakewood.Seguinte"/>.
+    /// </summary>
+    public enum FaseDaCampanha : byte { Nenhuma, DiaZero, Fuga, OBunker, RetomeAWoodcreek, Livre, SobrevivaAoAtaque }
 
     /// <summary>
     /// As missões da campanha em fases e submissões (25/11/2026, a pedido do Pedro: "O jogo deve impedir o jogador de pular
@@ -13,11 +16,17 @@ namespace ZombieCityCleaner.World
     ///  - <b>O bunker</b>: o tutorial do Gus (25/11/2026, a etapa 6: o machado e a mochila, a lenha, a mesa de oficina, o metal
     ///    do pátio, a lança, a fogueira, a tocha, uma habilidade; LakewoodNaCena.Tutorial.cs). É a primeira missão depois
     ///    do Dia 0 ("deveria ser com o Gus e não com o Capitão").
-    ///  - <b>Retome a Woodcreek</b>: com o Capitão, a casa da família, a rua, o armazém, a caminhonete e a volta.
+    ///  - <b>Retome a Woodcreek</b>: com o Capitão, a casa da família, a rua, o armazém e a caminhonete.
+    ///  - <b>Sobreviva ao ataque</b> (28/11/2026, o Docs/26-O-Ataque-dos-Rebeldes.md): com a caminhonete consertada, os
+    ///    rebeldes do Cristian atacam na rua da casa; a fuga até o bunker e a conversa com o Gus (LakewoodNaCena.Ataque.cs).
+    ///    Antes, a volta ao bunker e a conversa com o Capitão fechavam a Retome a Woodcreek (os passos 5 e 6, que um save de
+    ///    antes leva para esta fase).
     /// As submissões que ainda não estão no jogo (<see cref="Pronta"/>) pulam sozinhas.
     /// </summary>
     public static class CampanhaDeLakewood
     {
+        /// <summary>A última fase do enum (o save confere o número por ela).</summary>
+        public const FaseDaCampanha UltimaFase = FaseDaCampanha.SobrevivaAoAtaque;
         // ------------------------------------------------------------------ o Dia 0
         public const int JornalNaTv = 0, CompreRecursos = 1, VolteParaCasa = 2, GuardeNoArmazem = 3, FecheACasa = 4;
         /// <summary>Quantas compras (de todo o grupo) fecham o "Compre recursos".</summary>
@@ -32,8 +41,13 @@ namespace ZombieCityCleaner.World
                          FacaALanca = 6, FacaAFogueira = 7, FacaATocha = 8, AprendaUmaHabilidade = 9, VolteAoGus = 10;
 
         // ------------------------------------------------------------------ retome a Woodcreek
+        // (o VolteAoBunker e o ConteAoCapitao eram os passos 5 e 6, até 28/11/2026: um save neles vai para a Sobreviva ao
+        // ataque, MundoDeLakewood.RestaurarACampanha)
         public const int FaleComOCapitao = 0, VaParaACasa = 1, RetomeARua = 2, AbraOArmazem = 3, ConserteACaminhonete = 4,
                          VolteAoBunker = 5, ConteAoCapitao = 6;
+
+        // ------------------------------------------------------------------ sobreviva ao ataque (28/11/2026)
+        public const int FujaDoAtaque = 0, ConteAoGus = 1;
 
         public static string Titulo(FaseDaCampanha f) => f switch
         {
@@ -41,6 +55,7 @@ namespace ZombieCityCleaner.World
             FaseDaCampanha.Fuga => "A noite do colapso",
             FaseDaCampanha.OBunker => "O bunker",
             FaseDaCampanha.RetomeAWoodcreek => "Retome a Woodcreek",
+            FaseDaCampanha.SobrevivaAoAtaque => "Sobreviva ao ataque",
             _ => "",
         };
 
@@ -49,7 +64,8 @@ namespace ZombieCityCleaner.World
             FaseDaCampanha.DiaZero => 5,
             FaseDaCampanha.Fuga => 1,
             FaseDaCampanha.OBunker => 11,
-            FaseDaCampanha.RetomeAWoodcreek => 7,
+            FaseDaCampanha.RetomeAWoodcreek => 5,
+            FaseDaCampanha.SobrevivaAoAtaque => 2,
             _ => 0,
         };
 
@@ -63,13 +79,15 @@ namespace ZombieCityCleaner.World
             FaseDaCampanha.Fuga => true,
             FaseDaCampanha.OBunker => true,   // (25/11/2026, a etapa 6: o tutorial do Gus)
             FaseDaCampanha.RetomeAWoodcreek => true,
+            FaseDaCampanha.SobrevivaAoAtaque => true,
             _ => false,
         };
 
         /// <summary>A submissão acaba numa conversa (o cliente pede pela conversa: <see cref="MundoDeLakewood.ConcluirPelaConversaRpc"/>).</summary>
         public static bool PelaConversa(FaseDaCampanha f, int p) =>
             (f == FaseDaCampanha.OBunker && (p == FaleComOGus || p == VolteAoGus)) ||
-            (f == FaseDaCampanha.RetomeAWoodcreek && (p == FaleComOCapitao || p == ConteAoCapitao));
+            (f == FaseDaCampanha.RetomeAWoodcreek && p == FaleComOCapitao) ||
+            (f == FaseDaCampanha.SobrevivaAoAtaque && p == ConteAoGus);
 
         /// <summary>O texto da submissão no caderno (com os números da rede de agora, se ela é a da vez).</summary>
         public static string Texto(FaseDaCampanha f, int p, MundoDeLakewood m, bool daVez)
@@ -121,8 +139,13 @@ namespace ZombieCityCleaner.World
                         case ConserteACaminhonete:
                             return daVez ? $"Conserte a caminhonete: {(n1 == 1 ? "falta 1 peça" : $"faltam {n1} peças")} (rodas, vela, bateria, radiador)."
                                          : "Conserte a caminhonete.";
-                        case VolteAoBunker: return "Leve a caminhonete de volta ao bunker, com o Capitão.";
-                        case ConteAoCapitao: return "Conte ao Capitão como foi.";
+                    }
+                    break;
+                case FaseDaCampanha.SobrevivaAoAtaque:
+                    switch (p)
+                    {
+                        case FujaDoAtaque: return "Fuja dos rebeldes: leve a caminhonete e o Capitão até o bunker.";
+                        case ConteAoGus: return "Conte ao Gus o que aconteceu, no pátio do bunker.";
                     }
                     break;
             }
@@ -133,13 +156,30 @@ namespace ZombieCityCleaner.World
         public static FaseDaCampanha Seguinte(FaseDaCampanha f)
         {
             var s = f;
-            while (true)
+            for (int volta = 0; volta < 16; volta++)
             {
-                if (s >= FaseDaCampanha.Livre) return FaseDaCampanha.Livre;
-                s = (FaseDaCampanha)((byte)s + 1);
+                s = Depois(s);
                 if (s == FaseDaCampanha.Livre || PrimeiraPronta(s) >= 0) return s;
             }
+            return FaseDaCampanha.Livre;
         }
+
+        // a ordem das fases (28/11/2026: a Sobreviva ao ataque, depois da Livre no enum, vem entre a Retome a Woodcreek e a Livre)
+        static FaseDaCampanha Depois(FaseDaCampanha f) => f switch
+        {
+            FaseDaCampanha.RetomeAWoodcreek => FaseDaCampanha.SobrevivaAoAtaque,
+            FaseDaCampanha.SobrevivaAoAtaque => FaseDaCampanha.Livre,
+            FaseDaCampanha.Livre => FaseDaCampanha.Livre,
+            _ => (FaseDaCampanha)((byte)f + 1),
+        };
+
+        /// <summary>A posição da fase na ordem da campanha (a Livre por último), para comparar "antes" e "depois".</summary>
+        public static int Ordem(FaseDaCampanha f) => f switch
+        {
+            FaseDaCampanha.SobrevivaAoAtaque => (int)FaseDaCampanha.RetomeAWoodcreek + 1,
+            FaseDaCampanha.Livre => 100,
+            _ => (int)f,
+        };
 
         /// <summary>A primeira submissão pronta da fase a partir de "de" (-1: nenhuma).</summary>
         public static int PrimeiraPronta(FaseDaCampanha f, int de = 0)

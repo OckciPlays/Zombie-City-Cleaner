@@ -205,6 +205,9 @@ namespace ZombieCityCleaner.Loot
             // a mesa de ferramentas (25/11/2026; no fim, para os índices das outras não mudarem): à mão, das madeiras e das
             // toras. A madeira vem primeiro: é ela que ensina a receita (ConstrucoesNoMundo.Mesa.cs)
             R(Item.MesaDeFerramentas, 1, false, Item.Nada, P(Item.Madeira, 4), P(Item.Toras, 2)),
+            // a colher de pesca (28/11/2026, a etapa 3 da pesca; no fim, para os índices das outras não mudarem): na mesa, das
+            // peças de metal (que ensinam a receita) e do fio
+            R(Item.Colher, 2, true, Item.Nada, P(Item.PecasDeMetal), P(Item.Fios)),
         };
 
         /// <summary>
@@ -223,7 +226,8 @@ namespace ZombieCityCleaner.Loot
         };
 
         // (25/11/2026, a pedido: "panela e lanterna não são mais craftáveis") continuam no saque
-        static readonly HashSet<Item> _naoSeFazem = new HashSet<Item> { Item.Panela, Item.Lanterna };
+        // (28/11/2026, a etapa 3 da pesca) a isca de milho também: a isca virou a minhoca, que se acha, e o milho é isca sozinho
+        static readonly HashSet<Item> _naoSeFazem = new HashSet<Item> { Item.Panela, Item.Lanterna, Item.Isca };
 
         /// <summary>
         /// A receita não aparece na aba Criar nem se faz: as do assar (na própria fogueira desde 18/11/2026) e as que saíram do

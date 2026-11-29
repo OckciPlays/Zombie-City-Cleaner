@@ -106,7 +106,9 @@ namespace ZombieCityCleaner.UI
             var terminal = TerminalDoBunker.Instancia;
             return MenuOnline.Aberto || MenuOnline.Cinema || TelaDeConversa.Aberta || TelaDeMorte.Aberta || ModoVideo.Ligado
                    || GravacaoNoMundo.SemHud || DiaZeroDaPartida.NaPassagem || DiaZeroDaPartida.CarregandoARua
-                   || (m != null && (m.Falhou || m.Chegou))
+                   // (27/11/2026, a pedido: "não está aparecendo as missões no canto superior esquerdo") o Chegou da fuga
+                   // fica verdadeiro depois dela (só volta a falso numa fuga nova): a folha só some por ele durante a fuga
+                   || (m != null && m.NaFuga && (m.Falhou || m.Chegou))
                    || (_mochila != null && _mochila.Aberta) || (mapa != null && mapa.Aberto) || (terminal != null && terminal.Aberto)
                    || TelaDoCaixa.Aberta || Loot.TelaDoSaque.Aberta || Sobreviventes.TelaDoComerciante.Aberta || Documentos.LeituraDePapel.Aberta
                    || MenuDoDesenvolvedor.AbertoAqui;   // (26/11/2026: o F1 e o F3, que ficavam por baixo da folha)
@@ -295,6 +297,16 @@ namespace ZombieCityCleaner.UI
                     if (passo == FaleComOCapitao || passo == ConteAoCapitao) { alvo = LakewoodNaCena.PosicaoDoCapitao(); ate = "até o Capitão"; }
                     else if (passo == VolteAoBunker) { if (lw != null && lw.PortaoDoBunker(out var pb)) alvo = pb; ate = "até o portão do bunker"; }
                     else { alvo = LakewoodNaCena.CasaDaFamiliaNoMundo(); ate = "até a casa"; }
+                    break;
+                case FaseDaCampanha.SobrevivaAoAtaque:
+                    // (28/11/2026) a fuga do ataque: o portão do bunker e a tentativa; depois, o Gus no pátio
+                    if (passo == FujaDoAtaque)
+                    {
+                        if (lw != null && lw.PortaoDoBunker(out var pa)) alvo = pa;
+                        ate = "até o portão do bunker";
+                        if (m.TentativaDoAtaque > 1) l.Add($"tentativa {m.TentativaDoAtaque}");
+                    }
+                    else { alvo = LakewoodNaCena.PosicaoDoGus(); ate = "até o Gus"; }
                     break;
             }
             if (alvo.HasValue)

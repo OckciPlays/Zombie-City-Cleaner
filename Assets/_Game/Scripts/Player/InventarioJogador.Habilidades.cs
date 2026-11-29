@@ -133,7 +133,20 @@ namespace ZombieCityCleaner.Player
                                                     zumbisVistos = p.zumbisVistos | agora.zumbisVistos,
                                                     cacados0 = ProgressoDoPersonagem.MaiorPorByte(p.cacados0, agora.cacados0),
                                                     cacados1 = ProgressoDoPersonagem.MaiorPorByte(p.cacados1, agora.cacados1),
-                                                    cacados2 = ProgressoDoPersonagem.MaiorPorByte(p.cacados2, agora.cacados2) };
+                                                    cacados2 = ProgressoDoPersonagem.MaiorPorByte(p.cacados2, agora.cacados2),
+                                                    // (28/11/2026, a etapa 4 da pesca) e o caderno da pesca: os pescados e os recordes
+                                                    pescados0 = ProgressoDoPersonagem.MaiorPorByte(p.pescados0, agora.pescados0),
+                                                    pescados1 = ProgressoDoPersonagem.MaiorPorByte(p.pescados1, agora.pescados1),
+                                                    pescados2 = ProgressoDoPersonagem.MaiorPorByte(p.pescados2, agora.pescados2),
+                                                    pescados3 = ProgressoDoPersonagem.MaiorPorByte(p.pescados3, agora.pescados3),
+                                                    recordes0 = ProgressoDoPersonagem.MaiorPor16(p.recordes0, agora.recordes0),
+                                                    recordes1 = ProgressoDoPersonagem.MaiorPor16(p.recordes1, agora.recordes1),
+                                                    recordes2 = ProgressoDoPersonagem.MaiorPor16(p.recordes2, agora.recordes2),
+                                                    recordes3 = ProgressoDoPersonagem.MaiorPor16(p.recordes3, agora.recordes3),
+                                                    recordes4 = ProgressoDoPersonagem.MaiorPor16(p.recordes4, agora.recordes4),
+                                                    recordes5 = ProgressoDoPersonagem.MaiorPor16(p.recordes5, agora.recordes5),
+                                                    recordes6 = ProgressoDoPersonagem.MaiorPor16(p.recordes6, agora.recordes6),
+                                                    recordes7 = ProgressoDoPersonagem.MaiorPor16(p.recordes7, agora.recordes7) };
             for (int i = 0; i < Habilidades.Quantas; i++)
             {
                 var h = (Habilidade)i;

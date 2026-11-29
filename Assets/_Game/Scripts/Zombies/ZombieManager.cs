@@ -447,6 +447,8 @@ namespace ZombieCityCleaner.Zombies
         internal void Golpear(IAlvoDeZumbi alvo, float dano, Vector3 de)
         {
             if (SemDano || alvo == null || !alvo.AlvoValido) return;
+            // (27/11/2026) o anfitrião ainda entrando no mundo (a tela de entrada na frente: UI.EntradaNoMundo) não leva golpe
+            if (UI.EntradaNoMundo.Cobrindo && alvo is Player.JogadorRede entrando && entrando.IsOwner) return;
             // o jogador: o golpe pega numa parte do corpo, pelo jeito do zumbi que bateu (ZombieManager.Ferimentos.cs)
             if (alvo is Player.JogadorRede j && j.Vida != null) GolpearJogador(j, dano, de);
             else alvo.LevarGolpe(dano, de);
@@ -529,7 +531,9 @@ namespace ZombieCityCleaner.Zombies
                     if (z.Engajado || z.SempreDePerto(menor)) nivel = Zumbi.Nivel.Perto;
                     z.MudarNivelNoServidor(nivel);
                     float daqui = Mathf.Min(Distancia(local, p), doVideo);
-                    z.DefinirVisivel(daqui < local.visao);
+                    // (28/11/2026, a etapa 4 do Docs/26: o Brutamonte, gigante, aparece até o dobro da distância: quem foge vê ele
+                    // brigando com o carro dos rebeldes lá atrás)
+                    z.DefinirVisivel(daqui < (z.tipo == TipoDeZumbi.Brutamonte ? local.visao * 2f : local.visao));
                     z.DefinirDetalhe(daqui, distanciaDoLOD1, distanciaDoLOD2);
                 }
             }
@@ -794,6 +798,7 @@ namespace ZombieCityCleaner.Zombies
         // quadro); o que sobrar, na passagem dos 5 anos
         IEnumerator PreaquecerOPool()
         {
+            PoolPronto = false;
             for (int m = 0; m < modelos.Length; m++)
             {
                 if (modelos[m] == null) continue;
@@ -806,7 +811,11 @@ namespace ZombieCityCleaner.Zombies
                     if (EsperarOProximoQuadro()) yield return null;
                 }
             }
+            PoolPronto = true;
         }
+
+        /// <summary>Os primeiros do pool estão prontos (a tela de entrada no Lakewood espera por eles: UI.EntradaNoMundo).</summary>
+        public bool PoolPronto { get; private set; }
 
         // ------------------------------------------------------------------ voz
 

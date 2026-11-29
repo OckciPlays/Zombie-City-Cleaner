@@ -8,6 +8,11 @@ namespace ZombieCityCleaner.World
     /// Aplica a hora do dia no visual: o sol de dia vira o luar à noite, a neblina e a luz ambiente mudam de cor e de
     /// densidade, o pós-processamento troca entre o perfil do dia e o da noite, e a neblina de altura (passe de tela
     /// cheia) recebe os mesmos tons. Dia: neblina pesada e clara. Noite: escura e azulada, com os postes acesos.
+    /// (26/11/2026, a pedido: "o jogo está muito escuro, um escuro ruim") O sol anda: nasce no leste às 6h, sobe até a
+    /// altura do <see cref="dia"/> ao meio-dia e meia e se põe no oeste às 19h, alaranjado e com a sombra comprida perto do
+    /// horizonte (<see cref="GiroDoSol"/>; os Ocos olham o mesmo sol, ZombieManager.Sol.cs). De noite, a lua (a altura da
+    /// <see cref="noite"/>) chega com o escuro. O dia ficou mais claro e com mais cor, e a noite, azul de luar, deixa ver o
+    /// chão (a "noite B" escolhida pelo Pedro nas fotos de comparação).
     /// </summary>
     public class AmbienteDoDia : MonoBehaviour
     {
@@ -15,7 +20,38 @@ namespace ZombieCityCleaner.World
         public struct Tons
         {
             public Color neblina, ceu, horizonte, chao, luz;
+            /// <summary>
+            /// No <see cref="dia"/>, a altura do sol ao meio-dia (graus); na <see cref="noite"/>, a da lua. Nos outros tons não
+            /// conta (o caminho do sol é sempre o do dia).
+            /// </summary>
             public float densidade, intensidadeLuz, alturaLuz, neblinaDeAltura;
+        }
+
+        /// <summary>A hora em que o sol nasce e a em que ele se põe.</summary>
+        public const float SolNasce = 6f, SolSePoe = 19f;
+        /// <summary>A hora do sol mais alto (o meio do caminho).</summary>
+        public const float MeioDia = (SolNasce + SolSePoe) * 0.5f;
+        // o giro da lua (de onde o luar vem) e a cor do sol perto do horizonte
+        const float GiroDaLua = 160f;
+        static readonly Color CorDoSolBaixo = new Color(1f, 0.62f, 0.38f);
+
+        /// <summary>
+        /// O giro da luz do sol nesta hora: sobe do leste (às 6h) até <paramref name="alturaMaxima"/> (às 12h30) e desce para o
+        /// oeste (às 19h). <paramref name="altura"/> é a altura de verdade em graus (0 com o sol abaixo do horizonte; o giro
+        /// devolvido nunca fica abaixo de 2°).
+        /// </summary>
+        public static Quaternion GiroDoSol(float hora, float alturaMaxima, out float altura)
+        {
+            float t = Mathf.InverseLerp(SolNasce, SolSePoe, hora);
+            altura = hora > SolNasce && hora < SolSePoe ? Mathf.Sin(t * Mathf.PI) * alturaMaxima : 0f;
+            return Quaternion.Euler(Mathf.Max(altura, 2f), Mathf.Lerp(-100f, 100f, t), 0f);
+        }
+
+        /// <summary>A direção de um ponto para o sol nesta hora (o y abaixo de 0,05: sem sol).</summary>
+        public static Vector3 ParaOSol(float hora, float alturaMaxima)
+        {
+            var giro = GiroDoSol(hora, alturaMaxima, out float altura);
+            return altura <= 0f ? Vector3.down : -(giro * Vector3.forward);
         }
 
         public Light sol;
@@ -30,16 +66,22 @@ namespace ZombieCityCleaner.World
         Camera[] _cameras = new Camera[8];
         public Volume volumeDia;
         public Volume volumeNoite;
+        // (26/11/2026) o sol 1,8 (era 0,9), a neblina pela metade e a luz ambiente mais clara: antes, o dia era cinza e lavado
         public Tons dia = new Tons
         {
-            neblina = new Color(0.60f, 0.63f, 0.63f), ceu = new Color(0.55f, 0.57f, 0.59f), horizonte = new Color(0.43f, 0.45f, 0.46f), chao = new Color(0.29f, 0.29f, 0.27f),
-            luz = new Color(0.78f, 0.77f, 0.72f), densidade = 0.032f, intensidadeLuz = 0.9f, alturaLuz = 55f, neblinaDeAltura = 0.07f,
+            neblina = new Color(0.64f, 0.68f, 0.71f), ceu = new Color(0.60f, 0.64f, 0.70f), horizonte = new Color(0.50f, 0.52f, 0.52f), chao = new Color(0.32f, 0.30f, 0.27f),
+            luz = new Color(1.0f, 0.95f, 0.85f), densidade = 0.017f, intensidadeLuz = 1.8f, alturaLuz = 58f, neblinaDeAltura = 0.035f,
         };
-        // a noite precisa de neblina escura: clara, ela apaga as poças de luz dos postes e vira um nevoeiro azul-claro
+        // a noite precisa de neblina escura: clara, ela apaga as poças de luz dos postes e vira um nevoeiro azul-claro.
+        // (26/11/2026, a "noite B") a luz ambiente azul de luar 2,5 vezes mais forte e a lua 0,9 (era 0,4): a floresta ficava
+        // 92% preta e não se via o chão nem a 3 m; agora o longe some no escuro, mas o chão e as silhuetas de perto aparecem.
+        // (29/11/2026, a pedido: "a noite está muito clara, vamos colocar a noite A... um pouco mais claro do que estaria
+        // anteriormente e um pouco mais escuro do que está hoje") a "noite A" das fotos de 26/11: a luz ambiente perto da metade
+        // da B, a lua 0,6 e a neblina 0,028 (e, no Demo_Volume da noite, a exposição 0,9 e o contraste 8)
         public Tons noite = new Tons
         {
-            neblina = new Color(0.085f, 0.10f, 0.12f), ceu = new Color(0.12f, 0.15f, 0.19f), horizonte = new Color(0.08f, 0.10f, 0.12f), chao = new Color(0.04f, 0.045f, 0.055f),
-            luz = new Color(0.56f, 0.65f, 0.78f), densidade = 0.042f, intensidadeLuz = 0.4f, alturaLuz = 38f, neblinaDeAltura = 0.05f,
+            neblina = new Color(0.06f, 0.08f, 0.11f), ceu = new Color(0.17f, 0.22f, 0.32f), horizonte = new Color(0.10f, 0.13f, 0.19f), chao = new Color(0.05f, 0.06f, 0.08f),
+            luz = new Color(0.55f, 0.68f, 0.95f), densidade = 0.028f, intensidadeLuz = 0.6f, alturaLuz = 40f, neblinaDeAltura = 0.04f,
         };
         // o Dia 0 (01/11/2026): o dia limpo de antes do apocalipse, com o sol, pouca neblina e as cores vivas
         public Tons limpo = new Tons
@@ -49,16 +91,17 @@ namespace ZombieCityCleaner.World
         };
         [Header("O tempo fechado (a chuva e a tempestade: World/CicloDoDia.Tempo.cs)")]
         [Tooltip("O dia com o céu fechado (pelas nuvens do Tempo): mais escuro, cinza-azulado, a neblina mais densa e o sol sem sombra.")]
+        // (26/11/2026) acompanhando o dia e a noite novos: mais escuros que eles, como antes, mas não preto
         public Tons tempestadeDia = new Tons
         {
-            neblina = new Color(0.40f, 0.43f, 0.45f), ceu = new Color(0.30f, 0.32f, 0.35f), horizonte = new Color(0.26f, 0.28f, 0.30f), chao = new Color(0.17f, 0.17f, 0.17f),
-            luz = new Color(0.62f, 0.66f, 0.72f), densidade = 0.05f, intensidadeLuz = 0.25f, alturaLuz = 55f, neblinaDeAltura = 0.1f,
+            neblina = new Color(0.44f, 0.47f, 0.50f), ceu = new Color(0.34f, 0.36f, 0.40f), horizonte = new Color(0.29f, 0.31f, 0.33f), chao = new Color(0.19f, 0.19f, 0.19f),
+            luz = new Color(0.62f, 0.66f, 0.72f), densidade = 0.04f, intensidadeLuz = 0.4f, alturaLuz = 58f, neblinaDeAltura = 0.08f,
         };
         [Tooltip("A noite com o céu fechado: ainda mais escura (sem a lua), a neblina mais densa.")]
         public Tons tempestadeNoite = new Tons
         {
-            neblina = new Color(0.05f, 0.06f, 0.07f), ceu = new Color(0.07f, 0.085f, 0.10f), horizonte = new Color(0.05f, 0.06f, 0.07f), chao = new Color(0.025f, 0.028f, 0.032f),
-            luz = new Color(0.4f, 0.46f, 0.56f), densidade = 0.05f, intensidadeLuz = 0.12f, alturaLuz = 38f, neblinaDeAltura = 0.07f,
+            neblina = new Color(0.05f, 0.06f, 0.08f), ceu = new Color(0.17f, 0.21f, 0.27f), horizonte = new Color(0.10f, 0.13f, 0.17f), chao = new Color(0.05f, 0.06f, 0.075f),
+            luz = new Color(0.4f, 0.46f, 0.56f), densidade = 0.04f, intensidadeLuz = 0.25f, alturaLuz = 40f, neblinaDeAltura = 0.06f,
         };
         [Tooltip("A cor do clarão do raio (Tempo.Clarao) na luz ambiente e na neblina.")]
         public Color corDoClarao = new Color(0.75f, 0.8f, 1f);
@@ -193,6 +236,15 @@ namespace ZombieCityCleaner.World
             // no escuro as faces lisas, como o azulejo, ficavam com um brilho cinza (07/11/2026, a pedido)
             float ceuDoDia = dia.ceu.grayscale;
             RenderSettings.reflectionIntensity = ceuDoDia > 0.001f ? Mathf.Clamp01(RenderSettings.ambientSkyColor.grayscale / ceuDoDia) : 1f;
+            // (26/11/2026) o sol anda (o caminho pela altura do dia de sempre, sem as nuvens: GiroDoSol) e fica forte aos 25°;
+            // perto do horizonte, alaranjado (cinza com o céu fechado). A lua vem com o escuro. A mesma luz faz os dois: ela
+            // troca de giro quando o sol já se pôs (ou ainda não nasceu) e está apagada. Antes, o sol ficava parado a 55° e a
+            // luz caía 70% das 17h às 20h e das 5h às 8h.
+            var giroDoSol = GiroDoSol(CicloDoDia.Hora, this.dia.alturaLuz, out float alturaDoSol);
+            var giroDaLua = Quaternion.Euler(noite.alturaLuz, GiroDaLua, 0f);
+            float forcaDoSol = dia.intensidadeLuz * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(alturaDoSol / 25f));
+            float forcaDaLua = noite.intensidadeLuz * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.7f, 0.95f, n));
+            var corDoSol = Color.Lerp(Color.Lerp(CorDoSolBaixo, dia.luz, nuvens), dia.luz, Mathf.InverseLerp(4f, 30f, alturaDoSol));
             if (sol != null)
             {
                 if (_versaoDosGraficos != UI.Graficos.Versao)
@@ -201,11 +253,18 @@ namespace ZombieCityCleaner.World
                     _versaoDosGraficos = UI.Graficos.Versao;
                     UI.Graficos.Sombra(sol, UI.Graficos.Luz.Sol, _sombraDoSol0);
                 }
-                sol.color = Color.Lerp(dia.luz, noite.luz, n);
-                // no meio da troca (amanhecer e anoitecer) a luz quase some: o sol se põe e a lua nasce
-                float transicao = 1f - Mathf.Abs(n - 0.5f) * 2f;
-                sol.intensity = Mathf.Lerp(dia.intensidadeLuz, noite.intensidadeLuz, n) * (1f - 0.7f * transicao) * fora;
-                sol.transform.rotation = Quaternion.Euler(Mathf.Lerp(dia.alturaLuz, noite.alturaLuz, n), Mathf.Lerp(-30f, -35f, n), 0f);
+                if (forcaDoSol > 0.001f)
+                {
+                    sol.transform.rotation = giroDoSol;
+                    sol.color = corDoSol;
+                    sol.intensity = forcaDoSol * fora;
+                }
+                else
+                {
+                    sol.transform.rotation = giroDaLua;
+                    sol.color = noite.luz;
+                    sol.intensity = forcaDaLua * fora;
+                }
                 // com o céu fechado, a luz fica difusa: quase sem sombra
                 if (_sombraDoSol < 0f) _sombraDoSol = sol.shadowStrength;
                 sol.shadowStrength = Mathf.Lerp(_sombraDoSol, 0.25f, nuvens);
@@ -239,11 +298,14 @@ namespace ZombieCityCleaner.World
                 Shader.SetGlobalColor(CeuTopoId, topo);
                 Shader.SetGlobalColor(CeuHorizonteId, horizonte);
                 Shader.SetGlobalColor(CeuNeblinaId, neblina);
-                var direcao = sol != null ? -sol.transform.forward : Vector3.up;
-                float transicao = 1f - Mathf.Abs(n - 0.5f) * 2f;
-                Shader.SetGlobalVector(SolId, new Vector4(direcao.x, direcao.y, direcao.z, (1f - n) * (1f - 0.6f * transicao) * fora));
-                Shader.SetGlobalColor(SolCorId, dia.luz * 1.6f);
-                Shader.SetGlobalVector(LuaId, new Vector4(direcao.x, direcao.y, direcao.z, n * (1f - 0.6f * transicao) * fora));
+                // o disco do sol no caminho dele (some ao se pôr) e o da lua no giro do luar (vem com o escuro)
+                var paraOSol = -(giroDoSol * Vector3.forward);
+                var paraALua = -(giroDaLua * Vector3.forward);
+                float discoDoSol = alturaDoSol > 0f ? Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(alturaDoSol / 5f)) : 0f;
+                float discoDaLua = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.5f, 0.9f, n)) * (1f - discoDoSol);
+                Shader.SetGlobalVector(SolId, new Vector4(paraOSol.x, paraOSol.y, paraOSol.z, discoDoSol * fora));
+                Shader.SetGlobalColor(SolCorId, corDoSol * 1.6f);
+                Shader.SetGlobalVector(LuaId, new Vector4(paraALua.x, paraALua.y, paraALua.z, discoDaLua * fora));
                 Shader.SetGlobalFloat(NuvensId, nuvens * 0.6f);
                 Shader.SetGlobalFloat(EstrelasId, n * (1f - nuvens) * fora);
             }

@@ -57,8 +57,13 @@ namespace ZombieCityCleaner.Mundo
         [System.NonSerialized] GUIStyle _texto, _rotulo;
         // a terceira pessoa: a distância da câmera atrás do ombro (aproxima na hora, afasta devagar) e o corpo
         float _distancia, _velocidade;
+        Vector3 _planoSuave;
         SkinnedMeshRenderer[] _pele;
         static readonly int SpeedId = Animator.StringToHash("Speed");
+        // (26/11/2026) a direção: a árvore da locomoção do corpo anda por "Frente" e "Lado" (as animações do Mixamo de lado e
+        // de costas; como o Player/DirecaoDoCorpo.cs, que esta assembly não enxerga)
+        static readonly int FrenteId = Animator.StringToHash("Frente"), LadoId = Animator.StringToHash("Lado");
+        int _temDirecao = -1;
         const float RaioDaCamera = 0.2f, PertoDemais = 0.55f;
         /// <summary>Até onde o E alcança, da cabeça (na terceira pessoa também: o raio sai da câmera, mas conta da cabeça).</summary>
         public const float Alcance = 2.5f;
@@ -226,8 +231,22 @@ namespace ZombieCityCleaner.Mundo
             {
                 Vector3 v = _cc.enabled ? _cc.velocity : Vector3.zero;
                 v.y = 0f;
-                _velocidade = Mathf.Lerp(_velocidade, v.magnitude, 1f - Mathf.Exp(-12f * Time.deltaTime));
+                float suave = 1f - Mathf.Exp(-12f * Time.deltaTime);
+                _velocidade = Mathf.Lerp(_velocidade, v.magnitude, suave);
+                _planoSuave = Vector3.Lerp(_planoSuave, v, suave);
                 corpo.SetFloat(SpeedId, _velocidade);
+                if (_temDirecao < 0 && corpo.isInitialized)
+                {
+                    _temDirecao = 0;
+                    foreach (var p in corpo.parameters)
+                        if (p.nameHash == FrenteId) _temDirecao = 1;
+                }
+                if (_temDirecao == 1)
+                {
+                    Vector3 local = transform.InverseTransformDirection(_planoSuave);
+                    corpo.SetFloat(FrenteId, local.z);
+                    corpo.SetFloat(LadoId, local.x);
+                }
             }
             if (_planta || Travado) { _mirada = null; _movel = null; _usavel = null; if (_planta) return; }
             if (!_terceira)

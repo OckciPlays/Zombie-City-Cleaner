@@ -847,11 +847,12 @@ namespace ZombieCityCleaner.World
             {
                 int ponto = i++;
                 if (m.andar != f) continue;
-                if (m.modelo == "MesaDeOficina")
-                {
-                    PorAMesaDeOficina(pai, m.lugar, m.giro);
-                    continue;
-                }
+                // (27/11/2026, a pedido: "Não era para ter mesa de oficina dentro do bunker, pois era pra gente fazer") a mesa
+                // pronta da garagem saiu: o tutorial do Gus manda fazer a mesa e montar perto do bunker, e a montada vale para
+                // todos. A linha fica na lista dos móveis (o número de cada um é a chave das partes e das estantes salvas).
+                // (28/11/2026, o teste: as 5 bancadas de madeira do bunker viravam mesas de oficina pela mobília nova, a
+                // TrocarABancadaPelaOficina, e serviam para o craft) elas também ficam de fora no bunker
+                if (m.modelo == "MesaDeOficina" || m.modelo == "Bancada") continue;
                 var go = Novo(m.modelo, pai, m.lugar, m.giro, m.escala);
                 if (go == null) continue;
                 if (!UI.Graficos.SombraDosMoveis) SemSombra(go);

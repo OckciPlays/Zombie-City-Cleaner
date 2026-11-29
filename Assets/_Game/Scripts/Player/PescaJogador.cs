@@ -25,7 +25,10 @@ namespace ZombieCityCleaner.Player
     /// com o XP. Vazia (ou em 60 s), escapou, e o peixe leva a isca. No lago, a boia acompanha o peixe numa roda em volta de
     /// onde ele fisgou e vem chegando conforme a barra enche.</item>
     /// </list>
-    /// Os peixes maiores ficam na água mais funda (o meio do lago, de caiaque). Na margem ou no caiaque (o lugar da frente).
+    /// Desde 28/11/2026 (as etapas 2 e 3 do Docs/25-Os-Peixes.md), o peixe sai da água onde a boia caiu (o lago raso ou fundo,
+    /// o rio, o riacho, abaixo da barragem, a zona contaminada: <see cref="AguaDaPesca"/>), da hora, do tempo e da isca da vara
+    /// (<see cref="Sortear"/>); o R troca a isca (<see cref="IscasDaPesca"/>), que aparece desenhada no canto. Na margem ou no
+    /// caiaque (o lugar da frente).
     /// <para>As habilidades (o ramo Pesca): a Paciência (morde 40% mais rápido), a Isca fina (40% de chance de não gastar
     /// a isca), o Peixe grande (mais peixes grandes), a Noite de pesca (a noite e a chuva ajudam mais) e o Mestre pescador
     /// (a truta-dourada, rara, do fundo).</para>
@@ -71,6 +74,19 @@ namespace ZombieCityCleaner.Player
         bool _naTerra;
         Item _peixe;
         JeitoDoPeixe _jeito;
+        // o tamanho do peixe fisgado (0 o menor da espécie, 1 o maior; sorteado na fisgada, puxando para os menores) e a isca
+        // da vara (desde 28/11/2026, a etapa 3: o R troca; IscasDaPesca)
+        float _peso01;
+        Isca _isca = Isca.Minhoca;
+        float _iscaTrocadaEm = -10f;
+        // (28/11/2026, a etapa 5) a cor rara do peixe fisgado: o albino e o escuro, 1 em 100 (PeixeNaMochila)
+        PeixeNaMochila.CorRara _cor;
+        // (28/11/2026, a etapa 2) o lendário que só belisca (3 de cada 4 esperas) e a água onde a boia caiu
+        bool _soBelisca;
+        static readonly System.Collections.Generic.List<JeitoDoPeixe> _candidatos = new System.Collections.Generic.List<JeitoDoPeixe>(32);
+        static readonly System.Collections.Generic.List<float> _pesos = new System.Collections.Generic.List<float>(32);
+        TelaDoInventario _tela;
+        static Texture2D _halo;
         Vector3 _pontoDaBoia, _deOnde, _boiaAgora;
         // as beliscadas da espera: quando começa cada uma (s desde o começo da espera), quanto dura e quanto da boia afunda
         readonly float[] _beliscadas = new float[MaxBeliscadas], _duracaoDaBeliscada = new float[MaxBeliscadas], _funduraDaBeliscada = new float[MaxBeliscadas];
@@ -125,6 +141,13 @@ namespace ZombieCityCleaner.Player
         public BrigaDoPeixe Briga => _fase == Fase.Puxando ? _briga : null;
         /// <summary>A boia como ela está desenhada agora (no mundo), para a vara entortar para o lado dela.</summary>
         public Vector3 BoiaAgora => _boiaAgora;
+        /// <summary>A isca da vara (o R troca).</summary>
+        public Isca IscaAgora => _isca;
+        /// <summary>A água onde a boia caiu no último lance (os testes e o menu do desenvolvedor).</summary>
+        public AguaDoPeixe AguaDoLance { get; private set; }
+        /// <summary>O peixe da espera de agora (null: nada morde ali com essa isca, agora) e se ele só belisca.</summary>
+        public JeitoDoPeixe PeixeDaEspera => _fase == Fase.Esperando || _fase == Fase.Beliscando || _fase == Fase.Mordendo || _fase == Fase.Puxando ? _jeito : null;
+        public bool SoBelisca => _soBelisca;
 
         /// <summary>A força na ponta da vara agora (0 a 1; veja <see cref="ForcaEsperando"/>).</summary>
         public float ForcaNaVara => _fase switch
@@ -283,9 +306,10 @@ namespace ZombieCityCleaner.Player
 
         void ComecarACarregar()
         {
-            if (_inventario == null || _inventario.Quantos(Item.Isca) <= 0)
+            // (28/11/2026, a etapa 3) a isca da vara; acabou, a primeira que houver na mochila (o desenho no canto mostra)
+            if (_inventario == null || (!TemAIsca(_isca) && !PrimeiraIsca()))
             {
-                InventarioJogador.AvisoLocal("Sem isca na mochila (o milho vira isca: CRIAR)");
+                InventarioJogador.AvisoLocal("Sem isca na mochila");
                 return;
             }
             _fase = Fase.Carregando;
@@ -333,14 +357,20 @@ namespace ZombieCityCleaner.Player
         /// cada uma afunda a boia e quanto dura. Elas ficam espalhadas pela espera, uma em cada pedaço dela, e a última acaba
         /// pelo menos 1,4 s antes da mordida (a mordida não se mistura com uma beliscada). A espera cresce, se precisar, para
         /// caber as beliscadas do peixe mais nervoso.
+        /// <para>Desde 28/11/2026 (a etapa 2), o peixe sai da água onde a boia caiu, da hora, do tempo e da isca
+        /// (<see cref="Sortear"/>). Sem nenhum que morda ali com essa isca, a boia fica parada (sem gastar a isca) e o sorteio
+        /// se repete a cada espera (o tempo e a hora mudam). O lendário e o místico, mesmo com tudo certo, mordem em 1 de cada
+        /// 4 esperas; nas outras, só beliscam, e a espera recomeça.</para>
         /// </summary>
         void ComecarAEspera(float vezes = 1f)
         {
             _fase = Fase.Esperando;
             _tempo = 0f;
-            _peixe = SortearPeixe();
-            _jeito = JeitoDoPeixe.De(_peixe);
-            _quantasBeliscadas = Mathf.Clamp(Random.Range(_jeito.beliscadasMin, _jeito.beliscadasMax + 1), 0, MaxBeliscadas);
+            AguaDoLance = AguaDaPesca.Onde(_pontoDaBoia);
+            _jeito = Sortear(AguaDoLance, AguaDaPesca.HoraAgora(), AguaDaPesca.TempoAgora(), _isca, Habilidades.Tem(_rede, Habilidade.MestrePescador),
+                             AguaDaPesca.TornadoHoje, Habilidades.Pontos(_rede, Habilidade.PeixeGrande), out _soBelisca);
+            _peixe = _jeito != null ? _jeito.item : Item.Nada;
+            _quantasBeliscadas = _jeito == null ? 0 : Mathf.Clamp(Random.Range(_jeito.beliscadasMin, _jeito.beliscadasMax + 1), 0, MaxBeliscadas);
             _espera = Mathf.Max(SortearEspera() * vezes, 3.5f + 1.8f * _quantasBeliscadas);
             float inicio = Mathf.Min(2f, _espera * 0.25f), fim = _espera - 1.1f;
             float pedaco = (fim - inicio) / Mathf.Max(1, _quantasBeliscadas);
@@ -387,7 +417,11 @@ namespace ZombieCityCleaner.Player
             var arrastada = new Vector3(_boiaAgora.x, _pontoDaBoia.y, _boiaAgora.z);
             if (Agua.Fundura(arrastada) >= FundoMinimo * 0.5f) _pontoDaBoia = arrastada;
             // a briga no círculo, pelo jeito do peixe; a câmera e o corpo param até ela acabar
-            _briga = new BrigaDoPeixe(_jeito ?? JeitoDoPeixe.De(_peixe));
+            // (27/11/2026, os 22 peixes) pelo tamanho dele e pela isca: a isca acima da raridade dele facilita
+            _peso01 = Mathf.Pow(Random.value, 1.6f);
+            _briga = new BrigaDoPeixe(_jeito ?? JeitoDoPeixe.De(_peixe), _peso01, JeitoDoPeixe.NivelDa(_isca));
+            _cor = PeixeNaMochila.SortearCor();
+            _briga.CorRara = _cor;   // (o círculo já mostra o albino ou o escuro)
             _ondeFisgou = _pontoDaBoia;
             _pertoNaAgua = PertoNaAgua();
             if (_movimento != null) _movimento.NaBriga = true;
@@ -396,11 +430,11 @@ namespace ZombieCityCleaner.Player
             Rede(true);
         }
 
-        // o peixe escapou (sem texto: ele foge do círculo e a linha volta); leva a isca, menos com a Isca fina
+        // o peixe escapou (sem texto: ele foge do círculo e a linha volta); leva a isca (a colher também), menos com a Isca fina
         void Escapou()
         {
             bool fina = Random.value < 0.2f * Habilidades.Pontos(_rede, Habilidade.IscaFina);   // (a Isca fina: 20% por ponto)
-            _inventario.PegouOPeixe(Item.Nada, !fina);
+            _inventario.PegouOPeixe(Item.Nada, !fina, false, 0f, IscasDaPesca.ItemDa(_isca));
             if (_briga != null) CirculoDaPesca.Acabou(_briga);
             AguaNaSuperficie.Onda(_boiaAgora, 0.6f);
             Recolher();
@@ -409,7 +443,10 @@ namespace ZombieCityCleaner.Player
         void Pegou_()
         {
             bool fina = Random.value < 0.2f * Habilidades.Pontos(_rede, Habilidade.IscaFina);   // (a Isca fina: 20% por ponto)
-            _inventario.PegouOPeixe(_peixe, !fina);
+            var ficha = _jeito ?? JeitoDoPeixe.De(_peixe);
+            // (28/11/2026, a etapa 3) a colher volta na linha: só se perde quando o peixe escapa
+            bool gasta = !fina && IscasDaPesca.GastaAoPegar(_isca);
+            _inventario.PegouOPeixe(_peixe, gasta, ficha.mutante, Mathf.Lerp(ficha.pesoMin, ficha.pesoMax, _peso01), IscasDaPesca.ItemDa(_isca), _cor);
             if (_briga != null) CirculoDaPesca.Acabou(_briga);   // (o peixe salta do círculo)
             AguaNaSuperficie.Respingo(_boiaAgora, 14, 0.8f);
             Plop(_boiaAgora, 0.9f);
@@ -419,23 +456,96 @@ namespace ZombieCityCleaner.Player
         // ------------------------------------------------------------------ o peixe: qual e quando
 
         /// <summary>
-        /// O peixe que morde, pela fundura onde a boia está (07/11/2026, a pedido: os maiores no meio do lago): de 1 a 4 m de
-        /// fundo, os pequenos ficam mais raros e os grandes mais comuns. O Peixe grande puxa para os grandes; o Mestre
-        /// pescador pode pegar a truta-dourada (mais na água funda). Desde 12/11/2026 (a etapa 3 da fauna, os peixes
-        /// americanos), o bagre: no fundo, e à noite bem mais (de 3% no raso de dia a ~30% no fundo de noite).
+        /// O peixe que morde (28/11/2026, a etapa 2 do Docs/25-Os-Peixes.md; antes, pela fundura, só os 5 peixes de 07/11):
+        /// <list type="number">
+        /// <item>os candidatos: os peixes (e os mutantes) que vivem na água onde a boia caiu, mordem nesta hora e neste tempo
+        /// e comem a isca da vara (<see cref="AguaDaPesca.Combina"/>); os que pedem o Mestre pescador, só com ele; o Guardião,
+        /// só no dia do tornado;</item>
+        /// <item>o peso de cada um: o da raridade (100, 30, 8, 2 e 0,6), vezes 3 com a isca preferida dele (a primeira da
+        /// ficha); o Peixe grande tira 15% por ponto dos comuns e põe 30% por ponto nos outros;</item>
+        /// <item>sem candidato, null: nada morde;</item>
+        /// <item>o lendário e o místico sorteados mordem em 1 de cada 4 esperas; nas outras, <paramref name="soBelisca"/>.</item>
+        /// </list>
         /// </summary>
-        Item SortearPeixe()
+        public static JeitoDoPeixe Sortear(AguaDoPeixe lugar, HoraDoPeixe hora, TempoDoPeixe tempo, Isca isca, bool mestre, bool tornadoHoje,
+                                           int peixeGrande, out bool soBelisca)
         {
-            float fundo = Mathf.Clamp01((Agua.Fundura(_pontoDaBoia) - 1f) / 3f);
-            int grande = Habilidades.Pontos(_rede, Habilidade.PeixeGrande);
-            if (Habilidades.Tem(_rede, Habilidade.MestrePescador) && Random.value < Mathf.Lerp(0.02f, 0.08f, fundo)) return Item.PeixeDourado;
-            if (Random.value < Mathf.Lerp(0.03f, 0.17f, fundo) * (World.CicloDoDia.Noite > 0.5f ? 1.8f : 0.7f)) return Item.Bagre;
-            float p = 0.55f - 0.30f * fundo, g = 0.12f + 0.25f * fundo;
-            p *= 1f - 0.15f * grande;   // (o Peixe grande: com 2 pontos, 0,7 e 1,6)
-            g *= 1f + 0.3f * grande;
-            float m = Mathf.Max(0.1f, 1f - p - g);
-            float r = Random.value * (p + m + g);
-            return r < p ? Item.PeixePequeno : r < p + m ? Item.PeixeMedio : Item.PeixeGrande;
+            soBelisca = false;
+            _candidatos.Clear();
+            _pesos.Clear();
+            float soma = 0f;
+            foreach (var j in JeitoDoPeixe.Todos)
+            {
+                if (!AguaDaPesca.Combina(j, lugar, hora, tempo, mestre, tornadoHoje)) continue;
+                int k = j.iscas != null ? System.Array.IndexOf(j.iscas, isca) : -1;
+                if (k < 0) continue;
+                float w = AguaDaPesca.PesoDa(j.raridade) * (k == 0 ? 3f : 1f);
+                w *= j.raridade == RaridadeDoPeixe.Comum ? Mathf.Max(0.1f, 1f - 0.15f * peixeGrande) : 1f + 0.3f * peixeGrande;
+                _candidatos.Add(j);
+                _pesos.Add(w);
+                soma += w;
+            }
+            if (_candidatos.Count == 0) return null;
+            float r = Random.value * soma;
+            var escolhido = _candidatos[_candidatos.Count - 1];
+            for (int i = 0; i < _candidatos.Count; i++)
+            {
+                r -= _pesos[i];
+                if (r <= 0f)
+                {
+                    escolhido = _candidatos[i];
+                    break;
+                }
+            }
+            soBelisca = escolhido.raridade >= RaridadeDoPeixe.Lendario && Random.value >= 0.25f;
+            return escolhido;
+        }
+
+        // ------------------------------------------------------------------ a isca da vara (28/11/2026, a etapa 3)
+
+        bool TemAIsca(Isca i) => _inventario != null && _inventario.Quantos(IscasDaPesca.ItemDa(i)) > 0;
+
+        // a primeira isca que houver na mochila, na ordem do R; false sem nenhuma
+        bool PrimeiraIsca()
+        {
+            foreach (var i in IscasDaPesca.Ordem)
+                if (TemAIsca(i))
+                {
+                    if (i != _isca) _iscaTrocadaEm = Time.time;
+                    _isca = i;
+                    return true;
+                }
+            return false;
+        }
+
+        /// <summary>
+        /// O R com a vara na mão (fora d'água: com a linha recolhida): a próxima isca que estiver na mochila, na ordem de
+        /// <see cref="IscasDaPesca.Ordem"/>. Sem texto: o desenho do canto pula.
+        /// </summary>
+        public void TrocarIsca()
+        {
+            if (_fase != Fase.Parado || _inventario == null) return;
+            var ordem = IscasDaPesca.Ordem;
+            int k = System.Array.IndexOf(ordem, _isca);
+            for (int n = 1; n <= ordem.Length; n++)
+            {
+                var i = ordem[(k + n) % ordem.Length];
+                if (!TemAIsca(i)) continue;
+                if (i != _isca)
+                {
+                    _isca = i;
+                    _iscaTrocadaEm = Time.time;
+                    Efeitos.Som(Efeitos.SocoVento, transform.position + Vector3.up * 1.2f, 0.12f, false);
+                }
+                return;
+            }
+        }
+
+        /// <summary>O teste (o roteiro e o menu do desenvolvedor): a isca da vara, sem conferir a mochila.</summary>
+        public void IscaDoTeste(Isca i)
+        {
+            _isca = i;
+            _iscaTrocadaEm = Time.time;
         }
 
         /// <summary>
@@ -469,6 +579,7 @@ namespace ZombieCityCleaner.Player
         void Update()
         {
             if (_rede == null || !_rede.IsOwner) return;
+            AguaDaPesca.Acompanhar();   // (o dia do tornado, para o Guardião)
             if (_fase == Fase.Parado) return;
             // trocou de item, saiu de perto ou caiu: a linha volta
             if (_arma == null || _arma.NaMao != Item.VaraDePesca || !_arma.isActiveAndEnabled
@@ -552,7 +663,7 @@ namespace ZombieCityCleaner.Player
                         float curva = CurvaDaBeliscada(s);
                         _afundadaAgora = _funduraDaBeliscada[agora] * Mathf.Max(0f, curva);
                         _boiaAgora += Vector3.down * (_linha.AcimaDaAgua * _funduraDaBeliscada[agora] * curva * (1f + 0.12f * Mathf.Sin(_tempo * 38f)));
-                        if (_jeito.arrasta) _boiaAgora += _arrasto * (0.12f * Mathf.Max(0f, curva));
+                        if (_jeito != null && _jeito.arrasta) _boiaAgora += _arrasto * (0.12f * Mathf.Max(0f, curva));
                         folga = 0.8f;
                     }
                     // o pulo do espanto e a volta à tona da mordida perdida
@@ -560,7 +671,13 @@ namespace ZombieCityCleaner.Player
                     if (p < 1f) _boiaAgora += Vector3.up * (0.05f * Mathf.Sin(p * Mathf.PI));
                     float v = (Time.time - _voltaEm) / 0.35f;
                     if (v < 1f) _boiaAgora += Vector3.down * (_voltaDe * (1f - Mathf.SmoothStep(0f, 1f, v)));
-                    if (_tempo >= _espera)
+                    if (_tempo >= _espera && (_jeito == null || _soBelisca))
+                    {
+                        // (28/11/2026, a etapa 2) nada morde aqui com essa isca agora, ou o lendário só beliscou: a espera
+                        // recomeça, com outro sorteio (a hora e o tempo podem ter mudado), sem gastar a isca
+                        ComecarAEspera();
+                    }
+                    else if (_tempo >= _espera)
                     {
                         // a mordida de verdade: a boia some de uma vez
                         _fase = Fase.Mordendo;
@@ -736,12 +853,42 @@ namespace ZombieCityCleaner.Player
                 return;
             }
             if (CirculoDaPesca.Mostrando) CirculoDaPesca.DesenharFim();
+            DesenharAIsca();
             if (_fase != Fase.Carregando) return;
             float u = Screen.height / 720f;
             float cx = Screen.width * 0.5f, yb = Screen.height * 0.5f + 60 * u;
             float w = 120 * u, h = 4 * u, x = cx - w / 2f;
             Retangulo(new Rect(x - u, yb - u, w + 2 * u, h + 2 * u), new Color(0f, 0f, 0f, 0.45f));
             Retangulo(new Rect(x, yb, w * _carga, h), Color.Lerp(new Color(0.75f, 0.9f, 1f, 0.85f), new Color(1f, 0.85f, 0.35f, 0.95f), _carga));
+        }
+
+        /// <summary>
+        /// A isca da vara (28/11/2026, a etapa 3), com a vara na mão: só o desenho dela, no canto de baixo à direita, sobre uma
+        /// sombra redonda. Trocada (o R, ou a que acabou), ela pula; sem nenhuma na mochila, fica apagada.
+        /// </summary>
+        void DesenharAIsca()
+        {
+            if (_arma == null || _arma.NaMao != Item.VaraDePesca || _inventario == null) return;
+            if (_tela == null) _tela = GetComponent<TelaDoInventario>();
+            if (_tela != null && _tela.Aberta) return;
+            var tex = _inventario.IconeDe(IscasDaPesca.ItemDa(_isca));
+            if (tex == null) return;
+            if (_halo == null) _halo = Resources.Load<Texture2D>("Pesca/Halo");
+            float u = Screen.height / 720f;
+            float t = (Time.time - _iscaTrocadaEm) / 0.35f;
+            float pulo = t < 1f ? 1f + 0.35f * Mathf.Sin(t * Mathf.PI) : 1f;
+            float s = 40f * u * pulo;
+            var c = new Vector2(Screen.width - 44f * u, Screen.height - 44f * u);
+            var antes = GUI.color;
+            if (_halo != null)
+            {
+                GUI.color = new Color(0f, 0f, 0f, 0.55f);
+                float h = 64f * u;
+                GUI.DrawTexture(new Rect(c.x - h / 2f, c.y - h / 2f, h, h), _halo);
+            }
+            GUI.color = TemAIsca(_isca) ? Color.white : new Color(1f, 1f, 1f, 0.3f);
+            GUI.DrawTexture(new Rect(c.x - s / 2f, c.y - s / 2f, s, s), tex, ScaleMode.ScaleToFit);
+            GUI.color = antes;
         }
 
         static void Retangulo(Rect r, Color c)

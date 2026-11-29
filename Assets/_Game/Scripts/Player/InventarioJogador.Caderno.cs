@@ -95,6 +95,15 @@ namespace ZombieCityCleaner.Player
                 for (int n = 1 + (e * 7) % 4; n > 0; n--) p.Cacar(e);
                 novas++;
             }
+            // (28/11/2026, a etapa 4 da pesca) e o caderno da pesca: de 1 a 3 de cada peixe, com um recorde no meio da faixa
+            for (int k = 0; k < JeitoDoPeixe.Quantos; k++)
+            {
+                if (p.Pescados(k) > 0) continue;
+                var j = JeitoDoPeixe.PeloIndice(k);
+                for (int n = 1 + (k * 5) % 3; n > 0; n--) p.Pescar(k);
+                p.PorRecorde(k, Mathf.RoundToInt(Mathf.Lerp(j.pesoMin, j.pesoMax, 0.35f + 0.1f * (k % 4)) * 100f));
+                novas++;
+            }
             Progresso.Value = p;
             return novas;
         }
@@ -106,6 +115,8 @@ namespace ZombieCityCleaner.Player
             var p = Progresso.Value;
             p.zumbisVistos = 0u;
             p.cacados0 = p.cacados1 = p.cacados2 = 0UL;
+            p.pescados0 = p.pescados1 = p.pescados2 = p.pescados3 = 0UL;   // (28/11/2026) e a pesca
+            p.recordes0 = p.recordes1 = p.recordes2 = p.recordes3 = p.recordes4 = p.recordes5 = p.recordes6 = p.recordes7 = 0UL;
             Progresso.Value = p;
         }
     }

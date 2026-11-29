@@ -133,7 +133,7 @@ namespace ZombieCityCleaner.World
             // (25/11/2026, a revisão) a marca do bunker veio no save; num save sem ela (de antes, ou gravado hoje antes da
             // revisão), o Dia 0 diz que houve: depois dele, o jogo sempre passa pelo tutorial (o AcabarODiaZero). O save no
             // meio do tutorial liga a marca no ComecarAFase, logo abaixo. Um save de antes do caderno (fase -1) fica sem ela.
-            bool doCaderno = fase >= 0 && fase <= (int)FaseDaCampanha.Livre;
+            bool doCaderno = fase >= 0 && fase <= (int)CampanhaDeLakewood.UltimaFase;
             _comOBunker.Value = doCaderno && (comOBunker || comDiaZero);
             if (!doCaderno)
             {
@@ -144,6 +144,13 @@ namespace ZombieCityCleaner.World
             // (o Dia 0 e a fuga salvos voltam no spawn, com a Retomada, acima; a fase Nenhuma, e qualquer save que chegue aqui
             // com eles sem ter sido retomado, vão para depois deles, como antes de 25/11/2026)
             if (f == FaseDaCampanha.DiaZero || f == FaseDaCampanha.Fuga || f == FaseDaCampanha.Nenhuma) f = FaseDaCampanha.OBunker;
+            // (28/11/2026) a volta ao bunker e a conversa com o Capitão (os passos 5 e 6 da Retome a Woodcreek, até hoje) viraram
+            // a Sobreviva ao ataque: a fuga dos rebeldes e a conversa com o Gus
+            if (f == FaseDaCampanha.RetomeAWoodcreek && passo >= CampanhaDeLakewood.VolteAoBunker)
+            {
+                f = FaseDaCampanha.SobrevivaAoAtaque;
+                passo = passo == CampanhaDeLakewood.VolteAoBunker ? CampanhaDeLakewood.FujaDoAtaque : CampanhaDeLakewood.ConteAoGus;
+            }
             ComecarAFase(f);
             if (Fase == f && passo > 0 && passo < CampanhaDeLakewood.Passos(f) && CampanhaDeLakewood.Pronta(f, passo)) _passo.Value = (byte)passo;
             Debug.Log($"[Campanha] Do save: {Fase}, submissão {Passo}.");

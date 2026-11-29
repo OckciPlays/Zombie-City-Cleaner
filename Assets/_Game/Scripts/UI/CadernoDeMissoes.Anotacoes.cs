@@ -44,15 +44,16 @@ namespace ZombieCityCleaner.UI
             if (m == null || !m.IsSpawned) return fases;
             var atual = m.Fase;
             if (atual == FaseDaCampanha.Nenhuma) return fases;
-            foreach (var f in new[] { FaseDaCampanha.DiaZero, FaseDaCampanha.Fuga, FaseDaCampanha.OBunker, FaseDaCampanha.RetomeAWoodcreek })
+            foreach (var f in new[] { FaseDaCampanha.DiaZero, FaseDaCampanha.Fuga, FaseDaCampanha.OBunker, FaseDaCampanha.RetomeAWoodcreek, FaseDaCampanha.SobrevivaAoAtaque })
             {
                 if ((f == FaseDaCampanha.DiaZero || f == FaseDaCampanha.Fuga) && !m.ComDiaZero) continue;
                 // (25/11/2026, a revisão: num save de antes do caderno, as 11 do Gus apareciam riscadas e somavam nas "feitas")
                 // o tutorial do Gus só aparece se aconteceu neste mundo (a fase de agora aparece sempre)
                 if (f == FaseDaCampanha.OBunker && f != atual && !m.ComOBunker) continue;
                 if (PrimeiraPronta(f) < 0) continue;
-                if (atual != FaseDaCampanha.Livre && f > atual) break;
-                bool feita = atual == FaseDaCampanha.Livre || f < atual;
+                // (28/11/2026: pela ordem da campanha, e não pelo número no enum: a Sobreviva ao ataque vem depois da Livre nele)
+                if (atual != FaseDaCampanha.Livre && Ordem(f) > Ordem(atual)) break;
+                bool feita = atual == FaseDaCampanha.Livre || Ordem(f) < Ordem(atual);
                 var l = new List<Anotacao> { new Anotacao(Titulo(f), feita ? 0 : 1) };
                 for (int p = 0; p < Passos(f); p++)
                 {
@@ -103,6 +104,7 @@ namespace ZombieCityCleaner.UI
                 case AbaDoCaderno.Animais: OsAnimais(esq, dir, topo, margem, altura, inventario, u); break;
                 case AbaDoCaderno.Construcoes: AsReceitas(esq, dir, topo, margem, altura, inventario, true, u); break;
                 case AbaDoCaderno.Receitas: AsReceitas(esq, dir, topo, margem, altura, inventario, false, u); break;
+                case AbaDoCaderno.Pesca: OsPeixes(esq, dir, topo, margem, altura, inventario, u); break;   // (28/11/2026: CadernoDeMissoes.Pesca.cs)
                 default:
                     _folhasDaAba = 1;
                     AsMissoes(esq, dir, topo, margem, altura, larg, u);
@@ -193,7 +195,8 @@ namespace ZombieCityCleaner.UI
             }
             else if (m != null && m.IsSpawned && m.Fase == FaseDaCampanha.Livre)
             {
-                foreach (var l in Quebrar("Nenhuma missão agora. A Woodcreek é nossa de novo: explore, junte o que faltar no bunker e volte inteiro.", largura, _linhaDaPagina))
+                // (28/11/2026) depois do ataque, o aviso do Gus sobre os rebeldes do Cristian
+                foreach (var l in Quebrar("Nenhuma missão agora. A Woodcreek é nossa de novo, mas os rebeldes do Cristian andam por aí: explore com cuidado, junte o que faltar no bunker e volte inteiro.", largura, _linhaDaPagina))
                 {
                     GUI.color = Tinta;
                     GUI.Label(new Rect(dir.x + margem, yd, largura, altura), l, _linhaDaPagina);

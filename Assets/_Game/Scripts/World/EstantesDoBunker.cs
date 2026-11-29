@@ -1011,7 +1011,7 @@ namespace ZombieCityCleaner.World
             {
                 if (Itens.EmPilha(it.item))
                 {
-                    int sobra = inventario.ReceberEmPilha(it.item, Itens.Quantos(it.item, it.qtd));
+                    int sobra = inventario.ReceberEmPilha(it.item, Itens.Quantos(it.item, it.qtd), it.cores);   // (o peixe com o peso, 28/11/2026)
                     Avisar(parametros, estante, it.item, Itens.Quantos(it.item, it.qtd) - Mathf.Max(0, sobra), false);
                     if (sobra <= 0) _itens.RemoveAt(k);
                     else if (sobra != Itens.Quantos(it.item, it.qtd))

@@ -395,14 +395,22 @@ namespace ZombieCityCleaner.Vehicles
                 mudou = true;
             }
             if (mudou) _pneus.Value = p;
-            if (furar >= 0) Furo(furar, true, false);
+            if (furar >= 0)
+            {
+                Debug.Log($"[Carro] {name}: o pneu {NomesDasRodas[furar]} furou no sorteio do desgaste ({km * 1000f:0} m rodados no segundo).");   // (28/11/2026: o furo sem causa no teste)
+                Furo(furar, true, false);
+            }
         }
 
         [Rpc(SendTo.Server)]
         void AtropelouRpc(byte direita, RpcParams parametros = default)
         {
             if (parametros.Receive.SenderClientId != OwnerClientId || _carencia > 0f || moto) return;   // a moto não tem o sistema de pneus
-            if (Random.value < desgaste.furoNoAtropelo) Furo(direita != 0 ? 1 : 0, true, false);
+            if (Random.value < desgaste.furoNoAtropelo)
+            {
+                Debug.Log($"[Carro] {name}: o pneu {NomesDasRodas[direita != 0 ? 1 : 0]} furou num atropelamento.");   // (28/11/2026)
+                Furo(direita != 0 ? 1 : 0, true, false);
+            }
         }
 
         [Rpc(SendTo.Server)]
@@ -430,7 +438,12 @@ namespace ZombieCityCleaner.Vehicles
             {
                 var r = transform.InverseTransformPoint(rodas[i].transform.position);
                 if (Mathf.Abs(local.z - r.z) > 0.75f || Mathf.Sign(local.x) != Mathf.Sign(r.x) || Mathf.Abs(local.x) < 0.45f) continue;
-                if (Random.value < Mathf.Clamp01(forca / 10f)) Furo(i, true, true);
+                if (Random.value < Mathf.Clamp01(forca / 10f))
+                {
+                    // (28/11/2026: o furo sem causa no teste do ataque, a caminhonete parada na casa)
+                    Debug.Log($"[Carro] {name}: o pneu {NomesDasRodas[i]} estourou numa batida do lado (a velocidade mudou {dv:0.0} m/s, em {local.x:0.00}/{local.y:0.00}/{local.z:0.00}).");
+                    Furo(i, true, true);
+                }
                 break;
             }
         }

@@ -202,6 +202,7 @@ namespace ZombieCityCleaner.Loot
                 JuntarCorpos(agora);
                 PassosNasArmadilhas(agora);
                 RodasNosTapetes(agora);
+                CarrosNasLatas(agora);   // (28/11/2026, a etapa 3 do ataque dos rebeldes)
             }
             (_dentro, _dentroAgora) = (_dentroAgora, _dentro);
             _dentroAgora.Clear();
@@ -457,6 +458,7 @@ namespace ZombieCityCleaner.Loot
                     {
                         var c = _lista[k];
                         if (c.tipo != Item.TapetePregos || (c.pos - p).sqrMagnitude > 8f * 8f) continue;
+                        if (carro.DosRebeldes && c.dono == DonoDosRebeldes) continue;   // (eles sabem onde jogaram os deles)
                         ZonaDe(c.tipo, out float mx, out float mz, out _, out _);
                         var inv = Quaternion.Inverse(Quaternion.Euler(0f, c.giro, 0f));
                         var a = inv * (antes - c.pos);
@@ -471,6 +473,44 @@ namespace ZombieCityCleaner.Loot
                         PneusFurados++;
                         if (!GastarOTapete(k, ref c, p)) _lista[k] = c;
                     }
+                }
+            }
+        }
+
+        /// <summary>
+        /// O dono das armadilhas dos rebeldes (28/11/2026, a etapa 3 do Docs/26: a emboscada no caminho do bunker e os pregos
+        /// jogados na pista): nenhum jogador; elas não vão no save (Salvamento) e saem no checkpoint e no fim do ataque.
+        /// </summary>
+        public const ulong DonoDosRebeldes = 0xFEED_0000_2611_2026UL;
+
+        /// <summary>A armadilha é dos rebeldes (da missão do ataque)?</summary>
+        public static bool DosRebeldes(Construcao c) => c.dono == DonoDosRebeldes;
+
+        // (28/11/2026, a etapa 3) o carro que cruza o barbante das latas também as faz tocar (o meio dele; antes, só quem passava
+        // a pé). Os dos rebeldes, não (eles sabem onde estão as deles)
+        void CarrosNasLatas(float agora)
+        {
+            foreach (var carro in Carro.Todos)
+            {
+                if (carro == null || !carro.IsSpawned || carro.Velocidade < 1f || carro.DosRebeldes) continue;
+                var p = carro.transform.position;
+                int chave = unchecked(Chave(carro) * 8 + 7 + 2000003);
+                Vector3 antes = Antes(chave, p, agora, out _, 8f);
+                for (int k = _lista.Count - 1; k >= 0; k--)
+                {
+                    var c = _lista[k];
+                    if (c.tipo != Item.AlarmeLatas || (c.pos - p).sqrMagnitude > 10f * 10f) continue;
+                    if (_rearme.TryGetValue(c.id, out float ate) && agora < ate) continue;
+                    var inv = Quaternion.Inverse(Quaternion.Euler(0f, c.giro, 0f));
+                    var a = inv * (antes - c.pos);
+                    var b = inv * (p - c.pos);
+                    if (Mathf.Abs(b.y) > 2f) continue;
+                    // (a largura do carro: do meio até a lateral, uns 0,9 m)
+                    if (!CruzaRetangulo(new Vector2(a.x, a.z), new Vector2(b.x, b.z), A.MeioDoBarbante + 0.9f, A.PertoDoBarbante + 0.4f)) continue;
+                    long dentro = ChaveDentro(c.id, chave);
+                    _dentroAgora.Add(dentro);
+                    if (_dentro.Contains(dentro)) continue;
+                    if (!AlarmeTocou(k, ref c, default)) _lista[k] = c;
                 }
             }
         }

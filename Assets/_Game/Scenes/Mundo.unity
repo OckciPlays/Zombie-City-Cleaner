@@ -5051,25 +5051,25 @@ MonoBehaviour:
   volumeDia: {fileID: 1877575404}
   volumeNoite: {fileID: 1546445157}
   dia:
-    neblina: {r: 0.6, g: 0.63, b: 0.63, a: 1}
-    ceu: {r: 0.55, g: 0.57, b: 0.59, a: 1}
-    horizonte: {r: 0.43, g: 0.45, b: 0.46, a: 1}
-    chao: {r: 0.29, g: 0.29, b: 0.27, a: 1}
-    luz: {r: 0.78, g: 0.77, b: 0.72, a: 1}
-    densidade: 0.032
-    intensidadeLuz: 0.9
-    alturaLuz: 55
-    neblinaDeAltura: 0.07
+    neblina: {r: 0.64, g: 0.68, b: 0.71, a: 1}
+    ceu: {r: 0.6, g: 0.64, b: 0.7, a: 1}
+    horizonte: {r: 0.5, g: 0.52, b: 0.52, a: 1}
+    chao: {r: 0.32, g: 0.3, b: 0.27, a: 1}
+    luz: {r: 1, g: 0.95, b: 0.85, a: 1}
+    densidade: 0.017
+    intensidadeLuz: 1.8
+    alturaLuz: 58
+    neblinaDeAltura: 0.035
   noite:
-    neblina: {r: 0.085, g: 0.1, b: 0.12, a: 1}
-    ceu: {r: 0.12, g: 0.15, b: 0.19, a: 1}
-    horizonte: {r: 0.08, g: 0.1, b: 0.12, a: 1}
-    chao: {r: 0.04, g: 0.045, b: 0.055, a: 1}
-    luz: {r: 0.56, g: 0.65, b: 0.78, a: 1}
-    densidade: 0.042
-    intensidadeLuz: 0.4
-    alturaLuz: 38
-    neblinaDeAltura: 0.05
+    neblina: {r: 0.06, g: 0.08, b: 0.11, a: 1}
+    ceu: {r: 0.17, g: 0.22, b: 0.32, a: 1}
+    horizonte: {r: 0.1, g: 0.13, b: 0.19, a: 1}
+    chao: {r: 0.05, g: 0.06, b: 0.08, a: 1}
+    luz: {r: 0.55, g: 0.68, b: 0.95, a: 1}
+    densidade: 0.028
+    intensidadeLuz: 0.6
+    alturaLuz: 40
+    neblinaDeAltura: 0.04
   limpo:
     neblina: {r: 0.7, g: 0.78, b: 0.86, a: 1}
     ceu: {r: 0.6, g: 0.68, b: 0.78, a: 1}
@@ -5081,25 +5081,25 @@ MonoBehaviour:
     alturaLuz: 47
     neblinaDeAltura: 0.003
   tempestadeDia:
-    neblina: {r: 0.4, g: 0.43, b: 0.45, a: 1}
-    ceu: {r: 0.3, g: 0.32, b: 0.35, a: 1}
-    horizonte: {r: 0.26, g: 0.28, b: 0.3, a: 1}
-    chao: {r: 0.17, g: 0.17, b: 0.17, a: 1}
+    neblina: {r: 0.44, g: 0.47, b: 0.5, a: 1}
+    ceu: {r: 0.34, g: 0.36, b: 0.4, a: 1}
+    horizonte: {r: 0.29, g: 0.31, b: 0.33, a: 1}
+    chao: {r: 0.19, g: 0.19, b: 0.19, a: 1}
     luz: {r: 0.62, g: 0.66, b: 0.72, a: 1}
-    densidade: 0.05
-    intensidadeLuz: 0.25
-    alturaLuz: 55
-    neblinaDeAltura: 0.1
+    densidade: 0.04
+    intensidadeLuz: 0.4
+    alturaLuz: 58
+    neblinaDeAltura: 0.08
   tempestadeNoite:
-    neblina: {r: 0.05, g: 0.06, b: 0.07, a: 1}
-    ceu: {r: 0.07, g: 0.085, b: 0.1, a: 1}
-    horizonte: {r: 0.05, g: 0.06, b: 0.07, a: 1}
-    chao: {r: 0.025, g: 0.028, b: 0.032, a: 1}
+    neblina: {r: 0.05, g: 0.06, b: 0.08, a: 1}
+    ceu: {r: 0.17, g: 0.21, b: 0.27, a: 1}
+    horizonte: {r: 0.1, g: 0.13, b: 0.17, a: 1}
+    chao: {r: 0.05, g: 0.06, b: 0.075, a: 1}
     luz: {r: 0.4, g: 0.46, b: 0.56, a: 1}
-    densidade: 0.05
-    intensidadeLuz: 0.12
-    alturaLuz: 38
-    neblinaDeAltura: 0.07
+    densidade: 0.04
+    intensidadeLuz: 0.25
+    alturaLuz: 40
+    neblinaDeAltura: 0.06
   corDoClarao: {r: 0.75, g: 0.8, b: 1, a: 1}
   alturaBase: 0.2
   queda: 0.32
@@ -5777,6 +5777,8 @@ MonoBehaviour:
   raioDePerto: 8
   pecasPorQuadro: 12
   malhasPorQuadro: 2
+  msDosMoveisPorQuadro: 1.5
+  velocidadeDosMoveisDePerto: 9
 --- !u!114 &2005601273
 MonoBehaviour:
   m_ObjectHideFlags: 0

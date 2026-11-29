@@ -1820,6 +1820,7 @@ namespace ZombieCityCleaner.Player
             if (item == Item.Tocha) Linha("Fogo", it.qtd == Itens.TochaApagada ? "apagada pela chuva (reacenda numa fogueira acesa)" : "acesa (só queima na mão)");
             LinhasDoFogo(it, Linha);   // o combustível do lampião e a lenha do kit (11/11/2026)
             LinhasDasArmadilhas(it, Linha);   // os usos e o que fazem (11/11/2026, a etapa 5a: TelaDoInventario.Armadilhas.cs)
+            LinhasDoPeixe(it, Linha);   // o peixe pescado: o tamanho, o peso, a versão e o preço (28/11/2026: TelaDoInventario.Peixe.cs)
             if (Itens.EhGalao(item)) Linha("Gasolina", it.desgaste >= 100 ? "vazio" : $"{InventarioJogador.LitrosDe(it):0.#} de {Itens.LitrosDoGalao:0} L");
             var desmonta = Receitas.DesmontagemDe(item);
             if (desmonta != null) Linha(Maiuscula(desmonta.verbo), Receitas.Lista(ViraComBonus(desmonta)));

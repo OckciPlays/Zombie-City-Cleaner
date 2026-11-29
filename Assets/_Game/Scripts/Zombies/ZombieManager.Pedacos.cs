@@ -167,11 +167,16 @@ namespace ZombieCityCleaner.Zombies
         /// <summary>Quanto dos cortes do começo já foi feito (0 a 1, para a tela de carregamento).</summary>
         public float ProgressoDosCortes => _passosDosCortes > 0 ? Mathf.Clamp01(_passosFeitos / (float)_passosDosCortes) : 1f;
 
-        /// <summary>O mundo está sendo carregado agora (fora do Dia 0): a tela de carregamento está na frente.</summary>
+        /// <summary>
+        /// O mundo está sendo carregado agora (fora do Dia 0): a tela de carregamento está na frente (a do mundo sorteado, ou a
+        /// de entrada no Lakewood, 27/11/2026: UI.EntradaNoMundo; antes, no Lakewood, os cortes andavam um por quadro com o
+        /// jogo na mão, de 9 a 34 s).
+        /// </summary>
         static bool CarregandoOMundo
         {
             get
             {
+                if (UI.EntradaNoMundo.Cobrindo) return true;
                 var m = World.MundoDaPartida.Instancia;
                 return m != null && m.IsSpawned && !m.Pronto && !m.NoDiaZero;
             }

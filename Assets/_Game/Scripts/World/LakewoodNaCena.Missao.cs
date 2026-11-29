@@ -75,6 +75,7 @@ namespace ZombieCityCleaner.World
             if (lw == null || m == null || !m.IsSpawned || carro == null || lw.caminhonete == null || !carro.name.StartsWith(lw.caminhonete.name)) return true;
             if (m.NoDiaZero || m.Fase == FaseDaCampanha.Livre || m.Fase == FaseDaCampanha.Nenhuma) return true;
             if (m.Fase == FaseDaCampanha.RetomeAWoodcreek && m.Passo >= CampanhaDeLakewood.ConserteACaminhonete) return true;
+            if (m.Fase == FaseDaCampanha.SobrevivaAoAtaque) return true;   // (28/11/2026: o ataque dos rebeldes, depois do conserto)
             motivo = m.Fase == FaseDaCampanha.RetomeAWoodcreek
                 ? "A caminhonete fica para depois: primeiro retomem a rua e vejam o armazém (o caderno)."
                 : "A caminhonete fica para depois: o Capitão ainda não chamou para retomar a Woodcreek.";
@@ -271,6 +272,7 @@ namespace ZombieCityCleaner.World
             var m = MundoDeLakewood.Instancia;
             if (m == null || !m.IsSpawned) return;
             if (GetComponent<UI.CadernoDeMissoes>() == null) gameObject.AddComponent<UI.CadernoDeMissoes>();
+            if (GetComponent<AtaqueNaTela>() == null) gameObject.AddComponent<AtaqueNaTela>();   // (28/11/2026, o ataque dos rebeldes)
             PorAConversaNoCapitao();
             PorAConversaNoGus();        // (25/11/2026, a etapa 6: o tutorial do Gus, LakewoodNaCena.Tutorial.cs)
             SegurarNoTutorial(m);
@@ -281,6 +283,13 @@ namespace ZombieCityCleaner.World
             CapitaoNaCaminhonete();
             AcompanharOTutorial(m);
             GarantirACaminhonete(m);   // (25/11/2026, a revisão: o bug 77, o jogo sem o Dia 0)
+            // (28/11/2026, a etapa 1 do Docs/26) depois do conserto: o ataque dos rebeldes (LakewoodNaCena.Ataque.cs)
+            if (m.Fase == FaseDaCampanha.SobrevivaAoAtaque)
+            {
+                AcompanharOAtaque(m);
+                return;
+            }
+            if (_ataqueMontado || _rebeldes != null || _carrosDosRebeldes.Count > 0 || _armadilhasDoAtaque.Count > 0) LimparOAtaque();
             if (m.Fase != FaseDaCampanha.RetomeAWoodcreek)
             {
                 // (25/11/2026) fora da fase, ele volta para o posto do bunker (de longe, quando ninguém vê: Sobrevivente.Escolta.cs)

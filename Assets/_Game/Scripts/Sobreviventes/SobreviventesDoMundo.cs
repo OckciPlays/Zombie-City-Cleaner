@@ -25,7 +25,9 @@ namespace ZombieCityCleaner.Sobreviventes
     ///  - os mortos continuam mortos (a máscara dos vivos, no save); um grupo todo morto é trocado por outro (a próxima
     ///    geração) 2 dias depois;
     ///  - os tiros dos jogadores perto (70 m) avisam o grupo (<see cref="OuvirTiro"/>);
-    ///  - quem morre deixa a mochila no chão (<see cref="MochilasNoChao"/>).
+    ///  - quem morre deixa a mochila no chão (<see cref="MochilasNoChao"/>);
+    ///  - (28/11/2026) a vila do bunker (<see cref="CidadeDoBunker"/>, a Woodcreek) não tem grupo, e na primeira vez numa
+    ///    cidade os grupos dela esperam a primeira emboscada (<see cref="EmboscadasDoMundo.PrimeiraEmCurso"/>).
     /// O F1 põe o grupo perto e tira todos.
     /// </summary>
     public class SobreviventesDoMundo : NetworkBehaviour
@@ -194,12 +196,18 @@ namespace ZombieCityCleaner.Sobreviventes
         {
             var d = Mundo;
             if (d == null) return;
+            int doBunker = CidadeDoBunker;
+            var emboscadas = EmboscadasDoMundo.Instancia;
             foreach (var j in JogadorRede.Todos)
             {
                 if (j == null || !j.AlvoValido || !j.Criado) continue;
                 var p = j.transform.position;
                 int cidade = d.CidadeEm(p.x, p.z);
-                if (cidade < 0) continue;
+                // (28/11/2026, a pedido: "está spawnando NPCs agressivos logo no inicio do bunker") a vila do bunker não tem
+                // grupo; e, na primeira vez numa cidade, os grupos esperam a emboscada dela ("os primeiros npcs que a gente deve
+                // avistar, devem estar na cidade, emboscando e fazendo uma armadilha pra gente": EmboscadasDoMundo)
+                if (cidade < 0 || cidade == doBunker) continue;
+                if (emboscadas != null && emboscadas.PrimeiraEmCurso(cidade)) continue;
                 int parte = ParteDaCidade(cidade, p);
                 if (NoMundo(cidade, parte)) continue;   // o desta parte já está no mundo
                 var e = Estado(cidade, parte);
@@ -228,6 +236,35 @@ namespace ZombieCityCleaner.Sobreviventes
         static bool TemVivos(EstadoDaCidade e) => e.vivos != 0;
 
         bool CidadeGrande(int cidade) => Mundo != null && Mundo.CidadeGrande(cidade);
+
+        /// <summary>
+        /// A cidade do bunker (28/11/2026, a pedido: "está spawnando NPCs agressivos logo no inicio do bunker ... faz com que a
+        /// gente morra bastante, perca vida e já começa sem vida"): no Lakewood, a Woodcreek (a vila do portão do bunker; o
+        /// grupo dela nascia a uns 45 m do jogador parado no pátio, 2 min depois de começar). Nela não nascem os grupos armados
+        /// nem as emboscadas. -1 sem bunker no mapa (o mundo sorteado).
+        /// </summary>
+        public static int CidadeDoBunker
+        {
+            get
+            {
+                var m = Mundo;
+                var lw = LakewoodNaCena.Instancia;
+                if (m == null || lw == null || !lw.PortaoDoBunker(out var portao)) return -1;
+                return m.CidadeEm(portao.x, portao.z);
+            }
+        }
+
+        /// <summary>
+        /// Nenhum grupo da cidade apareceu ainda neste mundo (o save guarda o tamanho de cada grupo que já apareceu): a primeira
+        /// vez nela (EmboscadasDoMundo: a primeira gente é a da emboscada).
+        /// </summary>
+        public bool NuncaTeveGrupo(int cidade)
+        {
+            if (cidade < 0) return false;
+            for (int parte = 0; parte < 8; parte++)
+                if (_cidades.TryGetValue(Chave(cidade, parte), out var e) && (e.quantos != 0 || e.geracao != 0 || e.diaDaMorte >= 0)) return false;
+            return true;
+        }
 
         // ------------------------------------------------------------------ nascer e sair
 
@@ -557,6 +594,9 @@ namespace ZombieCityCleaner.Sobreviventes
             itens.Add(new ItemNaMochila { item = Itens.CaixaDe(calibre), qtd = (ushort)qtd });
         }
 
+        /// <summary>A chance de a arma de um rebelde do ataque ficar no chão quando ele morre (29/11/2026: bem rara).</summary>
+        public const float ChanceDaArmaDosRebeldes = 0.03f;
+
         internal static void LargarAMochila(Sobrevivente s, List<ItemNaMochila> extras)
         {
             var itens = new List<ItemNaMochila>(s.mochila);
@@ -565,6 +605,9 @@ namespace ZombieCityCleaner.Sobreviventes
             // (18/11/2026, a pedido: "reduzir a chance de looting que dropam armas") a arma nem sempre fica: quebrou na queda,
             // ficou embaixo do corpo. A do militar em 45%, a de fogo dos civis em 30%, a branca em 50%
             float fica = militar ? 0.45f : s.ComBranca ? 0.5f : 0.3f;
+            // (29/11/2026, a pedido: "deixar com que o drop de arma deles sejam bem raros (raridade bem alta mesmo) para não ficar
+            // fácil pegar uma arma já avançada logo no início do game") os rebeldes do ataque, logo depois do Dia 0: 3%
+            if (s.Identidade.Value.grupo == World.LakewoodNaCena.GrupoDosRebeldes) fica = ChanceDaArmaDosRebeldes;
             // (18/11/2026: a de fogo cai com o pente quase vazio, de 0 a 2 balas; a munição dele era infinita)
             if (Random.value < fica)
                 itens.Insert(0, new ItemNaMochila { item = s.ItemDaArma, qtd = (ushort)(s.ComBranca ? 1 : Mathf.Clamp(s.pente, 0, Random.Range(0, 3))),

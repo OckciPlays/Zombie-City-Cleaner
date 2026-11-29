@@ -29,9 +29,17 @@ namespace ZombieCityCleaner.Loot
         // a mesa de ferramentas (25/11/2026, a pedido: "seria interessante dar para criar a mesa de ferramentas que fazem os
         // itens"): o kit, feito à mão; montada, é a bancada onde sai quase tudo (ConstrucoesNoMundo.Mesa.cs)
         MesaDeFerramentas = 43,
+        // os peixes lendários (27/11/2026, o Docs/25-Os-Peixes.md; os outros peixes novos estão no 54 e no 78): o muskie (o
+        // Fantasma de Pine Ridge), a truta-do-lago (a Anciã), o esturjão-do-lago (o Velho da Represa) e o esturjão-branco (o
+        // Gigante da Barragem)
+        Muskie = 44, TrutaAncia = 45, EsturjaoDoLago = 46, EsturjaoBranco = 47,
         Municao9mm = 48, Municao556, Municao12, Municao762,
         // a munição das armas de sucata (09/11/2026): a de prego e a de parafuso
         MunicaoPrego = 52, MunicaoParafuso = 53,
+        // os peixes novos (27/11/2026, o Docs/25-Os-Peixes.md: os comuns, os raros e os épicos que faltavam; as fichas no
+        // Player/JeitoDoPeixe.cs; o mutante não é outro item, é o mesmo peixe)
+        PercaAmarela = 54, Crappie = 55, TrutaDeRiacho = 56, Smallmouth = 57, TrutaMarrom = 58, Carpa = 59, Walleye = 60,
+        Lucio = 61, Steelhead = 62, BagreCabecaChata = 63,
         Vela = 64, Bateria, Radiador, Pneu, Macaco, ChaveDaPerua, ChaveDoCupe,
         // as chaves das motos (06/11/2026, a pedido: cada moto com a sua chave)
         ChaveDaFatBoy = 71, ChaveDaCross = 72,
@@ -40,6 +48,8 @@ namespace ZombieCityCleaner.Loot
         // os instrumentos (18/11/2026, a etapa 4 da fogueira: Player/MusicaDoJogador.cs; os modelos são caixinhas do
         // Loot/ItensDaCaca.cs)
         Violao = 74, Pandeiro = 75, Gaita = 76, Flauta = 77,
+        // os peixes místicos (27/11/2026, o Docs/25-Os-Peixes.md): o Lúcio-Oco e o Guardião (o bagre albino gigante)
+        LucioOco = 78, Guardiao = 79,
         // os remédios
         Remedio = 80, Comprimidos, KitMedico, Atadura, Gaze, Desinfetante, SprayAntisseptico, Antibiotico, Bandagem,
         // a tala (05/11/2026, o sistema de vida por membro: imobiliza o braço ou a perna quebrados)
@@ -97,6 +107,11 @@ namespace ZombieCityCleaner.Loot
         // as roupas (31/10/2026, a parte 4 do Plano_Personagem.md da pasta de arte): uma por peça do catálogo das roupas,
         // daqui em diante (Itens.Roupa; 73 hoje: até o 232)
         PrimeiraRoupa = 160,
+        // as iscas da pesca (28/11/2026, a etapa 3 do Docs/25-Os-Peixes.md; Player.IscasDaPesca): nos últimos 5 números livres
+        // antes das roupas, e as 2 que não couberam no fim da lista (o 254 e o 255 são marcadores do código; as roupas, que
+        // crescem a partir do 160, só chegam aqui com mais 19 peças)
+        Ovas = 14, Colher = 15, CarneDeUrso = 95, CarneDeOco = 111, CarneDeLong = 149,
+        CarneDeBrutamonte = 252, CarneDeChefe = 253,
     }
 
     /// <summary>Uma coisa da sinuca (a caixa das bolas e os tacos): o nome do modelo (Sinuca.fbx, Icone_ e Foto_), o tamanho na mochila e o resumo.</summary>
@@ -296,7 +311,7 @@ namespace ZombieCityCleaner.Loot
             Comer(Item.Comida, null, "lata de comida", "a lata de comida", "latas de comida", "Conserva. Mata a fome.", 3, 40f, 5f),
             Comer(Item.Feijao, "Feijao", "lata de feijão", "a lata de feijão", "latas de feijão", "Feijão com caldo. Sustenta.", 3, 45f, 5f),
             Comer(Item.Carne, "Carne", "carne enlatada", "a carne enlatada", "latas de carne", "Carne em conserva. A que mais sustenta.", 3, 50f, 0f),
-            Comer(Item.Milho, "Milho", "lata de milho", "a lata de milho", "latas de milho", "Milho verde. Serve de isca também.", 3, 30f, 8f),
+            Comer(Item.Milho, "Milho", "lata de milho", "a lata de milho", "latas de milho", "Milho verde. Também é isca: a carpa e a perca-sol comem.", 3, 30f, 8f),
             Comer(Item.Sopa, "Sopa", "sopa enlatada", "a sopa enlatada", "latas de sopa", "Sopa pronta. Mata a fome e um pouco da sede.", 3, 30f, 15f),
             Comer(Item.Salgadinho, "Salgadinho", "salgadinho", "o salgadinho", "salgadinhos", "Um pacote. Salgado: dá sede.", 5, 15f, -5f),
             Comer(Item.Chocolate, "Chocolate", "chocolate", "o chocolate", "chocolates", "Uma barra. Um pouco de ânimo.", 5, 12f, 0f),
@@ -336,10 +351,11 @@ namespace ZombieCityCleaner.Loot
             Material(Item.PecasDeMetal, "PecasDeMetal", "peças de metal", "as peças de metal", "peças de metal", "Parafusos, molas e chapas.", 10),
             Material(Item.Fios, "Fios", "fios", "os fios", "fios", "Fio de cobre e linha.", 10),
             Material(Item.Pregos, "Pregos", "pregos", "os pregos", "pregos", "Um punhado de pregos.", 50),
-            Material(Item.Isca, "Isca", "isca", "a isca", "iscas", "Para pescar: cada peixe (e cada um que escapa) gasta uma.", 20),
+            // (28/11/2026, a etapa 3 da pesca: a isca de antes virou a minhoca; o modelo continua o "Isca")
+            Material(Item.Isca, "Isca", "minhoca", "a minhoca", "minhocas", "A isca de quase todo peixe comum. Cada peixe (e cada um que escapa) gasta uma.", 20),
             // a vara vai na mão (06/11/2026, a pesca): no lugar da lata, com a malha dela
             NaMao(Material(Item.VaraDePesca, "VaraDePesca", "vara de pesca", "a vara de pesca", "varas de pesca",
-                           "Na mão, com isca na mochila: clique mirando a água funda para lançar; quando a boia afundar, clique, e puxe na faixa verde.", 1)),
+                           "Na mão, com isca na mochila: segure o clique e solte mirando a água funda; quando a boia sumir, clique, e leve a boia até o peixe no círculo. O R troca a isca.", 1)),
             Material(Item.KitDeReparo, "KitDeReparo", "kit de reparo", "o kit de reparo", "kits de reparo", "Conserta uma arma ou remenda um pneu furado.", 3),
             Material(Item.Roupa, "Roupa", "roupa", "a roupa", "roupas", "Roupa velha. Desmontada, vira pano.", 5),
             // os kits de montar (a fogueira, a cama e a barricada)
@@ -486,6 +502,56 @@ namespace ZombieCityCleaner.Loot
             // (no mesmo dia, ela virou a mesa de oficina, o modelo do bunker: o nome do item no código ficou, para o número não mudar)
             Material(Item.MesaDeFerramentas, "MesaDeFerramentas", "mesa de oficina", "a mesa de oficina", "mesas de oficina",
                      "As tábuas, os pregos e as ferramentas de uma mesa de oficina. Monte no chão (botão direito no kit): nela sai o que precisa de ferramenta (as armas, a lança, a base...). À mão, só as coisas simples.", 1, TipoDeLoot.Construcao),
+            // os peixes novos (27/11/2026, o Docs/25-Os-Peixes.md; no fim, para os índices dos outros não mudarem): as fichas no
+            // Player/JeitoDoPeixe.cs; os modelos provisórios, caixinhas do Loot/ItensDaCaca.Peixes.cs, até os modelos de verdade
+            Comer(Item.PercaAmarela, "PercaAmarela", "perca-amarela", "a perca-amarela", "percas-amarelas",
+                  "Um peixinho listrado dos lagos, de dia. Mata um pouco a fome.", 4, 15f, 2f),
+            Comer(Item.Crappie, "Crappie", "crappie", "o crappie", "crappies",
+                  "Prateado e pintado, dos lagos, no amanhecer e no entardecer. Mata um pouco a fome.", 4, 18f, 2f),
+            Comer(Item.TrutaDeRiacho, "TrutaDeRiacho", "truta-de-riacho", "a truta-de-riacho", "trutas-de-riacho",
+                  "A truta pequena dos riachos frios, de barriga laranja. Mata um pouco a fome.", 4, 20f, 3f),
+            Comer(Item.Smallmouth, "Smallmouth", "smallmouth bass", "o smallmouth bass", "smallmouth bass",
+                  "O bass bronzeado da correnteza dos rios. Mata bem a fome.", 2, 35f, 4f),
+            Comer(Item.TrutaMarrom, "TrutaMarrom", "truta-marrom", "a truta-marrom", "trutas-marrons",
+                  "Desconfiada, da água funda dos rios e dos riachos, de noite ou na chuva. Mata bem a fome.", 2, 40f, 4f),
+            Comer(Item.Carpa, "Carpa", "carpa", "a carpa", "carpas",
+                  "Grande e pesada, dos lagos e do Lakewood River. Só morde o milho.", 1, 55f, 5f),
+            Comer(Item.Walleye, "Walleye", "walleye", "o walleye", "walleyes",
+                  "O dos olhos de vidro, da água funda da represa, no escuro. Mata bem a fome.", 2, 40f, 4f),
+            Comer(Item.Lucio, "Lucio", "lúcio", "o lúcio", "lúcios",
+                  "O caçador do Pine Ridge Lake, dos dentes e do bote, na chuva. Os comerciantes pagam bem.", 1, 55f, 5f),
+            Comer(Item.Steelhead, "Steelhead", "steelhead", "o steelhead", "steelheads",
+                  "A truta que foi ao mar e voltou ao Pine River, no amanhecer molhado. Os comerciantes pagam bem.", 1, 55f, 5f),
+            Comer(Item.BagreCabecaChata, "BagreCabecaChata", "bagre-cabeça-chata", "o bagre-cabeça-chata", "bagres-cabeça-chata",
+                  "O bagre grande dos rios fundos e de baixo da barragem, só de noite. Os comerciantes pagam bem.", 1, 70f, 6f),
+            Comer(Item.Muskie, "Muskie", "Fantasma de Pine Ridge", "o Fantasma de Pine Ridge", "Fantasmas de Pine Ridge",
+                  "Lendário: o muskie do Pine Ridge Lake, que só sobe na tempestade, atrás de carne de urso. Vale uma fortuna.", 1, 90f, 8f),
+            Comer(Item.TrutaAncia, "TrutaAncia", "Anciã", "a Anciã", "Anciãs",
+                  "Lendária: a truta-do-lago gigante do fundo do Pine Ridge Lake, só no amanhecer de céu limpo. Vale uma fortuna.", 1, 90f, 8f),
+            Comer(Item.EsturjaoDoLago, "EsturjaoDoLago", "Velho da Represa", "o Velho da Represa", "Velhos da Represa",
+                  "Lendário: o esturjão centenário junto da barragem, em noite de chuva. Vale uma fortuna.", 1, 100f, 8f),
+            Comer(Item.EsturjaoBranco, "EsturjaoBranco", "Gigante da Barragem", "o Gigante da Barragem", "Gigantes da Barragem",
+                  "Lendário: o esturjão-branco que sobe das comportas com os raios. Vale uma fortuna.", 1, 100f, 8f),
+            Comer(Item.LucioOco, "LucioOco", "Lúcio-Oco", "o Lúcio-Oco", "Lúcios-Oco",
+                  "Místico: o lúcio que o surto mudou, pálido e de olhos brancos. Ninguém em sã consciência come isso.", 1, 40f, 0f),
+            Comer(Item.Guardiao, "Guardiao", "Guardião", "o Guardião", "Guardiões",
+                  "Místico: o bagre albino gigante que sobe de baixo da barragem no dia do tornado.", 1, 100f, 8f),
+            // as iscas novas (28/11/2026, a etapa 3 da pesca; no fim, para os índices dos outros não mudarem; os modelos são
+            // caixinhas do Loot/ItensDaCaca.Iscas.cs). Com a vara na mão, o R troca a isca (Player.IscasDaPesca)
+            Material(Item.Ovas, "Ovas", "ovas", "as ovas", "potes de ovas",
+                     "Isca: ovas de peixe num pote. As trutas, o salmão-rei, o steelhead e a Anciã comem.", 20),
+            Material(Item.Colher, "Colher", "colher de pesca", "a colher de pesca", "colheres de pesca",
+                     "Isca artificial de metal, feita na mesa. O black bass, o smallmouth, a truta-marrom, o lúcio e o steelhead atacam. Só se perde quando o peixe escapa.", 10),
+            Comer(Item.CarneDeUrso, "CarneDeUrso", "carne de urso", "a carne de urso", "carnes de urso",
+                  "A carne escura do urso: a isca dos lendários. Crua pode fazer mal: asse na fogueira.", 4, 20f, 0f),
+            Material(Item.CarneDeOco, "CarneDeOco", "carne de Oco", "a carne de Oco", "carnes de Oco",
+                     "Um pedaço podre de Oco. Ninguém come isso: é a isca dos peixes da água contaminada, em volta da Ilha Central.", 6),
+            Material(Item.CarneDeLong, "CarneDeLong", "carne de Long", "a carne de Long", "carnes de Long",
+                     "Carne esverdeada do Long, ainda ácida. Isca da carpa e do walleye mutantes.", 6),
+            Material(Item.CarneDeBrutamonte, "CarneDeBrutamonte", "carne de Brutamonte", "a carne de Brutamonte", "carnes de Brutamonte",
+                     "Um naco duro do Brutamonte. Isca do black bass mutante.", 4),
+            Material(Item.CarneDeChefe, "CarneDeChefe", "carne de chefe", "a carne de chefe", "carnes de chefe",
+                     "A carne escura de um chefe. Isca do Velho Contaminado, o místico da água contaminada.", 2),
         };
         static int[] _indiceDoLoot;
         static int[] _comModelo;
@@ -772,7 +838,7 @@ namespace ZombieCityCleaner.Loot
         public static bool EhConsumivel(Item i) => Loot(i)?.verbo != null;
 
         /// <summary>Um peixe do lago, cru (07/11/2026: comido assim, pode fazer mal; assado na fogueira, não).</summary>
-        public static bool EhPeixeCru(Item i) => (i >= Item.PeixePequeno && i <= Item.PeixeDourado) || i == Item.Bagre || i == Item.Salmao;
+        public static bool EhPeixeCru(Item i) => Player.JeitoDoPeixe.EhDaVara(i) || i == Item.Salmao;
         /// <summary>O que se veste: as 3 mochilas (o coldre saiu do jogo).</summary>
         public static bool EhEquipamento(Item i) => EhMochila(i);
         public static bool EhMochila(Item i) => i >= Item.MochilaPequena && i <= Item.MochilaGrande;
@@ -869,6 +935,13 @@ namespace ZombieCityCleaner.Loot
             if (i == Item.NucleoDaBase || i == Item.CabecaDeChefe) return new UnityEngine.Vector2Int(2, 2);
             if (i == Item.MuroDeToras || i == Item.PortaoDeToras) return new UnityEngine.Vector2Int(3, 2);
             if (i == Item.MesaDeFerramentas) return new UnityEngine.Vector2Int(3, 2);   // (o kit da mesa, 25/11/2026)
+            // os peixes novos (27/11/2026): pelo comprimento
+            if (i == Item.PercaAmarela || i == Item.Crappie || i == Item.TrutaDeRiacho) return new UnityEngine.Vector2Int(1, 1);
+            if (i == Item.Smallmouth || i == Item.TrutaMarrom || i == Item.Walleye || i == Item.Carpa || i == Item.Steelhead) return new UnityEngine.Vector2Int(2, 1);
+            if (i == Item.Lucio || i == Item.BagreCabecaChata || i == Item.TrutaAncia || i == Item.LucioOco) return new UnityEngine.Vector2Int(3, 1);
+            if (i == Item.Muskie) return new UnityEngine.Vector2Int(4, 1);
+            if (i == Item.EsturjaoDoLago || i == Item.Guardiao) return new UnityEngine.Vector2Int(4, 2);
+            if (i == Item.EsturjaoBranco) return new UnityEngine.Vector2Int(5, 2);
             if (IndiceDoLoot(i) >= 0) return new UnityEngine.Vector2Int(1, 1);   // o saque: uma célula (por enquanto)
             if (EhSinuca(i)) return _sinuca[IndiceDaSinuca(i)].tamanho;
             int m = Modelo(i);

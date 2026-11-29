@@ -69,6 +69,7 @@ namespace ZombieCityCleaner.Player
         void CabecaAcertavel()
         {
             if (!IsServer) return;
+            CorpoNoCarro();   // (28/11/2026, a etapa 3 do ataque dos rebeldes)
             bool querer = NaProtecao.Value != 0 && ossoCabeca != null && !Morto;
             if (_cabecaAcertavel == null)
             {
@@ -89,12 +90,64 @@ namespace ZombieCityCleaner.Player
 
         bool Morto => Vida != null && Vida.Vida.Value <= 0f;
 
+        CapsuleCollider _corpoNoCarro;
+
+        /// <summary>O carro em que ele está sentado (ou entrando e saindo), ou null.</summary>
+        public Vehicles.Carro CarroEmQueEsta => Passageiro != null && Passageiro.NoCarro ? Passageiro.Carro : null;
+
+        /// <summary>
+        /// No anfitrião (28/11/2026, a etapa 3 do Docs/26: os rebeldes atirando em quem está no carro): sentado num carro, a
+        /// cápsula dele fica desligada (empurraria o carro), e o tiro dos NPCs não tinha o que pegar. Uma cápsula na camada
+        /// da cabeça (só o tiro dos NPCs a vê, e ela não colide com nada) segue o corpo sentado, do quadril à cabeça.
+        /// </summary>
+        void CorpoNoCarro()
+        {
+            bool querer = CarroEmQueEsta != null && ossoCabeca != null && ossoPeito != null && !Morto;
+            if (_corpoNoCarro == null)
+            {
+                if (!querer) return;
+                if (!_camadaPronta)
+                {
+                    for (int i = 0; i < 32; i++) Physics.IgnoreLayerCollision(CamadaDaCabeca, i, true);
+                    _camadaPronta = true;
+                }
+                var go = new GameObject("Corpo que leva tiro no carro") { layer = CamadaDaCabeca };
+                go.transform.SetParent(transform, false);
+                _corpoNoCarro = go.AddComponent<CapsuleCollider>();
+                _corpoNoCarro.radius = 0.2f;
+                _corpoNoCarro.direction = 1;   // ao longo do Y (o tronco)
+            }
+            if (_corpoNoCarro.enabled != querer) _corpoNoCarro.enabled = querer;
+            if (!querer) return;
+            // do meio do quadril (uns 45 cm abaixo do peito) até o alto da cabeça
+            Vector3 topo = ossoCabeca.position + Vector3.up * 0.12f;
+            Vector3 baixo = ossoPeito.position - (topo - ossoPeito.position).normalized * 0.42f;
+            var eixo = topo - baixo;
+            float comprimento = eixo.magnitude;
+            var t = _corpoNoCarro.transform;
+            t.SetPositionAndRotation((topo + baixo) * 0.5f, comprimento > 0.01f ? Quaternion.FromToRotation(Vector3.up, eixo / comprimento) : Quaternion.identity);
+            t.localScale = Vector3.one;
+            _corpoNoCarro.center = Vector3.zero;
+            _corpoNoCarro.height = comprimento + _corpoNoCarro.radius * 2f;
+        }
+
         /// <summary>
         /// No anfitrião (a visão e a mira dos NPCs): o ponto do corpo que se vê de 'de' (o peito, mais baixo agachado; atrás da
-        /// proteção, a cabeça, se só ela está à vista). 'visto': algum dos dois está.
+        /// proteção, a cabeça, se só ela está à vista). 'visto': algum dos dois está. (28/11/2026) Dentro de um carro, o peito
+        /// sentado, visto pela janela (o carro dele não tapa pelo vidro; o <paramref name="proprio"/>, o de quem olha, nada).
         /// </summary>
-        public Vector3 PontoParaOTiro(Vector3 de, int mascara, out bool visto)
+        public Vector3 PontoParaOTiro(Vector3 de, int mascara, out bool visto, Vehicles.Carro proprio = null)
         {
+            var carro = CarroEmQueEsta;
+            if (carro != null || proprio != null)
+            {
+                var noBanco = carro != null && ossoPeito != null ? ossoPeito.position : transform.position + Vector3.up * (Agachado.Value ? 0.95f : 1.3f);
+                visto = Vehicles.Carro.LinhaLivre(de, noBanco, mascara, proprio, carro);
+                if (visto || carro == null || ossoCabeca == null) return noBanco;
+                var cabecaNoBanco = ossoCabeca.position + Vector3.up * 0.06f;
+                visto = Vehicles.Carro.LinhaLivre(de, cabecaNoBanco, mascara, proprio, carro);
+                return visto ? cabecaNoBanco : noBanco;
+            }
             var peito = transform.position + Vector3.up * (Agachado.Value ? 0.95f : 1.3f);
             if (!Physics.Linecast(de, peito, mascara, QueryTriggerInteraction.Ignore))
             {

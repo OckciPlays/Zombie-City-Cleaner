@@ -34,6 +34,9 @@ namespace ZombieCityCleaner.Sobreviventes
         // os acertos de um tiro (reaproveitados: antes eram dois dicionários novos por tiro)
         static readonly Dictionary<JogadorRede, (float dano, Vector3 ponto)> _danoNoJogador = new Dictionary<JogadorRede, (float, Vector3)>();
         static readonly Dictionary<Zumbi, (Hitbox h, Vector3 p, float dano)> _noZumbi = new Dictionary<Zumbi, (Hitbox, Vector3, float)>();
+        // (28/11/2026) o tiro do aliado num NPC hostil (o Capitão nos rebeldes)
+        static readonly Dictionary<Sobrevivente, (RegiaoDoSobrevivente regiao, Vector3 ponto, float dano)> _noOutroNpc = new Dictionary<Sobrevivente, (RegiaoDoSobrevivente, Vector3, float)>();
+        static readonly List<(Sobrevivente s, RegiaoDoSobrevivente r, Vector3 p, float dano)> _feridosAgora = new List<(Sobrevivente, RegiaoDoSobrevivente, Vector3, float)>();
 
         bool Militar => Papel == PapelDoSobrevivente.Militar;
 
@@ -88,10 +91,10 @@ namespace ZombieCityCleaner.Sobreviventes
             foreach (var j in JogadorRede.Todos)
             {
                 if (j == null || !j.AlvoValido || !j.Criado || ReferenceEquals(j, grupo.inimigo)) continue;
-                Vector3 peito = j.transform.position + Vector3.up * 1.3f;
+                Vector3 peito = PeitoDoJogador(j);   // (28/11/2026: sentado num carro, pela janela)
                 float d2 = (peito - Olho).sqrMagnitude;
                 if (d2 >= melhor || d2 > doGrupo * 0.5f) continue;
-                if (Physics.Linecast(Olho, peito, MascaraDoCenario, QueryTriggerInteraction.Ignore)) continue;
+                if (!VeOJogador(Olho, j, peito)) continue;
                 melhor = d2;
                 _alvoProprio = j;
             }

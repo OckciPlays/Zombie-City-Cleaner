@@ -9,7 +9,11 @@ namespace ZombieCityCleaner.Sobreviventes
     public enum Frase : byte { Contato, Atirando, Recarregando, Zumbis, CaiuUm, Fugindo, Sumiu, ParaAi, AbaixaArma, Ola, Traidor,
         FicaAi, GuardaArma, Estepe, PneuRuim, Valeu, Pronto, Obrigado, EuAvisei,
         // (25/11/2026, o Capitão: Sobrevivente.Escolta.cs e Sobrevivente.Cacamba.cs)
-        Amigo, Esperem, NaCacamba }
+        Amigo, Esperem, NaCacamba,
+        // (28/11/2026, o ataque dos rebeldes: LakewoodNaCena.Ataque.cs) o Capitão avisando, e os rebeldes chegando
+        SaoEles, Rebeldes,
+        // (29/11/2026) o NPC do bunker (o Capitão, o Gus, os moradores) apanhando de um jogador: não perde vida, pede para parar
+        Apanhou }
 
     /// <summary>
     /// As falas dos sobreviventes (02/11/2026, a pedido: "por hora sem voz, mas textos seria interessante com algum som
@@ -46,11 +50,18 @@ namespace ZombieCityCleaner.Sobreviventes
             [Frase.Amigo] = new[] { "Ei! Sou eu!", "Cuidado com isso aí!", "Olha pra onde aponta isso!", "Do nosso lado, lembra?" },
             [Frase.Esperem] = new[] { "Esperem! Tô indo!", "Não me deixem pra trás!", "Já tô chegando!" },
             [Frase.NaCacamba] = new[] { "Eu vou na caçamba!", "Pode ir, eu cubro a traseira!", "Tô em cima, vai!" },
+            // o ataque dos rebeldes (28/11/2026)
+            [Frase.SaoEles] = new[] { "São eles! São eles!" },
+            [Frase.Rebeldes] = new[] { "É a caminhonete! Pega eles!", "Ninguém sai daqui vivo!", "O Cris quer essa caminhonete!", "Cerca a rua! Não deixa sair!" },
+            // (29/11/2026, a pedido: "falando para parar ou melhor não fazer isso")
+            [Frase.Apanhou] = new[] { "Ai! Para com isso!", "Ei! Melhor não fazer isso.", "Para! Tá maluco?", "De novo não! Para!", "Isso dói, sabia? Para!" },
         };
 
         struct Fala
         {
             public Sobrevivente quem;
+            /// <summary>Em cima de quem (o sobrevivente, ou um morador do bunker: 29/11/2026).</summary>
+            public Transform alvo;
             public string texto;
             public float desde;
             public int letrasTocadas;
@@ -78,15 +89,35 @@ namespace ZombieCityCleaner.Sobreviventes
             }
             var lista = Textos.TryGetValue((Frase)frase, out var t) ? t : new[] { "..." };
             int semente = quem.Identidade.Value.semente;
-            _instancia._falas.RemoveAll(f => f.quem == quem);
+            _instancia._falas.RemoveAll(f => f.alvo == quem.transform);
             string texto = lista[Random.Range(0, lista.Length)];
             quem.VozLocal(Combat.TipoDeVoz.Expressao, 0.8f);   // (19/11/2026: o "hum" de quem fala, no lugar dos bipes)
             Ultima = $"{quem.Identidade.Value.papel}: {texto}";
             _instancia._falas.Add(new Fala
             {
-                quem = quem, texto = texto, desde = Time.time,
+                quem = quem, alvo = quem.transform, texto = texto, desde = Time.time,
                 tom = 0.85f + (Mathf.Abs(semente) % 7) * 0.06f,
             });
+        }
+
+        /// <summary>
+        /// (29/11/2026) Nesta máquina: uma frase sorteada em cima de outro corpo (um morador do bunker), com o tom pela
+        /// <paramref name="semente"/>. Devolve o texto.
+        /// </summary>
+        public static string MostrarEm(Transform alvo, int semente, Frase frase, string quem = "Morador")
+        {
+            if (alvo == null) return null;
+            if (_instancia == null)
+            {
+                var go = new GameObject("Falas dos sobreviventes");
+                _instancia = go.AddComponent<FalasDosSobreviventes>();
+            }
+            var lista = Textos.TryGetValue(frase, out var t) ? t : new[] { "..." };
+            string texto = lista[Random.Range(0, lista.Length)];
+            _instancia._falas.RemoveAll(f => f.alvo == alvo);
+            Ultima = $"{quem}: {texto}";
+            _instancia._falas.Add(new Fala { alvo = alvo, texto = texto, desde = Time.time, tom = 0.85f + (Mathf.Abs(semente) % 7) * 0.06f });
+            return texto;
         }
 
         void OnDestroy()
@@ -122,7 +153,7 @@ namespace ZombieCityCleaner.Sobreviventes
             for (int i = _falas.Count - 1; i >= 0; i--)
             {
                 var f = _falas[i];
-                if (f.quem == null || Time.time - f.desde > Dura + f.texto.Length / LetrasPorSegundo)
+                if (f.alvo == null || Time.time - f.desde > Dura + f.texto.Length / LetrasPorSegundo)
                 {
                     _falas.RemoveAt(i);
                     continue;
@@ -130,12 +161,12 @@ namespace ZombieCityCleaner.Sobreviventes
                 // o som das letras: um bipe por letra nova (sem os espaços e a pontuação)
                 int letras = Mathf.Min(f.texto.Length, Mathf.FloorToInt((Time.time - f.desde) * LetrasPorSegundo));
                 var j = JogadorRede.Local;
-                bool perto = j != null && (j.transform.position - f.quem.transform.position).sqrMagnitude < Alcance * Alcance;
+                bool perto = j != null && (j.transform.position - f.alvo.position).sqrMagnitude < Alcance * Alcance;
                 while (f.letrasTocadas < letras)
                 {
                     char c = f.texto[f.letrasTocadas++];
                     if (perto && !Combat.VozDoPersonagem.TemVozes && char.IsLetter(c) && f.letrasTocadas % 2 == 1)
-                        Combat.Efeitos.Som(Bipe(f.tom), f.quem.transform.position + Vector3.up * 1.7f, 0.5f, true, Alcance);
+                        Combat.Efeitos.Som(Bipe(f.tom), f.alvo.position + Vector3.up * 1.7f, 0.5f, true, Alcance);
                 }
                 _falas[i] = f;
             }
@@ -158,8 +189,8 @@ namespace ZombieCityCleaner.Sobreviventes
             }
             foreach (var f in _falas)
             {
-                if (f.quem == null) continue;
-                Vector3 cabeca = f.quem.transform.position + Vector3.up * 2.15f;
+                if (f.alvo == null) continue;
+                Vector3 cabeca = f.alvo.position + Vector3.up * 2.15f;
                 if ((cabeca - cam.transform.position).sqrMagnitude > Alcance * Alcance) continue;
                 Vector3 tela = cam.WorldToScreenPoint(cabeca);
                 if (tela.z <= 0f) continue;

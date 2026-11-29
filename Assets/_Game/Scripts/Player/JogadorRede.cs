@@ -690,9 +690,14 @@ namespace ZombieCityCleaner.Player
             }
             // Velocidade no chão: o dono usa a do próprio controle; os outros medem a posição recebida a cada 0,1 s
             // (quadro a quadro a medida oscila, porque a posição chega em degraus).
+            // (26/11/2026) a direção também (no plano), para o corpo andar de lado e de costas
             float medida;
+            Vector3 plano;
             if (IsOwner && _corpoFisico != null)
-                medida = new Vector3(_corpoFisico.velocity.x, 0f, _corpoFisico.velocity.z).magnitude;
+            {
+                plano = new Vector3(_corpoFisico.velocity.x, 0f, _corpoFisico.velocity.z);
+                medida = plano.magnitude;
+            }
             else
             {
                 _janela += Time.deltaTime;
@@ -700,27 +705,41 @@ namespace ZombieCityCleaner.Player
                 {
                     Vector3 delta = transform.position - _posJanela;
                     delta.y = 0f;
-                    _medidaRemota = Mathf.Min(delta.magnitude / _janela, 6f);
+                    _planoRemoto = Vector3.ClampMagnitude(delta / _janela, 6f);
+                    _medidaRemota = _planoRemoto.magnitude;
                     _posJanela = transform.position;
                     _janela = 0f;
                 }
                 medida = _medidaRemota;
+                plano = _planoRemoto;
             }
-            if (Passageiro != null && Passageiro.NoCarro) medida = 0f;   // no carro, ele não anda nem corre (a fome, os zumbis)
-            _velocidade = Mathf.Lerp(_velocidade, medida, 1f - Mathf.Exp(-12f * Time.deltaTime));
+            if (Passageiro != null && Passageiro.NoCarro) { medida = 0f; plano = Vector3.zero; }   // no carro, ele não anda nem corre (a fome, os zumbis)
+            float suave = 1f - Mathf.Exp(-12f * Time.deltaTime);
+            _velocidade = Mathf.Lerp(_velocidade, medida, suave);
+            _velocidadeNoPlano = Vector3.Lerp(_velocidadeNoPlano, plano, suave);
             animadorCorpo.SetFloat(SpeedId, _velocidade);
             animadorCorpo.SetBool(AimingId, Mirando.Value);
             // abaixado: o corpo desce e sobe em ~0,25 s (só no controlador que tem o parâmetro)
             _agachado = Mathf.MoveTowards(_agachado, Agachado.Value ? 1f : 0f, Time.deltaTime / 0.25f);
             if (TemAgachado(animadorCorpo)) animadorCorpo.SetFloat(AgachadoId, _agachado);
+            // para onde anda, em relação a para onde olha: "Frente" e "Lado", em m/s (a árvore da locomoção com as animações
+            // do Mixamo, de lado e de costas; MontagemDasArmas.ArvoreDaLocomocao)
+            if (_temDirecao)
+            {
+                Vector3 local = transform.InverseTransformDirection(_velocidadeNoPlano);
+                animadorCorpo.SetFloat(FrenteId, local.z);
+                animadorCorpo.SetFloat(LadoId, local.x);
+            }
             CorpoParaOTiro();   // (a proteção, 18/11/2026: JogadorRede.Protecao.cs)
         }
 
         static readonly int AgachadoId = Animator.StringToHash("Agachado");
+        static readonly int FrenteId = Animator.StringToHash("Frente"), LadoId = Animator.StringToHash("Lado");
         float _agachado;
         Animator _animadorVisto;
         RuntimeAnimatorController _controladorVisto;
-        bool _temAgachado;
+        bool _temAgachado, _temDirecao;
+        Vector3 _planoRemoto, _velocidadeNoPlano;
 
         // o controlador do corpo tem o parâmetro "Agachado"? (lido de novo quando o Animator ou o controlador mudam; sem
         // ele, o SetFloat avisaria no Console a cada quadro)
@@ -731,8 +750,15 @@ namespace ZombieCityCleaner.Player
             _animadorVisto = a;
             _controladorVisto = a.runtimeAnimatorController;
             _temAgachado = false;
+            bool frente = false, lado = false;
             foreach (var p in a.parameters)
-                if (p.nameHash == AgachadoId && p.type == AnimatorControllerParameterType.Float) _temAgachado = true;
+            {
+                if (p.type != AnimatorControllerParameterType.Float) continue;
+                if (p.nameHash == AgachadoId) _temAgachado = true;
+                else if (p.nameHash == FrenteId) frente = true;
+                else if (p.nameHash == LadoId) lado = true;
+            }
+            _temDirecao = frente && lado;
             return _temAgachado;
         }
 
@@ -749,6 +775,7 @@ namespace ZombieCityCleaner.Player
             // olhar, só no dono (CorpoNoVeiculo)
             bool semCabeca = CorpoSemCabeca && IsOwner && ossoCabeca != null && !EmTerceiraPessoa;
             if (ossoPeito != null && !semCabeca) ossoPeito.rotation = Quaternion.AngleAxis(pitch * 0.5f, eixo) * ossoPeito.rotation;
+            if (!semCabeca) PeitoParaOGolpe();   // (27/11/2026) o soco e o golpe para onde a mira está
             if (ossoCabeca != null) ossoCabeca.rotation = Quaternion.AngleAxis(pitch * 0.5f, eixo) * ossoCabeca.rotation;
             if (semCabeca)
             {
@@ -898,20 +925,70 @@ namespace ZombieCityCleaner.Player
             }
         }
 
-        /// <summary>Chamado pelo dono ao socar: o corpo dele (a sombra) e o dos outros mostram o soco, e os outros ouvem o vento.</summary>
-        public void AnunciarSoco()
+        /// <summary>
+        /// Chamado pelo dono ao socar: o corpo dele (a sombra) e o dos outros mostram o soco, e os outros ouvem o vento.
+        /// 'mira' é para onde o golpe vai, em graus para o lado do corpo (+ direita): o peito gira para lá durante o golpe.
+        /// </summary>
+        public void AnunciarSoco(float mira = 0f)
         {
             UltimoAtaque = Time.time;
             animadorCorpo.SetTrigger(FireId);
-            SocoRpc();
+            ApontarOGolpe(mira);
+            SocoRpc((sbyte)Mathf.RoundToInt(Mathf.Clamp(mira, -MiraDoGolpeMaxima, MiraDoGolpeMaxima)));
         }
 
         [Rpc(SendTo.NotMe)]
-        void SocoRpc()
+        void SocoRpc(sbyte mira)
         {
             UltimoAtaque = Time.time;
             animadorCorpo.SetTrigger(FireId);
+            ApontarOGolpe(mira);
             Efeitos.Som(Efeitos.SocoVento, transform.position + Vector3.up * 1.4f, 0.5f, true, 15f);
+        }
+
+        // ------------------------------------------------------------------ o golpe para onde a mira está
+        // (27/11/2026, a pedido: "Em terceira pessoa, quando eu estou andando reto e mirando para a esquerda com a camera, o
+        // soco continua reto, em direção ao corpo do personagem, e não da mira"). A esfera do golpe já saía do olho para a mira;
+        // o corpo é que socava para onde o tronco apontava (a animação de andar na diagonal torce o tronco para o lado do
+        // passo). Agora, durante o golpe, o peito gira até a linha dos ombros ficar de frente para a mira, e volta depois.
+
+        /// <summary>O quanto o golpe vira o peito, no máximo (graus para cada lado).</summary>
+        const float MiraDoGolpeMaxima = 80f;
+        /// <summary>O golpe: chega em 0,08 s, segura até 0,25 s e volta até 0,5 s.</summary>
+        const float GolpeChega = 0.08f, GolpeSegura = 0.25f, GolpeVolta = 0.5f;
+        float _miraDoGolpe, _golpeEm = -10f;
+        Transform _ombroE, _ombroD, _ombrosDoPeito;
+
+        void ApontarOGolpe(float mira)
+        {
+            _miraDoGolpe = Mathf.Clamp(mira, -MiraDoGolpeMaxima, MiraDoGolpeMaxima);
+            _golpeEm = Time.time;
+        }
+
+        // no LateUpdate, depois do olhar: o peito de frente para a mira enquanto o golpe dura
+        void PeitoParaOGolpe()
+        {
+            float t = Time.time - _golpeEm;
+            if (t >= GolpeVolta || ossoPeito == null) return;
+            if (_ombrosDoPeito != ossoPeito)
+            {
+                _ombrosDoPeito = ossoPeito;
+                _ombroE = _ombroD = null;
+                foreach (var osso in ossoPeito.GetComponentsInChildren<Transform>(true))
+                {
+                    if (osso.name == "upper_arm.L") _ombroE = osso;
+                    else if (osso.name == "upper_arm.R") _ombroD = osso;
+                }
+            }
+            if (_ombroE == null || _ombroD == null) return;
+            Vector3 direita = _ombroD.position - _ombroE.position;
+            direita.y = 0f;
+            if (direita.sqrMagnitude < 0.0001f) return;
+            Vector3 peito = Vector3.Cross(direita, Vector3.up).normalized;
+            Vector3 mira = Quaternion.AngleAxis(_miraDoGolpe, Vector3.up) * Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
+            float falta = Mathf.Clamp(Vector3.SignedAngle(peito, mira, Vector3.up), -MiraDoGolpeMaxima, MiraDoGolpeMaxima);
+            float k = t < GolpeChega ? t / GolpeChega : t < GolpeSegura ? 1f : 1f - Mathf.SmoothStep(0f, 1f, (t - GolpeSegura) / (GolpeVolta - GolpeSegura));
+            ossoPeito.rotation = Quaternion.AngleAxis(falta * k, Vector3.up) * ossoPeito.rotation;
         }
 
         /// <summary>Chamado pelo dono quando o soco pega: os outros ouvem a pancada (na carne, com um pouco de sangue, ou na parede).</summary>

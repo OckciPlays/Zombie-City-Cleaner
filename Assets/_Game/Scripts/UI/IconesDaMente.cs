@@ -21,6 +21,19 @@ namespace ZombieCityCleaner.UI
         /// <summary>As rachaduras (o colapso), escuras.</summary>
         public static Texture2D Rachaduras => _rachaduras != null ? _rachaduras : _rachaduras = Gerar("Cérebro (rachaduras)", Rachaduras01);
 
+        static Texture2D _rachadurasDentro;
+        /// <summary>
+        /// As rachaduras dentro do cérebro desenhado (27/11/2026, os medidores novos: <see cref="IconesDosMedidores"/>): a
+        /// forma vem do alfa dele, que tem o mesmo jeito (128 × 100) e por isso cobre o mesmo quadro. Sem ele legível, as de antes.
+        /// </summary>
+        public static Texture2D RachadurasDentro(Texture2D forma)
+        {
+            if (_rachadurasDentro != null) return _rachadurasDentro;
+            if (forma == null || !forma.isReadable) return Rachaduras;
+            return _rachadurasDentro = Gerar("Cérebro (rachaduras no desenho)",
+                (x, y) => Trincas01(x, y) * Mathf.Clamp01(forma.GetPixelBilinear(x / Largura, y / Altura).a * 1.6f - 0.6f));
+        }
+
         // ------------------------------------------------ a forma ------------------------------------------------
 
         // a elipse (distância aproximada, em px; negativa dentro)
@@ -106,9 +119,10 @@ namespace ZombieCityCleaner.UI
             new[] { new Vector2(60, 64), new Vector2(54, 54), new Vector2(40, 52), new Vector2(30, 42) },
         };
 
-        static float Rachaduras01(float x, float y)
+        static float Rachaduras01(float x, float y) => Forma(x, y) > -0.5f ? 0f : Trincas01(x, y);
+
+        static float Trincas01(float x, float y)
         {
-            if (Forma(x, y) > -0.5f) return 0f;
             float d = 99f;
             foreach (var t in Trincas)
                 for (int i = 0; i + 1 < t.Length; i++) d = Mathf.Min(d, Segmento(x, y, t[i].x, t[i].y, t[i + 1].x, t[i + 1].y));

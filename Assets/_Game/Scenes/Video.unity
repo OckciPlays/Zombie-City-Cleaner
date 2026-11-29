@@ -51831,6 +51831,7 @@ MonoBehaviour:
   - {fileID: 4300000, guid: a30c5b6e66834db47aa613efbd2f412f, type: 2}
   - {fileID: 4300000, guid: a0568ce9f8e5a4e44adf5ea2921d3423, type: 2}
   - {fileID: 4300000, guid: 520f57035f8bc704aadee3518c50b86f, type: 2}
+  malhasDaSinuca: []
   malhasDeLoot: []
   material: {fileID: 2100000, guid: bcaa04220afea46469590d88d2e74c15, type: 2}
   lugares:
@@ -98205,25 +98206,56 @@ MonoBehaviour:
   volumeDia: {fileID: 858249104}
   volumeNoite: {fileID: 2042970590}
   dia:
-    neblina: {r: 0.6, g: 0.63, b: 0.63, a: 1}
-    ceu: {r: 0.55, g: 0.57, b: 0.59, a: 1}
-    horizonte: {r: 0.43, g: 0.45, b: 0.46, a: 1}
-    chao: {r: 0.29, g: 0.29, b: 0.27, a: 1}
-    luz: {r: 0.78, g: 0.77, b: 0.72, a: 1}
-    densidade: 0.032
-    intensidadeLuz: 0.9
-    alturaLuz: 55
-    neblinaDeAltura: 0.07
+    neblina: {r: 0.64, g: 0.68, b: 0.71, a: 1}
+    ceu: {r: 0.6, g: 0.64, b: 0.7, a: 1}
+    horizonte: {r: 0.5, g: 0.52, b: 0.52, a: 1}
+    chao: {r: 0.32, g: 0.3, b: 0.27, a: 1}
+    luz: {r: 1, g: 0.95, b: 0.85, a: 1}
+    densidade: 0.017
+    intensidadeLuz: 1.8
+    alturaLuz: 58
+    neblinaDeAltura: 0.035
   noite:
-    neblina: {r: 0.085, g: 0.1, b: 0.12, a: 1}
-    ceu: {r: 0.12, g: 0.15, b: 0.19, a: 1}
-    horizonte: {r: 0.08, g: 0.1, b: 0.12, a: 1}
-    chao: {r: 0.04, g: 0.045, b: 0.055, a: 1}
-    luz: {r: 0.56, g: 0.65, b: 0.78, a: 1}
-    densidade: 0.042
+    neblina: {r: 0.06, g: 0.08, b: 0.11, a: 1}
+    ceu: {r: 0.17, g: 0.22, b: 0.32, a: 1}
+    horizonte: {r: 0.1, g: 0.13, b: 0.19, a: 1}
+    chao: {r: 0.05, g: 0.06, b: 0.08, a: 1}
+    luz: {r: 0.55, g: 0.68, b: 0.95, a: 1}
+    densidade: 0.028
+    intensidadeLuz: 0.6
+    alturaLuz: 40
+    neblinaDeAltura: 0.04
+  limpo:
+    neblina: {r: 0.7, g: 0.78, b: 0.86, a: 1}
+    ceu: {r: 0.6, g: 0.68, b: 0.78, a: 1}
+    horizonte: {r: 0.56, g: 0.58, b: 0.56, a: 1}
+    chao: {r: 0.36, g: 0.34, b: 0.3, a: 1}
+    luz: {r: 1, g: 0.95, b: 0.84, a: 1}
+    densidade: 0.0045
+    intensidadeLuz: 1.35
+    alturaLuz: 47
+    neblinaDeAltura: 0.003
+  tempestadeDia:
+    neblina: {r: 0.44, g: 0.47, b: 0.5, a: 1}
+    ceu: {r: 0.34, g: 0.36, b: 0.4, a: 1}
+    horizonte: {r: 0.29, g: 0.31, b: 0.33, a: 1}
+    chao: {r: 0.19, g: 0.19, b: 0.19, a: 1}
+    luz: {r: 0.62, g: 0.66, b: 0.72, a: 1}
+    densidade: 0.04
     intensidadeLuz: 0.4
-    alturaLuz: 38
-    neblinaDeAltura: 0.05
+    alturaLuz: 58
+    neblinaDeAltura: 0.08
+  tempestadeNoite:
+    neblina: {r: 0.05, g: 0.06, b: 0.08, a: 1}
+    ceu: {r: 0.17, g: 0.21, b: 0.27, a: 1}
+    horizonte: {r: 0.1, g: 0.13, b: 0.17, a: 1}
+    chao: {r: 0.05, g: 0.06, b: 0.075, a: 1}
+    luz: {r: 0.4, g: 0.46, b: 0.56, a: 1}
+    densidade: 0.04
+    intensidadeLuz: 0.25
+    alturaLuz: 40
+    neblinaDeAltura: 0.06
+  corDoClarao: {r: 0.75, g: 0.8, b: 1, a: 1}
   alturaBase: 0.2
   queda: 0.32
   vento: {x: 0.6, y: 0.25}
@@ -98245,6 +98277,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ZombieCityCleaner.World.CicloDoDia
   ShowTopMostFoldoutHeaderGroup: 1
+  climaLigado: 1
+  chanceDoTornadoNoJogo: 0.1
   horaInicial: 21
   minutosPorDia: 24
 --- !u!1 &1249099949
@@ -113170,7 +113204,6 @@ MonoBehaviour:
   - {fileID: 4300000, guid: 01fe637746b37674a82d1d6a27655df6, type: 2}
   - {fileID: 4300000, guid: dd210d7e721e15d44ab2ccf43afccb79, type: 2}
   - {fileID: 4300000, guid: 398818f4f7f16344a962d5062c06e3bb, type: 2}
-  inicio: 04010302y
   distanciaMaxima: 3.5
 --- !u!1 &1425812898
 GameObject:
@@ -130150,6 +130183,12 @@ MonoBehaviour:
   tempoDoCorpo: 15
   empurraoDoTiro: 30
   arremesso: {x: 4.5, y: 2.2}
+  distanciaDoEnterrado: {x: 25, y: 40}
+  raioDoDespertar: 10
+  distanciaDaSaida: 5.5
+  avisoDoDespertar: 1.2
+  tempoEnterrado: 120
+  longeAoSair: 4.5
   pedacosNoPool: 24
   empurraoDoPedaco: {x: 2.2, y: 1.6}
   celulaDoPovoamento: 40
@@ -130180,6 +130219,7 @@ MonoBehaviour:
   - {x: 4.35, y: 1}
   povoarAoComecar: 1
   criadosPorQuadro: 6
+  aquecerPorModelo: 6
   areasLivres:
   - centro: {x: -20, y: 0, z: -20}
     raio: 11
@@ -130202,6 +130242,7 @@ MonoBehaviour:
     visaoDeDia: 16
     visaoDeNoite: 6
     visaoComLanterna: 26
+    visaoComBrasa: 10
     visaoSobPoste: 13
     meioAnguloDaVisao: 70
     distanciaDeContato: 2.5
@@ -130221,6 +130262,18 @@ MonoBehaviour:
     vidaDoMembro: 50
     fatorMancando: 0.55
     fatorRastejando: 0.35
+    chanceDeCairNaHora: 0.4
+    chanceDeCairCambaleando: 0.5
+    tempoCambaleando: {x: 1.2, y: 2.8}
+    inclinacaoDeQueda: 34
+    chanceDeCambalearComTiro: 0.45
+    tempoDaQueda: 2
+    tempoDeitado: {x: 0.6, y: 2}
+    chanceDeTentarLevantar: 0.5
+    chanceDeLevantar: 0.6
+    tentativasDeLevantar: 3
+    rastejandoAteTentar: {x: 5, y: 10}
+    tempoParaLevantar: 4.45
     tempoParaPetrificar: 10
     tempoParaRecuar: 20
     lentidaoNaPedra: 0.1
@@ -130238,6 +130291,141 @@ MonoBehaviour:
     distanciaDaEsquiva: 2.2
     velocidadeDaEsquiva: 3.2
     intervaloDaEsquiva: 1
+    raioDaTocha: 4
+    raioDaFogueira: 8
+    hordaQueEntraNoFogo: 5
+    esperaAteACoragem: 30
+    tempoDeCoragem: 45
+    esperaAteACoragemDeNoiteNaFogueira: 90
+    raioDoLampiao: 4
+    raioDoMolotov: 8
+    distanciaDoPanico: 6
+    velocidadeDoPanico: 4
+    zumbisParaOLong: 6
+    paradoParaOLong: 60
+    recargaDoLongDaFogueira: 180
+    chanceDeAndarSemCabeca: 0.15
+    tempoSemCabeca: {x: 2.5, y: 3.5}
+    chanceDoGolpeSemCabeca: 0.35
+    corredor:
+      vida: 60
+      vidaDoMembro: 30
+      velocidadePerseguindo: 3.8
+      velocidadeDoBote: 4.6
+      distanciaDoBote: 4
+      alcanceDoGolpe: 1.6
+      atrasoDoDano: 0.2
+      alcanceDoDano: 2.1
+      intervaloDoGolpe: 1
+      fatorAndando: 1.6
+      tempoParaPetrificar: 5
+      fracaoDeDia: 0.02
+      fracaoDeNoite: 0.08
+    cuspidor:
+      vida: 150
+      vidaDoMembro: 60
+      distancia: {x: 14, y: 30}
+      velocidade: 1.5
+      alcanceDoCuspe: 26
+      intervaloDoCuspe: {x: 6, y: 9}
+      velocidadeDaGosma: 16
+      raioDaPoca: 2.2
+      tempoDaPoca: 20
+      tempoParaSoltar: 2
+      raioDoGrito: 60
+      intervaloDoGrito: 20
+      chamadosPeloGrito: {x: 5, y: 9}
+      alcanceDaLanterna: 7
+      tempoNaLuz: 2
+      chance: 0.35
+      intervaloDoNascimento: 120
+      maximo: 2
+    brutamonte:
+      vida: 500
+      danoNoCasco: 0.3
+      danoNoOlho: 3
+      alcanceDoOlho: 35
+      tempoParaTravar: 1
+      preparo: 0.6
+      velocidadeDoAvanco: 9
+      danoDoAvanco: 50
+      avancoMaximo: 30
+      tonto: 4
+      danoDoGolpeNoChao: 40
+      raioCheioDoGolpe: 1.8
+      raioDoGolpeNoChao: 4.5
+      cansado: 2
+      velocidade: 1.3
+      chanceDeNoite: 0.3
+      chanceDeDia: 0.05
+      intervaloDoNascimento: 180
+      voltaParaATerra: 120
+      tempoSemNinguem: 60
+    chefes:
+      vidaDoBlindado: 5000
+      vidaDoAgregado: 1500
+      vidaDoAlongado: 3500
+      vidaDoLongo: 1000
+      vidaDoCondutor: 4500
+      velocidadeDoBlindado: 1.7
+      velocidadeDoAgregado: 2.3
+      velocidadeDoAlongado: 1.5
+      velocidadeDoLongo: 3.5
+      velocidadeDoCondutor: 1.4
+      multiplicadorNaCabeca: 2
+      multiplicadorNoPontoFraco: 3
+      danoNosMembros: 0.6
+      cascoDoBlindado: 0.55
+      danoAbsorvendo: 0.12
+      maiorAcerto: 150
+      danoParaSoltar: 140
+      alcanceDaVisao: 45
+      sentePerto: 14
+      desisteA: 90
+      tempoSemVer: 14
+      danoDoGolpe: 45
+      raioDoGolpe: 6.5
+      velocidadeDaInvestida: 8.5
+      danoDaInvestida: 50
+      investidaMaxima: 28
+      tontoDoBlindado: 3
+      danoDoAperto: 16
+      arremessoDoBlindado: 11
+      danoParaAbsorver: 260
+      curaAbsorvendo: 0.08
+      alcanceDaMao: 10
+      danoDaMao: 10
+      danoDoGolpeDoAgregado: 24
+      alcanceDoAlongado: 12
+      danoDaVarrida: 30
+      arremessoDoAlongado: 15
+      danoDoArremesso: 22
+      danoDoBote: 32
+      boteMaximo: 7
+      intervaloDoCuspe: {x: 4.5, y: 7}
+      danoDoAcido: 20
+      venenoDoAcido: 45
+      venenoTotalDoAcido: 15
+      queimaNaPoca: 3
+      danoDaVarredura: 38
+      raioDoGrito: 70
+      intervaloDoGrito: 28
+      comunsNoGrito: {x: 12, y: 20}
+      fracaoDeCorredoresNoGrito: 0.3
+      longsNoGrito: {x: 1, y: 3}
+      brutamontesNoGrito: {x: 0, y: 2}
+      hordaMaxima: 40
+      tempoDoChamado: 45
+      raioDoFrenesi: 30
+      fatorDoFrenesi: 1.35
+      tempoDoFrenesi: 15
+      nascerNoMundo: 1
+      intervaloDoNascimento: 480
+      chanceDeNoite: 0.3
+      chanceDeDia: 0.04
+      primeiroDepoisDe: 600
+      voltaSemNinguem: 160
+      tempoSemNinguem: 60
 --- !u!1 &1669386826
 GameObject:
   m_ObjectHideFlags: 0

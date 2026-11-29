@@ -435,9 +435,13 @@ namespace ZombieCityCleaner.Player
             if (PodeJuntar(de, para)) JuntarRpc(de, para);
         }
 
-        /// <summary>As duas são pilhas do mesmo item (as caixas, do mesmo calibre), e a 'para' ainda não está cheia.</summary>
+        /// <summary>
+        /// As duas são pilhas do mesmo item (as caixas, do mesmo calibre), e a 'para' ainda não está cheia. Os peixes (28/11/2026,
+        /// a etapa 5 da pesca), só da mesma versão e do mesmo tamanho (<see cref="PeixeNaMochila.MesmaPilha"/>).
+        /// </summary>
         public bool PodeJuntar(ushort de, ushort para) =>
-            de != para && Achar(de, out var a) && Achar(para, out var b) && Itens.EmPilha(a.item) && a.item == b.item && Itens.Quantos(b.item, b.qtd) < Itens.Pilha(b.item);
+            de != para && Achar(de, out var a) && Achar(para, out var b) && Itens.EmPilha(a.item) && a.item == b.item && Itens.Quantos(b.item, b.qtd) < Itens.Pilha(b.item)
+            && PeixeNaMochila.MesmaPilha(a.item, a.cores, b.cores);
 
         /// <summary>O dono guarda no anfitrião as balas do pente de uma arma (quando ela sai da mão, é largada ou guardada).</summary>
         public void GuardarPente(ushort id, int balas)
@@ -469,7 +473,7 @@ namespace ZombieCityCleaner.Player
             if (!IsServer || item == Item.Nada) return false;
             if (Itens.EhEquipamento(item)) return Vestir(item);
             if (qtd < 0) qtd = Itens.QuantidadePadrao(item);
-            if (Itens.EmPilha(item)) return ReceberEmPilha(item, Itens.Quantos(item, qtd)) == 0;
+            if (Itens.EmPilha(item)) return ReceberEmPilha(item, Itens.Quantos(item, qtd), cores) == 0;
             if (!Itens.NoJogo(item)) return false;
             if (!Espaco(item, out int x, out int y, out bool girado))
             {
@@ -486,26 +490,29 @@ namespace ZombieCityCleaner.Player
         /// <summary>
         /// Só no anfitrião: os de uma pilha entram (as balas de uma caixa de munição, os do saque). Primeiro completam as
         /// pilhas do mesmo item que já estão na mochila; o resto vai em pilhas novas, enquanto houver espaço. Devolve
-        /// quantos sobraram (que ficam no chão).
+        /// quantos sobraram (que ficam no chão). Os peixes (28/11/2026, a etapa 5 da pesca) levam as <paramref name="cores"/>
+        /// deles (o peso, a versão e o tamanho: <see cref="PeixeNaMochila"/>) e só completam as pilhas iguais.
         /// </summary>
-        public int ReceberEmPilha(Item item, int qtd)
+        public int ReceberEmPilha(Item item, int qtd, ulong cores = 0)
         {
             if (!IsServer || !Itens.EmPilha(item) || !Itens.NoJogo(item)) return qtd;
             int max = Itens.Pilha(item);
+            bool peixe = JeitoDoPeixe.EhDaVara(item);
             for (int i = 0; i < Mochila.Count && qtd > 0; i++)
             {
                 var it = Mochila[i];
                 int tem = Itens.Quantos(item, it.qtd);
-                if (it.item != item || tem >= max) continue;
+                if (it.item != item || tem >= max || !PeixeNaMochila.MesmaPilha(item, it.cores, cores)) continue;
                 int n = Mathf.Min(qtd, max - tem);
                 it.qtd = (ushort)(tem + n);
+                if (peixe) it.cores = PeixeNaMochila.Juntar(it.cores, cores);
                 Mochila[i] = it;
                 qtd -= n;
             }
             while (qtd > 0 && Espaco(item, out int x, out int y, out bool girado))
             {
                 int n = Mathf.Min(qtd, max);
-                Mochila.Add(new ItemNaMochila { id = NovoId(), item = item, x = (byte)x, y = (byte)y, girado = girado, qtd = (ushort)n });
+                Mochila.Add(new ItemNaMochila { id = NovoId(), item = item, x = (byte)x, y = (byte)y, girado = girado, qtd = (ushort)n, cores = peixe ? cores : 0UL });
                 qtd -= n;
             }
             return qtd;
@@ -783,7 +790,7 @@ namespace ZombieCityCleaner.Player
             // o peixe cru (07/11/2026, a pedido: "pode fazer mal"): 40% de chance de cair mal (o enjoo, VidaJogador.Enjoo.cs)
             if (Itens.EhPeixeCru(item) && Random.value < VidaJogador.ChanceDoPeixeCru) GetComponent<VidaJogador>().EnjoarDoPeixeCru();
             // a carne de caça crua (12/11/2026, a fauna): a mesma chance
-            else if (item == Item.CarneCrua && Random.value < VidaJogador.ChanceDoPeixeCru) GetComponent<VidaJogador>().EnjoarDaCarneCrua();
+            else if ((item == Item.CarneCrua || item == Item.CarneDeUrso) && Random.value < VidaJogador.ChanceDoPeixeCru) GetComponent<VidaJogador>().EnjoarDaCarneCrua();
         }
 
         [Rpc(SendTo.Server)]
@@ -978,6 +985,7 @@ namespace ZombieCityCleaner.Player
             int tem = Itens.Quantos(origem.item, origem.qtd), la = Itens.Quantos(destino.item, destino.qtd);
             int n = Mathf.Min(tem, Itens.Pilha(destino.item) - la);
             destino.qtd = (ushort)(la + n);
+            if (JeitoDoPeixe.EhDaVara(destino.item)) destino.cores = PeixeNaMochila.Juntar(destino.cores, origem.cores);   // (o peso do maior)
             Mochila[b] = destino;
             if (n >= tem) Mochila.RemoveAt(Indice(de));
             else
@@ -1253,7 +1261,6 @@ namespace ZombieCityCleaner.Player
         /// <summary>Uma lanterna com pilhas novas dura isto aceso (s): mais ou menos uma noite.</summary>
         public const float DuracaoDasPilhas = 480f;
         float _gastoDaLanterna;
-        bool _lanternaDoComeco;
 
         /// <summary>A melhor lanterna da mochila: a carga dela (0 a 100; sem lanterna, -1).</summary>
         public int CargaDaLanterna
@@ -1400,30 +1407,6 @@ namespace ZombieCityCleaner.Player
             it.desgaste = (byte)Mathf.Min(100, it.desgaste + n);
             Mochila[k] = it;
             if (it.desgaste >= 100) AvisoRpc("As pilhas da lanterna acabaram");
-        }
-
-        /// <summary>
-        /// No anfitrião, no começo da partida: uma lanterna e um par de pilhas no chão, perto de onde o jogador nasceu (por
-        /// enquanto o saque não está nos móveis: o Gustavo põe depois).
-        /// </summary>
-        System.Collections.IEnumerator LanternaDoComeco()
-        {
-            float ate = Time.time + 60f;
-            while (Time.time < ate && (Loot.ItensNoMundo.Instancia == null || !Loot.ItensNoMundo.Instancia.IsSpawned)) yield return null;
-            yield return new WaitForSeconds(4f);
-            var mundo = Loot.ItensNoMundo.Instancia;
-            if (mundo == null) yield break;
-            Vector3 frente = transform.forward;
-            frente.y = 0f;
-            frente = frente.sqrMagnitude > 0.01f ? frente.normalized : Vector3.forward;
-            Vector3 lado = Vector3.Cross(Vector3.up, frente);
-            for (int i = 0; i < 2; i++)
-            {
-                Vector3 p = transform.position + frente * 1.1f + lado * (i == 0 ? -0.25f : 0.25f) + Vector3.up * 1f;
-                if (Physics.Raycast(p, Vector3.down, out var hit, 3f, ~((1 << JogadorRede.CamadaJogador) | (1 << 2)), QueryTriggerInteraction.Ignore)) p = hit.point;
-                else p -= Vector3.up;
-                mundo.Criar(i == 0 ? Item.Lanterna : Item.Pilhas, p, transform.eulerAngles.y + 90f, i == 0 ? 1 : 2);
-            }
         }
 
         // ------------------------------------------------------------------ o galão e o remendo do pneu (01/11/2026)

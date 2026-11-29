@@ -36,7 +36,20 @@ namespace ZombieCityCleaner.Vehicles
 
         bool _parado;
         float _proximaOlhada;
+        bool _npcSemChao;
         bool _temApoio;
+
+        // só NPCs sentados, nenhum jogador (os carros dos rebeldes, Carro.Npc.cs)
+        bool SoNpcsNoCarro
+        {
+            get
+            {
+                if (!IsSpawned || _npcNosLugares.Value == 0) return false;
+                var o = _ocupantes.Value;
+                for (int i = 0; i < Lugares; i++) if (o[i] != 0) return false;
+                return true;
+            }
+        }
         Vector3 _apoio;
         Quaternion _giroDoApoio;
         static readonly RaycastHit[] _toquesDoChao = new RaycastHit[8];
@@ -76,6 +89,22 @@ namespace ZombieCityCleaner.Vehicles
             }
             if (!Vazio)
             {
+                // (28/11/2026, os carros dos rebeldes: Carro.Npc.cs) só com NPCs dentro, longe de todos e sem chão embaixo
+                // (o terreno de longe ainda sem a colisão), ele fica parado até o chão chegar, como o vazio
+                if (SoNpcsNoCarro)
+                {
+                    if (Time.time >= _proximaOlhada)
+                    {
+                        _proximaOlhada = Time.time + IntervaloDoParado;
+                        _npcSemChao = !TemChaoEmbaixo() && !AlguemA(distanciaParaParar - Folga);
+                    }
+                    if (_npcSemChao)
+                    {
+                        Prender();
+                        _parado = true;
+                        return true;
+                    }
+                }
                 // o apoio de antes não vale depois de alguém dirigir (senão o carro, sem chão logo depois de o motorista
                 // sair, voltaria para onde estava parado antes)
                 _temApoio = false;

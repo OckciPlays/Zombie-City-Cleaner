@@ -102,6 +102,21 @@ namespace ZombieCityCleaner.Zombies
         }
 
         /// <summary>Um chefe agora (no anfitrião), virado para <paramref name="yaw"/>; com alvo, já vai atrás dele.</summary>
+        /// <summary>
+        /// Os chefes não nascem sozinhos no Dia 0 nem na fuga (27/11/2026, a pedido: "spawnou um blindado no D0"): eles são
+        /// fusões de Ocos de anos depois. O menu do desenvolvedor ainda põe um onde quiser.
+        /// </summary>
+        static bool SemChefesAgora
+        {
+            get
+            {
+                var lw = World.MundoDeLakewood.Instancia;
+                if (lw != null && (lw.NoDiaZero || lw.NaFuga)) return true;
+                var mundo = World.MundoDaPartida.Instancia;
+                return mundo != null && mundo.NoDiaZero;
+            }
+        }
+
         public Zumbi NascerChefe(QualChefe qual, Vector3 posicao, float yaw, IAlvoDeZumbi alvo = null)
         {
             if (!IsServer || !IsSpawned) return null;
@@ -175,7 +190,7 @@ namespace ZombieCityCleaner.Zombies
                 _proximoChefe = Mathf.Max(_proximoChefe, agora + c.intervaloDoNascimento);
                 return;
             }
-            if (!c.nascerNoMundo) return;
+            if (!c.nascerNoMundo || SemChefesAgora) return;
             if (_proximoChefe < 0f) _proximoChefe = agora + c.primeiroDepoisDe;
             if (agora < _proximoChefe) return;
             _proximoChefe = agora + c.intervaloDoNascimento;

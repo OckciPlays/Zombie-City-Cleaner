@@ -23,20 +23,21 @@ namespace ZombieCityCleaner.UI
     /// </summary>
     public partial class CadernoDeMissoes
     {
-        enum AbaDoCaderno { Missoes, Zumbis, Animais, Construcoes, Receitas }
+        // (28/11/2026, a etapa 4 da pesca) a Pesca, no fim (o número de cada aba é o do IrParaAAba)
+        enum AbaDoCaderno { Missoes, Zumbis, Animais, Construcoes, Receitas, Pesca }
 
         static AbaDoCaderno _abaDoCaderno;
-        static readonly int[] _folha = new int[5];   // a folha aberta (o par de páginas) de cada aba
+        static readonly int[] _folha = new int[6];   // a folha aberta (o par de páginas) de cada aba
         static int _folhasDaAba = 1;
-        static readonly string[] NomesDasAbas = { "Missões", "Zumbis", "Animais", "Construções", "Receitas" };
+        static readonly string[] NomesDasAbas = { "Missões", "Zumbis", "Animais", "Construções", "Receitas", "Pesca" };
         // as abas de trás, cada uma de uma cor de papel (as divisórias de um caderno de verdade)
         static readonly Color[] CoresDasAbas =
         {
             new Color(0.93f, 0.86f, 0.58f), new Color(0.88f, 0.66f, 0.64f), new Color(0.66f, 0.8f, 0.62f),
-            new Color(0.62f, 0.74f, 0.88f), new Color(0.93f, 0.72f, 0.5f),
+            new Color(0.62f, 0.74f, 0.88f), new Color(0.93f, 0.72f, 0.5f), new Color(0.56f, 0.82f, 0.8f),
         };
 
-        /// <summary>A aba do caderno aberta (0 Missões, 1 Zumbis, 2 Animais, 3 Construções, 4 Receitas).</summary>
+        /// <summary>A aba do caderno aberta (0 Missões, 1 Zumbis, 2 Animais, 3 Construções, 4 Receitas, 5 Pesca).</summary>
         public static int AbaAberta => (int)_abaDoCaderno;
 
         /// <summary>Abre o caderno nessa aba (o teste e quem quiser ir direto).</summary>
@@ -72,7 +73,8 @@ namespace ZombieCityCleaner.UI
 
         static Rect RetanguloDaAba(int i, Rect faixa, float u)
         {
-            float w = 128f * u, passo = 134f * u;
+            // (28/11/2026: com a sexta aba, a Pesca, as abas ficaram um pouco mais estreitas para caber na largura do caderno)
+            float w = 116f * u, passo = 121f * u;
             return new Rect(faixa.x + 24f * u + i * passo, faixa.y + 2f * u, w, faixa.height + 2f * u);
         }
 

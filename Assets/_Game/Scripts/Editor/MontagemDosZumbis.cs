@@ -506,6 +506,7 @@ namespace ZombieCityCleaner.EditorTools
             }
             EstadoDeLevantar(ctrl, c);
             EstadosDosEspeciais(ctrl, c);
+            EstadosDoMixamo(ctrl, c, ClipesGravados(Bruto));   // (26/11/2026: MontagemDosZumbis.Mixamo.cs)
 
             ctrl.AddLayer("Ações");
             var camadas = ctrl.layers;
@@ -577,6 +578,7 @@ namespace ZombieCityCleaner.EditorTools
             aoc.ApplyOverrides(Clipes.Concat(ClipesExtra).Concat(ClipesDaAgonia).Concat(ClipesDoEquilibrio).Concat(ClipesEspeciais)
                 .Where(c => primeiro.clipes.ContainsKey(c.nome) && m.clipes.ContainsKey(c.nome))
                 .Select(c => new KeyValuePair<AnimationClip, AnimationClip>(primeiro.clipes[c.nome], m.clipes[c.nome])).ToList());
+            TrocasDoMixamo(aoc, m.nome, primeiro.clipes, m.clipes);   // (26/11/2026: MontagemDosZumbis.Mixamo.cs)
             AssetDatabase.CreateAsset(aoc, caminho);
             return aoc;
         }

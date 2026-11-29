@@ -54,6 +54,15 @@ namespace ZombieCityCleaner.DiaZero
         {
             if (_an == null) return;
             if (presa != null) _an.Play("Chase", 0, Random.value);
+            // (26/11/2026) de quatro, mordendo o corpo (o "Zombie Biting" do Mixamo: Zumbi.Mixamo.cs); sem ele, o de antes. No
+            // Humanoid do Oco de teste o corpo dele afunda 16 cm (os braços do Oco são mais compridos que os do Mixamo; nos
+            // zumbis, a montagem o assenta no chão): a figura sobe isso, e os 10 cm que ela desce para o rastejar de antes
+            else if (deQuatro && _an.HasState(0, Animator.StringToHash("MordendoNoChao")))
+            {
+                _an.Play("MordendoNoChao", 0, Random.value);
+                _an.speed = Random.Range(0.85f, 1.1f);
+                transform.position += Vector3.up * 0.26f;
+            }
             else if (deQuatro) { _an.Play("RastejarParado", 0, Random.value); _an.speed = 0.8f; }
             else { _an.Play("Attack", 0, Random.value); _an.speed = 0.75f; }
             _proximaMordida = Time.time + Random.Range(1.2f, 2.4f);

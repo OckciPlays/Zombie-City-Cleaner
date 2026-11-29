@@ -51,7 +51,7 @@ namespace ZombieCityCleaner.Loot
         // ------------------------------------------------------------------ o que assa e quanto tempo
 
         /// <summary>Vai no espeto: o peixe cru e a carne de caça crua.</summary>
-        public static bool VaiNoEspeto(Item i) => Itens.EhPeixeCru(i) || i == Item.CarneCrua;
+        public static bool VaiNoEspeto(Item i) => Itens.EhPeixeCru(i) || i == Item.CarneCrua || i == Item.CarneDeUrso;
 
         /// <summary>Vai na panela: as latas de comida.</summary>
         public static bool VaiNaPanela(Item i) => i == Item.Comida || i == Item.Feijao || i == Item.Carne || i == Item.Milho || i == Item.Sopa;
@@ -59,7 +59,7 @@ namespace ZombieCityCleaner.Loot
         public static bool Assavel(Item i) => VaiNoEspeto(i) || VaiNaPanela(i);
 
         /// <summary>Os segundos de fogo até ficar pronto.</summary>
-        public static float Pronto(Item i) => VaiNaPanela(i) ? 30f : i == Item.CarneCrua ? 60f : 45f;
+        public static float Pronto(Item i) => VaiNaPanela(i) ? 30f : i == Item.CarneCrua || i == Item.CarneDeUrso ? 60f : 45f;
 
         /// <summary>Os segundos de fogo até queimar (esquecido).</summary>
         public static float Queima(Item i) => Pronto(i) + (VaiNaPanela(i) ? 90f : 60f);
@@ -68,12 +68,15 @@ namespace ZombieCityCleaner.Loot
         public static Parte Assado(Item cru) => cru switch
         {
             Item.CarneCrua => new Parte(Item.CarneAssada, 1),
+            Item.CarneDeUrso => new Parte(Item.CarneAssada, 1),   // (28/11/2026, a isca dos lendários: assada, é carne)
             Item.PeixePequeno => new Parte(Item.PeixeAssado, 1),
             Item.PeixeMedio => new Parte(Item.PeixeAssado, 2),
             Item.PeixeGrande => new Parte(Item.PeixeAssado, 3),
             Item.PeixeDourado => new Parte(Item.PeixeAssado, 3),
             Item.Bagre => new Parte(Item.PeixeAssado, 2),
             Item.Salmao => new Parte(Item.PeixeAssado, 3),
+            // os peixes novos (27/11/2026, o Docs/25-Os-Peixes.md): os filés pelo peso médio da espécie
+            _ when Player.JeitoDoPeixe.EhDaVara(cru) => new Parte(Item.PeixeAssado, Player.JeitoDoPeixe.De(cru).Files),
             _ => new Parte(Item.Nada, 0),
         };
 

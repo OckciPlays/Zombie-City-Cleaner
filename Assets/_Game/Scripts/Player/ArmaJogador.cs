@@ -743,6 +743,8 @@ namespace ZombieCityCleaner.Player
             else if (NaMao == Item.VaraDePesca && !bot && !noVeiculo)
             {
                 if (PescaJogador.Local != null) PescaJogador.Local.Botao(_atirar.WasPressedThisFrame(), _atirar.IsPressed(), _atirar.WasReleasedThisFrame());
+                // (28/11/2026, a etapa 3 da pesca) o R troca a isca (com a linha recolhida)
+                if (PescaJogador.Local != null && (_recarregar.WasPressedThisFrame() || RecargaDoTeste())) PescaJogador.Local.TrocarIsca();
             }
             else if (Itens.EhConsumivel(NaMao) && !Usando && !bot && Time.time >= _proximoTiro && _atirar.WasPressedThisFrame())
                 StartCoroutine(Usar());
@@ -805,14 +807,28 @@ namespace ZombieCityCleaner.Player
             // o vigor (12/11/2026): o soco gasta pouco; sem vigor, ele sai fraco e lento
             bool forte = VigorDoJogador.Local == null || VigorDoJogador.Local.Golpe(Item.Nada);
             _proximoTiro = Time.time + intervaloDoSoco * PartesDoCorpo.LentidaoDoGolpe(Corpo) * (forte ? 1f : VigorDoJogador.LentidaoSemVigor);
-            bool direito = _socoDireito;
-            _socoDireito = !_socoDireito;
+            // (27/11/2026, a pedido: "talvez uma animação de soco, jeb para a esquerda e direita") com a mira de um lado do
+            // corpo, o soco sai com o punho daquele lado; de frente, um de cada vez
+            float mira = MiraDoGolpe();
+            bool direito = mira > 15f || (mira >= -15f && _socoDireito);
+            _socoDireito = !direito;
             Acao(direito ? FireId : DryFireId);
             Efeitos.Som(Efeitos.SocoVento, rede.cameraMundo.transform.position, 0.45f, false);
             if (Random.value < 0.3f) rede.Voz(TipoDeVoz.Esforco, 0.7f);   // (19/11/2026: a voz)
-            rede.AnunciarSoco();
+            rede.AnunciarSoco(mira);
             yield return new WaitForSeconds(SomDoSoco.Impacto);
             Golpear(alcanceDoSoco, raioDoSoco, danoDoSoco * (forte ? 1f : VigorDoJogador.DanoSemVigor), false, false, 0f);   // o punho não tem fio: não explode a cabeça
+        }
+
+        /// <summary>
+        /// Para onde o golpe vai, em graus para o lado do corpo (+ direita): do olho para a mira (na terceira pessoa, o que está
+        /// no meio da tela), no chão. Na primeira pessoa, quase zero.
+        /// </summary>
+        float MiraDoGolpe()
+        {
+            Vector3 corpo = Vector3.ProjectOnPlane(rede.transform.forward, Vector3.up), olho = Vector3.ProjectOnPlane(rede.Olho.forward, Vector3.up);
+            if (corpo.sqrMagnitude < 0.0001f || olho.sqrMagnitude < 0.0001f) return 0f;
+            return Vector3.SignedAngle(corpo, olho, Vector3.up);
         }
 
         /// <summary>
@@ -833,7 +849,7 @@ namespace ZombieCityCleaner.Player
             Acao(FireId);
             Efeitos.Som(Efeitos.SocoVento, rede.cameraMundo.transform.position, 0.55f, false);
             if (Random.value < 0.35f) rede.Voz(TipoDeVoz.Esforco, 0.75f);   // (19/11/2026: a voz)
-            rede.AnunciarSoco();
+            rede.AnunciarSoco(MiraDoGolpe());
             yield return new WaitForSeconds(b.impacto);
             Golpear(b.alcance, b.raio, b.dano * (1f + 0.05f * Habilidades.Pontos(rede, Habilidade.BracoForte)) * (forte ? 1f : VigorDoJogador.DanoSemVigor), true, b.porRegiao, b.corte);
         }
@@ -863,11 +879,18 @@ namespace ZombieCityCleaner.Player
             int n = Physics.SphereCastNonAlloc(origem, raio, cam.forward, _acertos, alcance, MascaraDoTiro, QueryTriggerInteraction.Ignore);
             System.Array.Sort(_acertos, 0, n, PorDistancia);
             var meuVeiculo = MeuVeiculo;
+            // (29/11/2026) o morador do bunker no golpe (fora dos raios: ArmaJogador.Moradores.cs)
+            float naMorador = MoradorNoRaio(origem, cam.forward, alcance, raio, out var morador);
             for (int i = 0; i < n; i++)
             {
                 var hit = _acertos[i];
                 if (hit.collider == _corpo) continue;
                 if (meuVeiculo != null && hit.collider.transform.IsChildOf(meuVeiculo)) continue;   // (o garupa e os passageiros: o próprio veículo)
+                if (morador != null && naMorador < hit.distance)
+                {
+                    GolpeNoMorador(morador, origem + cam.forward * naMorador, faca);
+                    return;
+                }
                 // uma esfera que já começa encostada não tem ponto: o mais perto do olho, no colisor
                 Vector3 ponto = hit.distance <= 0f ? hit.collider.ClosestPoint(origem) : hit.point;
                 if (GolpeNoBicho(hit, ponto, dano, faca, cam)) return;   // um bicho (12/11/2026, a fauna: ArmaJogador.Fauna.cs)
@@ -958,6 +981,7 @@ namespace ZombieCityCleaner.Player
                 if (faca) Inventario.Desgastar(_id, Itens.DesgastePorUso(NaMao));
                 return;
             }
+            if (morador != null) GolpeNoMorador(morador, origem + cam.forward * naMorador, faca);   // (29/11/2026: nada antes dele)
         }
 
         /// <summary>
@@ -1326,11 +1350,14 @@ namespace ZombieCityCleaner.Player
             float naRoda = Vehicles.Carro.TiroNasRodas(origem, direcao, d.alcance, out var carroDaRoda, out int roda, out var normalDaRoda);
             var meuVeiculo = MeuVeiculo;
             if (carroDaRoda != null && meuVeiculo != null && carroDaRoda.transform == meuVeiculo) carroDaRoda = null;
+            // (29/11/2026) o morador do bunker no tiro (fora dos raios: ArmaJogador.Moradores.cs)
+            float naMorador = MoradorNoRaio(origem, direcao, d.alcance, 0f, out var morador);
             bool parou = false;
             for (int i = 0; i < n; i++)
             {
                 var hit = _acertos[i];
                 if (meuVeiculo != null && hit.collider.transform.IsChildOf(meuVeiculo)) continue;   // (o garupa e os passageiros: o próprio veículo)
+                if (morador != null && naMorador < hit.distance) return TiroNoMorador(morador, origem + direcao * naMorador, -direcao);
                 // a roda antes do que o raio pegou (ou logo atrás da lataria do mesmo carro: a caixa de colisão de baixo
                 // passa um pouco da roda)
                 if (carroDaRoda != null && (naRoda < hit.distance
@@ -1386,6 +1413,10 @@ namespace ZombieCityCleaner.Player
                     parou = true;
                     break;
                 }
+                // (28/11/2026, a etapa 3 do ataque dos rebeldes) o vidro do carro com gente dentro deixa a bala passar (pega o
+                // rebelde sentado); a porta e a lataria seguram
+                var carroNoTiro = hit.rigidbody != null ? hit.rigidbody.GetComponent<Vehicles.Carro>() : null;
+                if (carroNoTiro != null && carroNoTiro.VidroDeixaPassar(hit.point)) continue;
                 // furo só no cenário (em gente e em coisas que se mexem, só as faíscas)
                 var tipo = hit.collider is CharacterController || hit.rigidbody != null ? JogadorRede.TipoDeAcerto.Outro : JogadorRede.TipoDeAcerto.Cenario;
                 impacto = new JogadorRede.Impacto { tipo = tipo, ponto = hit.point, normal = hit.normal };
@@ -1395,6 +1426,7 @@ namespace ZombieCityCleaner.Player
                 break;
             }
             if (!parou && carroDaRoda != null) return NaRoda(carroDaRoda, roda, origem + direcao * naRoda, normalDaRoda);
+            if (!parou && morador != null && impacto.tipo == JogadorRede.TipoDeAcerto.Nada) return TiroNoMorador(morador, origem + direcao * naMorador, -direcao);
             return impacto;
         }
 

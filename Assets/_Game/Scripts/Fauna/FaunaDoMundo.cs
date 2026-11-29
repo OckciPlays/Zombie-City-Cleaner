@@ -493,14 +493,16 @@ namespace ZombieCityCleaner.Fauna
             }
             var inv = quem.Inventario;
             int sobrou = 0;
-            sobrou += Dar(inv, quem, Item.CarneCrua, carne);
+            // (28/11/2026, a etapa 3 da pesca) o urso dá a carne de urso, a isca dos lendários (e assa como a outra)
+            bool urso = b.Especie == Especie.UrsoNegro || b.Especie == Especie.UrsoPardo;
+            sobrou += Dar(inv, quem, urso ? Item.CarneDeUrso : Item.CarneCrua, carne);
             sobrou += Dar(inv, quem, Item.Couro, couro);
             sobrou += Dar(inv, quem, Item.Gordura, gordura);
             b.Carneado = true;
             b.MorreuNaHora = HorasDoJogo - HorasDaCarcaca + 0.25f;   // some logo (os ossos ficam pouco)
             inv?.GanharXp(XpDoCarnear, "caça");
             var partes = new List<string>();
-            if (carne > 0) partes.Add(carne + (carne == 1 ? " carne crua" : " carnes cruas"));
+            if (carne > 0) partes.Add(carne + (urso ? (carne == 1 ? " carne de urso" : " carnes de urso") : carne == 1 ? " carne crua" : " carnes cruas"));
             if (couro > 0) partes.Add(couro + (couro == 1 ? " couro" : " couros"));
             if (gordura > 0) partes.Add(gordura + (gordura == 1 ? " gordura" : " gorduras"));
             string texto = "Carneou " + b.Dados.comArtigo + ": " + (partes.Count > 0 ? string.Join(", ", partes) : "nada que preste") + "."

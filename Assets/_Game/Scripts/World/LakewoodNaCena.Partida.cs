@@ -150,8 +150,15 @@ namespace ZombieCityCleaner.World
                 // a garagem com a colisão (antes, o chão dela é o buraco do terreno) e os itens do chão para as chaves
                 if (!_veiculosPostos && _bunker.Pronto && mundo != null && mundo.IsSpawned)
                 {
+                    // (27/11/2026, a pedido: "Depois do D0 os carros do bunker estavam lá ainda, eram para terem
+                    // desaparecido") na campanha, a garagem do bunker começa vazia: o primeiro carro é a caminhonete quebrada
+                    // na casa (a missão do Capitão). Os da garagem, com as chaves, ficam para a fase Livre (os testes) e o F1.
+                    // A fase é do MundoDeLakewood: até ele nascer, espera
+                    var campanha = MundoDeLakewood.Instancia;
+                    if (campanha == null || !campanha.IsSpawned) return true;
                     _veiculosPostos = _armasPostas = true;
-                    PorOsVeiculosNoBunker(mundo);
+                    if (campanha.Fase == FaseDaCampanha.Livre || campanha.Fase == FaseDaCampanha.Nenhuma) PorOsVeiculosNoBunker(mundo);
+                    else Debug.Log($"[Lakewood] O bunker: a garagem começa vazia na campanha (a fase {campanha.Fase}).");
                 }
                 return true;
             }

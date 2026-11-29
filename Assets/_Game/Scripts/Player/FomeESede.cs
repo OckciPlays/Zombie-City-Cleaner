@@ -89,6 +89,9 @@ namespace ZombieCityCleaner.Player
             // no Dia 0 e nos 5 anos depois (o mundo ainda não está pronto), a fome e a sede não descem: a vida é normal
             var mundo = World.MundoDaPartida.Instancia;
             if (mundo != null && !mundo.Pronto) return;
+            // (27/11/2026, a pedido: "No D0 não perder fome e nem sede e nem sanidade") o Dia 0 do Lakewood também
+            var lakewood = World.MundoDeLakewood.Instancia;
+            if (lakewood != null && lakewood.NoDiaZero) return;
             // as habilidades (06/11/2026; os níveis em 09/11/2026): o Estômago forte e o Cantil (5% mais devagar por ponto),
             // o Camelo (30%), o Fôlego (correr gasta 1,4 vez com 1 ponto e 1,25 com 2, no lugar de 1,6)
             bool camelo = Habilidades.Tem(_rede, Habilidade.Camelo);
@@ -136,6 +139,18 @@ namespace ZombieCityCleaner.Player
             Gravar();
         }
 
+        /// <summary>
+        /// Só no anfitrião: o jogador renasceu, com a fome e a sede cheias (27/11/2026, a pedido: "Quando morrer, restauramos
+        /// a vida, sanidade, fome e sede. Por hora vai funcionar assim a vida").
+        /// </summary>
+        public void AoRenascer()
+        {
+            _fome = 100f;
+            _sede = 100f;
+            _dano = 0f;
+            Gravar();
+        }
+
         void OnGUI()
         {
             if (!IsSpawned || !IsOwner || MenuOnline.Aberto || MenuOnline.Cinema || ModoVideo.Ligado || GravacaoNoMundo.SemHud) return;
@@ -144,11 +159,12 @@ namespace ZombieCityCleaner.Player
             if (tela != null && tela.Aberta) return;
             float u = Screen.height / 720f;
             // os medidores redondos (12/11/2026, a pedido: "um símbolo igual da sanidade para a fome e a sede, redondo ao invés
-            // de barra horizontal, ai deixaria todos do lado em cima da barra de vida"): o estômago e a gota, ao lado do cérebro
+            // de barra horizontal, ai deixaria todos do lado em cima da barra de vida"), ao lado do cérebro; desde 27/11/2026, a
+            // coxa e a gota do desenho do Pedro
             var rFome = EstadosNoHud.AreaDoMedidor(1, u);
             var rSede = EstadosNoHud.AreaDoMedidor(2, u);
-            Medidor(rFome, Fome.Value, new Color(0.88f, 0.64f, 0.32f), IconesDaFomeESede.Estomago, IconesDaFomeESede.ContornoDoEstomago, null);
-            Medidor(rSede, Sede.Value, new Color(0.42f, 0.7f, 0.96f), IconesDaFomeESede.Gota, IconesDaFomeESede.ContornoDaGota, IconesDaFomeESede.BrilhoDaGota);
+            Medidor(rFome, Fome.Value, IconesDosMedidores.Icone.Coxa);
+            Medidor(rSede, Sede.Value, IconesDosMedidores.Icone.Gota);
             // o mouse solto em cima: o quanto
             if (!EstadosNoHud.MouseSolto) return;
             var mouse = Event.current.mousePosition;
@@ -156,36 +172,18 @@ namespace ZombieCityCleaner.Player
             else if (rSede.Contains(mouse)) EstadosNoHud.Dica(rSede, $"Sede: {Mathf.RoundToInt(Sede.Value)}%", Sede.Value < pouca ? "Com sede: beba alguma coisa." : "Cheio é satisfeito.", u);
         }
 
-        // um medidor: o vazio escuro, o cheio de baixo para cima e o contorno; baixo, ele fica vermelho e pulsa; vazio, o
-        // fundo pisca vermelho (está tirando vida)
-        void Medidor(Rect r, float valor, Color cor, Texture2D miolo, Texture2D contorno, Texture2D brilho)
+        // um medidor: o vazio escuro e o cheio da esquerda até o valor (o desenho do Pedro, 27/11/2026); baixo, ele fica
+        // vermelho e pulsa; vazio, a forma pisca vermelho (está tirando vida)
+        void Medidor(Rect r, float valor, IconesDosMedidores.Icone icone)
         {
-            float f = Mathf.Clamp01(valor / 100f);
             bool baixa = valor < pouca;
             if (baixa)
             {
                 float k = 0.07f * (0.5f + 0.5f * Mathf.Sin(Time.time * 6f));
                 r = new Rect(r.center.x - r.width * (1f + k) / 2f, r.center.y - r.height * (1f + k) / 2f, r.width * (1f + k), r.height * (1f + k));
             }
-            var antes = GUI.color;
             float pisca = valor <= 0f ? 0.5f + 0.5f * Mathf.Sin(Time.time * 6f) : 0f;
-            GUI.color = Color.Lerp(new Color(0.3f, 0.31f, 0.34f, 0.72f), new Color(0.75f, 0.12f, 0.08f, 0.85f), pisca);
-            GUI.DrawTexture(r, miolo);
-            if (f > 0.001f)
-            {
-                // (do fundo ao topo da forma, não do quadrado)
-                float h = IconesDaFomeESede.Altura(miolo, f);
-                GUI.color = baixa ? new Color(0.92f, 0.32f, 0.24f, 0.95f) : new Color(cor.r, cor.g, cor.b, 0.92f);
-                GUI.DrawTextureWithTexCoords(new Rect(r.x, r.yMax - r.height * h, r.width, r.height * h), miolo, new Rect(0f, 0f, 1f, h));
-            }
-            GUI.color = new Color(0f, 0f, 0f, 0.62f);
-            GUI.DrawTexture(r, contorno);
-            if (brilho != null)
-            {
-                GUI.color = new Color(1f, 1f, 1f, 0.5f);
-                GUI.DrawTexture(r, brilho);
-            }
-            GUI.color = antes;
+            IconesDosMedidores.Desenhar(r, icone, valor / 100f, baixa ? new Color(0.92f, 0.32f, 0.24f, 0.96f) : (Color?)null, pisca);
         }
     }
 }

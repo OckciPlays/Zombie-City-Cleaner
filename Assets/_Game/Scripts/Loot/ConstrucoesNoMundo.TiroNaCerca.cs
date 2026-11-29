@@ -140,96 +140,14 @@ namespace ZombieCityCleaner.Loot
             _lista[k] = c;
             if (!CercaAcesa(c)) AcenderACerca(k, c);   // (o fogo corre do pavio pelo rastro)
             Estouros++;
-            Vector3 centro = c.pos + Vector3.up * 0.25f;
-            float raio = A.RaioDoEstouro;
-            float queimando = quem != null ? FogoDoJogador.SegundosQueimandoDe(quem) : FogoDoJogador.SegundosQueimando;
-            // os zumbis perto pegam fogo e levam o calor de uma vez
-            ZombieManager.Instancia?.FogoNaArea(centro, raio, A.EstouroNosZumbis, quem, queimando);
-            // os moradores e os jogadores: mais perto, mais (a parede no meio protege)
-            foreach (var s in Sobrevivente.Todos)
-            {
-                if (s == null || !s.AlvoValido) continue;
-                Vector3 alvo = s.transform.position + Vector3.up;
-                float d = Vector3.Distance(alvo, centro);
-                if (d > raio || Escondido(centro, alvo)) continue;
-                float dano = Mathf.Lerp(A.EstouroNoMeio, A.EstouroNaBeira, d / raio) * A.EstouroNosMoradores;
-                if (quem != null) s.LevarTiro(RegiaoDoSobrevivente.Tronco, dano, alvo, quem, false);
-                else s.LevarGolpe(dano, centro);
-            }
-            foreach (var j in JogadorRede.Todos)
-            {
-                if (j == null || !j.IsSpawned || j.Vida == null) continue;
-                Vector3 alvo = j.transform.position + Vector3.up * 0.9f;
-                float d = Vector3.Distance(alvo, centro);
-                if (d > raio || Escondido(centro, alvo)) continue;
-                j.Vida.Dano(Mathf.Lerp(A.EstouroNoMeio, A.EstouroNaBeira, d / raio), centro, "Queimou-se no estouro de um galão.");
-            }
-            // o barulho: os zumbis em volta vêm ver
-            ZombieManager.Barulho(centro, quem, 45f);
-            // o combustível espalhado: uma área de fogo no chão, como a do molotov
+            // (28/11/2026, a etapa 4 do Docs/26: o estouro virou a explosão geral, ConstrucoesNoMundo.Explosao.cs, com os números
+            // de sempre do galão)
             Vector3 chao = c.pos;
             if (Physics.Raycast(c.pos + Vector3.up * 0.5f, Vector3.down, out var h, 3f, MascaraDoChao, QueryTriggerInteraction.Ignore)) chao = h.point;
-            var a = new AreaDeFogo
-            {
-                id = _proximaArea++, centro = chao, dono = quem, raio = A.RaioDoFogoDoGalao, resta = A.SegundosDoFogoDoGalao,
-                coberta = World.Tempo.SobTeto(chao), muralha = FogoDoJogador.MuralhaDe(quem),
-            };
-            _areas.Add(a);
-            EstouroRpc(centro, a.id, chao, a.raio, a.resta);
+            Explodir(c.pos + Vector3.up * 0.25f, chao, DoGalao, quem);
         }
 
         // há uma parede (o cenário) entre o estouro e quem está perto?
         static bool Escondido(Vector3 de, Vector3 ate) => Physics.Linecast(de, ate, MascaraDoChao, QueryTriggerInteraction.Ignore);
-
-        // ------------------------------------------------------------------ o que cada cópia vê
-
-        [Rpc(SendTo.ClientsAndHost)]
-        void EstouroRpc(Vector3 centro, int area, Vector3 chao, float raio, float segundos)
-        {
-            MostrarAreaDeFogo(area, chao, raio, segundos);
-            SomDoFogo.Estourar(centro);   // o baque e a labareda grande (19/11/2026)
-            var go = new GameObject("Estouro do galão");
-            go.transform.SetParent(transform, false);
-            go.transform.position = centro;
-            // a bola de fogo: um jorro de chamas grandes de uma vez, para os lados e para cima
-            var bola = Fogo(go.transform, Vector3.zero, materialDoFogo, 2.4f, 0f, true, go.layer);
-            var ps = bola.GetComponent<ParticleSystem>();
-            var main = ps.main;
-            main.maxParticles = 120;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(0.35f, 0.85f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(2.5f, 6f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.5f, 1.25f);
-            // (laranja e meio transparente: as chamas aditivas umas por cima das outras ficavam brancas, como uma nuvem)
-            main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.55f, 0.16f, 0.7f), new Color(1f, 0.32f, 0.06f, 0.55f));
-            main.gravityModifier = -0.3f;   // (o ar quente sobe)
-            var emissao = ps.emission;
-            emissao.rateOverTime = 0f;
-            var forma = ps.shape;
-            forma.shapeType = ParticleSystemShapeType.Hemisphere;
-            forma.radius = 0.35f;
-            ps.Emit(70);
-            // o clarão: a luz forte que apaga em meio segundo
-            var luz = go.AddComponent<Light>();
-            luz.type = LightType.Point;
-            luz.color = new Color(1f, 0.6f, 0.25f);
-            luz.range = 18f;
-            luz.intensity = 9f;
-            luz.shadows = LightShadows.None;
-            go.AddComponent<ClaraoDoEstouro>().luz = luz;
-            Destroy(go, 2.5f);
-        }
-    }
-
-    /// <summary>O clarão do galão que estourou (12/11/2026): a luz forte que apaga.</summary>
-    public class ClaraoDoEstouro : MonoBehaviour
-    {
-        public Light luz;
-
-        void Update()
-        {
-            if (luz == null) return;
-            luz.intensity = Mathf.MoveTowards(luz.intensity, 0f, Time.deltaTime * 14f);
-            if (luz.intensity <= 0f) luz.enabled = false;
-        }
     }
 }

@@ -93,6 +93,72 @@ namespace ZombieCityCleaner.Player
         /// as 8 a 15 e as 16 a 23.
         /// </summary>
         public ulong cacados0, cacados1, cacados2;
+        /// <summary>
+        /// O caderno da pesca (28/11/2026, a etapa 4 do Docs/25-Os-Peixes.md): quantos de cada peixe ele pescou, 8 bits por
+        /// peixe (até 255), na ordem do <see cref="JeitoDoPeixe.Indice"/> (os 22 peixes e os 8 mutantes): os 0 a 7, 8 a 15,
+        /// 16 a 23 e 24 a 31.
+        /// </summary>
+        public ulong pescados0, pescados1, pescados2, pescados3;
+        /// <summary>O recorde de peso de cada peixe (em dag, 10 g: até 655 kg), 16 bits por peixe, 4 por ulong.</summary>
+        public ulong recordes0, recordes1, recordes2, recordes3, recordes4, recordes5, recordes6, recordes7;
+
+        /// <summary>Quantos desse peixe (o <see cref="JeitoDoPeixe.Indice"/>) ele pescou.</summary>
+        public int Pescados(int k)
+        {
+            if (k < 0 || k >= 32) return 0;
+            ulong w = k < 8 ? pescados0 : k < 16 ? pescados1 : k < 24 ? pescados2 : pescados3;
+            return (int)((w >> (8 * (k & 7))) & 0xFFUL);
+        }
+
+        /// <summary>Mais um desse peixe pescado (para em 255).</summary>
+        public void Pescar(int k)
+        {
+            if (k < 0 || k >= 32 || Pescados(k) >= 255) return;
+            ulong mais = 1UL << (8 * (k & 7));
+            if (k < 8) pescados0 += mais;
+            else if (k < 16) pescados1 += mais;
+            else if (k < 24) pescados2 += mais;
+            else pescados3 += mais;
+        }
+
+        /// <summary>O recorde de peso desse peixe (dag; 0, nenhum).</summary>
+        public int Recorde(int k) => k < 0 || k >= 32 ? 0 : (int)((RecordesEm(k >> 2) >> (16 * (k & 3))) & 0xFFFFUL);
+
+        /// <summary>Põe o recorde de peso desse peixe (dag).</summary>
+        public void PorRecorde(int k, int dag)
+        {
+            if (k < 0 || k >= 32) return;
+            int b = 16 * (k & 3);
+            ulong w = (RecordesEm(k >> 2) & ~(0xFFFFUL << b)) | ((ulong)Mathf.Clamp(dag, 0, 0xFFFF) << b);
+            switch (k >> 2)
+            {
+                case 0: recordes0 = w; break;
+                case 1: recordes1 = w; break;
+                case 2: recordes2 = w; break;
+                case 3: recordes3 = w; break;
+                case 4: recordes4 = w; break;
+                case 5: recordes5 = w; break;
+                case 6: recordes6 = w; break;
+                default: recordes7 = w; break;
+            }
+        }
+
+        ulong RecordesEm(int i) => i switch
+        {
+            0 => recordes0, 1 => recordes1, 2 => recordes2, 3 => recordes3, 4 => recordes4, 5 => recordes5, 6 => recordes6, _ => recordes7,
+        };
+
+        /// <summary>O maior de cada um dos 4 pedaços de 16 bits (junta os recordes do save com os de antes de o personagem chegar).</summary>
+        public static ulong MaiorPor16(ulong a, ulong b)
+        {
+            ulong r = 0UL;
+            for (int i = 0; i < 4; i++)
+            {
+                ulong x = (a >> (16 * i)) & 0xFFFFUL, y = (b >> (16 * i)) & 0xFFFFUL;
+                r |= Math.Max(x, y) << (16 * i);
+            }
+            return r;
+        }
 
         /// <summary>Ele já viu esse zumbi (o bit do caderno)?</summary>
         public bool ViuOZumbi(int bit) => bit >= 0 && bit < 32 && ((zumbisVistos >> bit) & 1u) != 0u;
@@ -193,7 +259,10 @@ namespace ZombieCityCleaner.Player
                                                        && niveis1 == o.niveis1 && niveis2 == o.niveis2 && avisoDaArvore == o.avisoDaArvore
                                                        && receitas0 == o.receitas0 && receitas1 == o.receitas1
                                                        && zumbisVistos == o.zumbisVistos && cacados0 == o.cacados0
-                                                       && cacados1 == o.cacados1 && cacados2 == o.cacados2;
+                                                       && cacados1 == o.cacados1 && cacados2 == o.cacados2
+                                                       && pescados0 == o.pescados0 && pescados1 == o.pescados1 && pescados2 == o.pescados2 && pescados3 == o.pescados3
+                                                       && recordes0 == o.recordes0 && recordes1 == o.recordes1 && recordes2 == o.recordes2 && recordes3 == o.recordes3
+                                                       && recordes4 == o.recordes4 && recordes5 == o.recordes5 && recordes6 == o.recordes6 && recordes7 == o.recordes7;
         public override bool Equals(object o) => o is ProgressoDoPersonagem p && Equals(p);
         public override int GetHashCode() => xp ^ aprendidas.GetHashCode() ^ (niveis0.GetHashCode() * 3) ^ (niveis1.GetHashCode() * 7)
                                              ^ (niveis2.GetHashCode() * 13) ^ (avisoDaArvore ? 1 << 30 : 0)

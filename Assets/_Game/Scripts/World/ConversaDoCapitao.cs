@@ -21,6 +21,9 @@ namespace ZombieCityCleaner.World
         static bool Em(int passo) => M != null && M.Em(FaseDaCampanha.RetomeAWoodcreek, passo);
         static bool NaFase => M != null && M.Fase == FaseDaCampanha.RetomeAWoodcreek;
         static bool AntesDaFase => M != null && M.Fase < FaseDaCampanha.RetomeAWoodcreek;
+        // (28/11/2026, o ataque dos rebeldes: a fase nova vem depois da Livre no enum, mas antes dela na campanha)
+        static bool NaFuga => M != null && M.Em(FaseDaCampanha.SobrevivaAoAtaque, FujaDoAtaque);
+        static bool ContarAoGus => M != null && M.Em(FaseDaCampanha.SobrevivaAoAtaque, ConteAoGus);
 
         public string NomeNaConversa => "o Capitão, da comunidade";
         public Vector3 Onde => transform.position;
@@ -36,6 +39,8 @@ namespace ZombieCityCleaner.World
         public string Saudacao()
         {
             if (AntesDaFase) return "Agora não. Primeiro o Gus quer ver vocês: ele explica como as coisas funcionam aqui.";
+            if (NaFuga) return "Não dá para conversar agora! Pra caminhonete, e pro bunker!";
+            if (ContarAoGus) return "Aquilo não foi sorte. Eles estavam esperando a gente. Contem tudo ao Gus, agora.";
             if (!NaFase) return "Tudo tranquilo por aqui. Se precisar de mim, é só chamar.";
             switch (M.Passo)
             {
@@ -74,7 +79,7 @@ namespace ZombieCityCleaner.World
                 lista.Add(new Pergunta("A nossa casa, na Spruce Lane, ainda tem o que compramos antes de tudo. Vamos retomar a Woodcreek.",
                     "Então vamos. Se a casa ainda estiver de pé, o que vocês guardaram lá vale ouro. Peguem armas no painel do bunker antes de sair.")
                 { acao = () => m?.EscoltaRpc(true), fecha = true });
-            if (NaFase && M.Passo >= VaParaACasa && M.Passo <= VolteAoBunker)
+            if ((NaFase && M.Passo >= VaParaACasa && M.Passo <= VolteAoBunker) || NaFuga)
             {
                 lista.Add(new Pergunta("Venha comigo.", "Estou logo atrás de você.", "Vamos.") { acao = () => m?.EscoltaRpc(true) });
                 lista.Add(new Pergunta("Espere aqui.", "Fico de olho daqui. Grite se precisar.", "Certo, seguro esta posição.") { acao = () => m?.EscoltaRpc(false) });
@@ -85,7 +90,10 @@ namespace ZombieCityCleaner.World
                     "Procure os carros abandonados da vila. Roda sem furo, bateria com carga, vela boa. O radiador pode estar meio gasto, mas tem que ter um."));
             // (25/11/2026, a revisão: o bug 77) num jogo sem o Dia 0, a chave fica no armazém da garagem; no Dia 0, ela foi
             // para lá na fuga, com quem a levava, ou ficou na mesa da sala
-            if (Em(ConserteACaminhonete) || Em(VolteAoBunker))
+            if (NaFuga)
+                lista.Add(new Pergunta("Quem são eles?",
+                    "Rebeldes. Gente, não Ocos, e gente armada. O Gus sabe mais do que eu. Agora, dirija!"));
+            if (Em(ConserteACaminhonete) || Em(VolteAoBunker) || NaFuga)
                 lista.Add(new Pergunta("E a chave da caminhonete?",
                     "Se não está com vocês, procurem na casa: no armazém da garagem, ou onde vocês a deixaram. Sem a chave, só na ligação direta.",
                     "Vejam no armazém da garagem. O que vocês guardaram ficou lá. Sem a chave, só fazendo a ligação direta."));

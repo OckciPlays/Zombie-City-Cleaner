@@ -62,7 +62,7 @@ namespace ZombieCityCleaner.UI
             y += passo * u;
             // os testes do lago e da oficina (06/11/2026)
             if (GUI.Button(new Rect(x, y, meio, alto * u), "Ir ao caiaque", _botao)) IrAoCaiaque();
-            if (GUI.Button(new Rect(x2, y, meio, alto * u), "Vara + 10 iscas", _botao)) TesteDasHabilidadesRpc(10);
+            if (GUI.Button(new Rect(x2, y, meio, alto * u), "Vara + todas as iscas", _botao)) TesteDasHabilidadesRpc(10);
             y += passo * u;
             if (GUI.Button(new Rect(x, y, meio, alto * u), "Machado", _botao)) TesteDasHabilidadesRpc(11);
             if (GUI.Button(new Rect(x2, y, meio, alto * u), "Pólvora + metal", _botao)) TesteDasHabilidadesRpc(12);
@@ -203,7 +203,14 @@ namespace ZombieCityCleaner.UI
                     if (!inv.Receber(item, n)) Loot.ItensNoMundo.Instancia?.Criar(item, transform.position + transform.forward, transform.eulerAngles.y, n);
                 }
                 string aviso10;
-                if (acao == 10) { Dar(Loot.Item.VaraDePesca, 1); Dar(Loot.Item.Isca, 10); aviso10 = "A vara de pesca e 10 iscas: mire na água funda e clique."; }
+                if (acao == 10)
+                {
+                    // (28/11/2026, a etapa 3 da pesca) a vara e um pouco de cada isca; o R troca
+                    Dar(Loot.Item.VaraDePesca, 1); Dar(Loot.Item.Isca, 10); Dar(Loot.Item.Milho, 2); Dar(Loot.Item.PeixePequeno, 2);
+                    Dar(Loot.Item.Ovas, 5); Dar(Loot.Item.Colher, 2); Dar(Loot.Item.CarneCrua, 2); Dar(Loot.Item.CarneDeUrso, 2);
+                    Dar(Loot.Item.CarneDeOco, 2); Dar(Loot.Item.CarneDeLong, 2); Dar(Loot.Item.CarneDeBrutamonte, 2); Dar(Loot.Item.CarneDeChefe, 2);
+                    aviso10 = "A vara e as iscas (minhoca, milho, perca-sol viva, ovas, colher, as carnes): o R troca a isca.";
+                }
                 else if (acao == 11) { Dar(Loot.Item.Machado, 1); aviso10 = "Um machado: 5 golpes no tronco derrubam a árvore."; }
                 else if (acao == 12)
                 {

@@ -388,6 +388,8 @@ namespace ZombieCityCleaner.Vehicles
         public float Velocidade => Simula ? _corpo.linearVelocity.magnitude : _velocidadeMedida.magnitude;
         /// <summary>A velocidade para a frente (negativa de ré).</summary>
         public float VelocidadeParaFrente => Vector3.Dot(Simula ? _corpo.linearVelocity : _velocidadeMedida, transform.forward);
+        /// <summary>(29/11/2026) A velocidade no mundo (m/s, com a direção): a da física no dono, a medida nos outros.</summary>
+        public Vector3 VelocidadeNoMundo => Simula ? _corpo.linearVelocity : _velocidadeMedida;
         /// <summary>De lado ou de rodas para cima.</summary>
         public bool Virado => transform.up.y < 0.35f;
         /// <summary>Virado há mais de 1,5 s e quase parado: o motorista pode desvirar.</summary>
@@ -437,6 +439,7 @@ namespace ZombieCityCleaner.Vehicles
             get
             {
                 if (!IsSpawned) return true;
+                if (_npcNosLugares.Value != 0) return false;   // (28/11/2026: os NPCs sentados, Carro.Npc.cs)
                 var o = _ocupantes.Value;
                 for (int i = 0; i < Lugares; i++) if (o[i] != 0) return false;
                 return true;
@@ -545,10 +548,26 @@ namespace ZombieCityCleaner.Vehicles
             for (int i = 0; i < Lugares; i++)
             {
                 if (antes[i] == depois[i]) continue;
+                // (27/11/2026, a pedido: "quando vc vai de passageiro para motorista com o ctrl 1, abre as duas portas") quem
+                // só trocou de lugar dentro do carro não abre porta nenhuma: o lugar que ele deixou e o que ele pegou
+                if (TrocouPorDentro(antes, depois, antes[i]) || TrocouPorDentro(antes, depois, depois[i])) continue;
                 _mudouEm[i] = Time.time;
                 _tetoAte = Time.time + FecharEm + FecharPorta + 2.5f;   // a luz de teto acende com a porta
                 if (portas != null && i < portas.Length && portas[i] != null) portas[i].Ciclo();
             }
+        }
+
+        // o ocupante (o id do cliente + 1) estava num lugar antes e está noutro depois: trocou de lugar por dentro
+        static bool TrocouPorDentro(Ocupantes antes, Ocupantes depois, ulong ocupante)
+        {
+            if (ocupante == 0) return false;
+            int de = -1, para = -1;
+            for (int k = 0; k < Lugares; k++)
+            {
+                if (antes[k] == ocupante) de = k;
+                if (depois[k] == ocupante) para = k;
+            }
+            return de >= 0 && para >= 0 && de != para;
         }
 
         /// <summary>O jogador (pelo id do cliente) sentado no lugar, ou null.</summary>
@@ -559,7 +578,8 @@ namespace ZombieCityCleaner.Vehicles
             return c == 0 ? null : Jogador(c - 1);
         }
 
-        public bool Ocupado(int lugar) => IsSpawned && _ocupantes.Value[lugar] != 0;
+        // (28/11/2026: um NPC sentado também ocupa o lugar, Carro.Npc.cs)
+        public bool Ocupado(int lugar) => IsSpawned && (_ocupantes.Value[lugar] != 0 || NpcNoLugar(lugar));
 
         static JogadorRede Jogador(ulong cliente)
         {
@@ -582,7 +602,7 @@ namespace ZombieCityCleaner.Vehicles
             ulong cliente = parametros.Receive.SenderClientId;
             if (lugar >= Mathf.Min(Lugares, lugaresUsados) || MacacoNaRoda >= 0) return;   // no macaco, ninguém entra
             var o = _ocupantes.Value;
-            if (o[lugar] != 0) return;
+            if (o[lugar] != 0 || NpcNoLugar(lugar)) return;
             var jogador = Jogador(cliente);
             if (jogador == null || jogador.Passageiro == null || jogador.Passageiro.Sentado) return;
             if (jogador.Vida != null && jogador.Vida.Vida.Value <= 0f) return;
@@ -624,7 +644,7 @@ namespace ZombieCityCleaner.Vehicles
             ulong cliente = parametros.Receive.SenderClientId;
             if (lugar >= Mathf.Min(Lugares, lugaresUsados) || Velocidade > VelocidadeParaSair + 1f) return;
             var o = _ocupantes.Value;
-            if (o[lugar] != 0) return;
+            if (o[lugar] != 0 || NpcNoLugar(lugar)) return;
             int atual = -1;
             for (int i = 0; i < Lugares; i++) if (o[i] == cliente + 1) atual = i;
             if (atual < 0) return;
@@ -847,6 +867,12 @@ namespace ZombieCityCleaner.Vehicles
         void Ignicao(float dt)
         {
             if (!IsOwner) return;
+            // (28/11/2026) o NPC no volante: o motor ligado sozinho enquanto puder (Carro.Npc.cs)
+            if (_motoristaNpc && _ocupantes.Value[0] == 0)
+            {
+                MotorDoNpc();
+                return;
+            }
             var e = _estadoLocal;
             if (_ocupantes.Value[0] == 0)
             {
@@ -991,7 +1017,7 @@ namespace ZombieCityCleaner.Vehicles
             }
             if (!Simula || rodas == null || rodas.Length < 4) return;
             MedirBatida();   // as batidas estragam (Carro.Desgaste.cs)
-            bool comMotorista = IsSpawned && _ocupantes.Value[0] != 0;
+            bool comMotorista = IsSpawned && (_ocupantes.Value[0] != 0 || _motoristaNpc);   // (28/11/2026: ou um NPC, Carro.Npc.cs)
             float acelerar = comMotorista ? _acelerar : 0f, virar = comMotorista ? _virar : 0f, mao = comMotorista ? _maoPuxada : 1f;
             float v = Vector3.Dot(_corpo.linearVelocity, transform.forward);
             float dt = Time.fixedDeltaTime;
@@ -1521,6 +1547,8 @@ namespace ZombieCityCleaner.Vehicles
 
         /// <summary>Quanto o carro tira de vida (na escala de 100) por km/h acima de <see cref="KmhSemDano"/>.</summary>
         public const float DanoPorKmh = 5f, KmhSemDano = 10f;
+        /// <summary>O carro passa pelo bicho menor que isto (m, o comprimento); o maior (o alce) segura o carro de verdade.</summary>
+        public const float BichoQuePassa = 2.4f;
 
         // os zumbis na frente do carro (ou atrás, de ré) levam o acerto, como um tiro no tronco do motorista. O dano vem da
         // velocidade, sem teto (31/10/2026, a pedido: o atropelamento no sistema de vida de 100, pensando nos zumbis
@@ -1529,16 +1557,24 @@ namespace ZombieCityCleaner.Vehicles
         {
             if (Mathf.Abs(v) < 3f) return;
             var motorista = Ocupante(0);
-            if (motorista == null || !motorista.IsOwner) return;
+            // (29/11/2026, o bug 189: o carro dos rebeldes, sem jogador no volante, não passava pelos bichos: um bicho na pista o
+            // parava de 90 km/h a zero, como um muro) com o NPC no volante, no anfitrião: o carro passa pelos bichos pequenos e
+            // pelos médios e acerta todos, sem autor; e (o bug 190, a pedido: "Sim, atropelar") atropela os zumbis como o do
+            // jogador, pelo motorista NPC, menos o Brutamonte e os chefes (o Brutamonte tem a cena da batida:
+            // World/LakewoodNaCena.Brutamonte.cs). As pessoas ficam como antes (a camada delas não bate na do carro)
+            bool npc = motorista == null && _motoristaNpc && IsServer;
+            if (!npc && (motorista == null || !motorista.IsOwner)) return;
+            var npcNoVolante = npc ? NpcNoVolante() : null;
             // a moto: uma caixa estreita na frente da roda (ou atrás, de ré)
             Vector3 centro = moto ? transform.TransformPoint(new Vector3(0f, 0.7f, v > 0f ? 1.2f : -1.25f))
                 : transform.TransformPoint(new Vector3(0f, 0.85f, v > 0f ? 1.75f : -1.75f));
             var meia = moto ? new Vector3(0.45f, 0.6f, 0.45f) : new Vector3(1.0f, 0.65f, 0.75f);
-            int n = Physics.OverlapBoxNonAlloc(centro, meia, _encostados, transform.rotation, 1 << Zumbi.CamadaZumbi, QueryTriggerInteraction.Collide);
+            int n = npc && npcNoVolante == null ? 0 : Physics.OverlapBoxNonAlloc(centro, meia, _encostados, transform.rotation, 1 << Zumbi.CamadaZumbi, QueryTriggerInteraction.Collide);
             for (int i = 0; i < n; i++)
             {
                 var h = _encostados[i].GetComponent<Hitbox>();
                 if (h == null || h.zumbi == null || h.zumbi.Morto) continue;
+                if (npc && (h.zumbi.tipo == TipoDeZumbi.Brutamonte || h.zumbi.EhChefe)) continue;
                 int chave = h.zumbi.Id * 256 + h.zumbi.Geracao;
                 if (_atropelados.TryGetValue(chave, out float ate) && Time.time < ate) continue;
                 _atropelados[chave] = Time.time + 0.7f;
@@ -1547,7 +1583,8 @@ namespace ZombieCityCleaner.Vehicles
                 Vector3 ponto = h.zumbi.transform.position + Vector3.up * 1.0f;
                 // o zumbi de pedra (o sol) quebra com a batida (o "arremesso" quebra a estátua), e pesa mais
                 bool pedra = h.zumbi.Petrificado;
-                motorista.AcertarZumbi(h.zumbi, RegiaoDoCorpo.Tronco, Membro.Nenhum, dano, ponto, rapidez > 8f || pedra);
+                if (npc) ZombieManager.Acertar(h.zumbi.Id, h.zumbi.Geracao, RegiaoDoCorpo.Tronco, Membro.Nenhum, dano, ponto, rapidez > 8f || pedra, npcNoVolante);
+                else motorista.AcertarZumbi(h.zumbi, RegiaoDoCorpo.Tronco, Membro.Nenhum, dano, ponto, rapidez > 8f || pedra);
                 Atropelou(h.zumbi.transform.position);   // os ossos podem furar o pneu da frente (Carro.Desgaste.cs)
                 if (pedra)
                 {
@@ -1567,7 +1604,7 @@ namespace ZombieCityCleaner.Vehicles
             // os sobreviventes (06/11/2026, a pedido: "NPC não é atropelado"): as partes do corpo deles não esbarram no carro
             // (a camada 12 não bate na 11), então o carro passava por dentro; agora levam o acerto no tronco, com o dano dos
             // zumbis (o militar, com o colete, metade). Ferir alguém do acampamento ou da estrada deixa o grupo hostil.
-            n = Physics.OverlapBoxNonAlloc(centro, meia, _encostados, transform.rotation, 1 << Sobreviventes.Sobrevivente.Camada, QueryTriggerInteraction.Collide);
+            n = npc ? 0 : Physics.OverlapBoxNonAlloc(centro, meia, _encostados, transform.rotation, 1 << Sobreviventes.Sobrevivente.Camada, QueryTriggerInteraction.Collide);
             for (int i = 0; i < n; i++)
             {
                 var parte = _encostados[i].GetComponent<Sobreviventes.ParteDoSobrevivente>();
@@ -1590,7 +1627,13 @@ namespace ZombieCityCleaner.Vehicles
             // os bichos (a fauna, a etapa 5, 13/11/2026): o acerto pela velocidade, como nos zumbis. O carro passa pelos pequenos
             // e pelos médios (a colisão com aquele bicho é ignorada: antes, até um coelho segurava o carro como um muro); o grande
             // (o veado, o urso, o lobo) amassa a frente (o radiador, como numa batida); o alce, enorme, segura o carro de verdade
-            n = Physics.OverlapBoxNonAlloc(centro, meia, _encostados, transform.rotation, 1 << Fauna.ModelosDosBichos.Camada, QueryTriggerInteraction.Collide);
+            // (29/11/2026, o bug 189) a caixa dos bichos vai um pouco mais à frente quanto mais rápido (dois passos da física): a
+            // 90 km/h o carro anda meio metro por passo, e o bicho batia no para-choque antes de entrar na caixa
+            float adiante = moto ? 0f : Mathf.Abs(v) * Time.fixedDeltaTime * 2f;
+            var centroDoBicho = adiante > 0f ? transform.TransformPoint(new Vector3(0f, 0.85f, (v > 0f ? 1f : -1f) * (1.75f + adiante * 0.5f))) : centro;
+            var meiaDoBicho = new Vector3(meia.x, meia.y, meia.z + adiante * 0.5f);
+            if (npc) PassarPorCimaDosPaineis(v, adiante);   // (29/11/2026, o bug 189: Carro.Npc.cs)
+            n = Physics.OverlapBoxNonAlloc(centroDoBicho, meiaDoBicho, _encostados, transform.rotation, 1 << Fauna.ModelosDosBichos.Camada, QueryTriggerInteraction.Collide);
             for (int i = 0; i < n; i++)
             {
                 var parte = _encostados[i].GetComponentInParent<Fauna.ParteDoBicho>();
@@ -1601,11 +1644,12 @@ namespace ZombieCityCleaner.Vehicles
                 _bichosAtropelados[chave] = Time.time + 1.2f;
                 float rapidez = Mathf.Abs(v);
                 float tamanho = b.Dados.comprimento * b.Escala;
-                if (tamanho < 2.4f) IgnorarBicho(b);
+                if (tamanho < BichoQuePassa) IgnorarBicho(b);
                 if (b.Morto) continue;
                 float dano = Mathf.Max(1f, (rapidez * 3.6f - KmhSemDano) * DanoPorKmh);
                 Vector3 ponto = b.transform.position + Vector3.up * b.Altura * 0.6f;
-                motorista.AcertarBicho(b, dano, ponto, false, false);
+                if (npc) Fauna.FaunaDoMundo.Instancia?.Acertar(b.Id, b.Geracao, dano, ponto, false, false, null);
+                else motorista.AcertarBicho(b, dano, ponto, false, false);
                 bool grande = b.Dados.pontos >= 90f;
                 if (grande && !moto) BateuRpc(new Vector3(0f, 0.6f, 2f), desgaste.batidaQueEstraga + rapidez * 0.45f * Mathf.Clamp(b.Dados.pontos / 120f, 0.75f, 3f));
                 Efeitos.Som(Efeitos.SocoCarne, ponto, grande ? 1f : 0.6f, true, grande ? 35f : 20f);
@@ -1766,6 +1810,8 @@ namespace ZombieCityCleaner.Vehicles
             _posAntes = transform.position;
             if (!IsSpawned) return;
             Acertar();
+            PintarDosRebeldes();   // (28/11/2026, Carro.Npc.cs)
+            AcompanharAQueima();   // (28/11/2026: o fogo no motor e o carro queimado, Carro.Explosao.cs)
 
             if (Virado) { if (_viradoDesde < 0f) _viradoDesde = Time.time; }
             else _viradoDesde = -1f;

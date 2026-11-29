@@ -158,7 +158,7 @@ namespace ZombieCityCleaner.Loot
             // a pilha (a munição, o saque) completa as que ele já tem, e o que não couber fica no chão
             if (Itens.EmPilha(it.item))
             {
-                int sobra = inventario.ReceberEmPilha(it.item, Itens.Quantos(it.item, it.qtd));
+                int sobra = inventario.ReceberEmPilha(it.item, Itens.Quantos(it.item, it.qtd), it.cores);   // (as cores: o peso e a versão do peixe, 28/11/2026)
                 if (sobra <= 0) _itens.RemoveAt(k);
                 else if (sobra != it.qtd)
                 {

@@ -338,11 +338,23 @@ namespace ZombieCityCleaner.Player
                 if (c.saidas != null && l < c.saidas.Length && c.saidas[l] != null) candidatos.Add(c.saidas[l].position);
             candidatos.Add(c.transform.TransformPoint(new Vector3(0f, 0f, -3.3f)));
             candidatos.Add(c.transform.TransformPoint(new Vector3(0f, 0f, 3.3f)));
-            foreach (var p in candidatos)
+            for (int k = 0; k < candidatos.Count; k++)
             {
-                if (!Physics.Raycast(p + Vector3.up * 1.6f, Vector3.down, out var chao, 3.5f, MascaraDoCenario, QueryTriggerInteraction.Ignore)) continue;
+                var p = candidatos[k];
+                if (!Physics.Raycast(p + Vector3.up * 1.6f, Vector3.down, out var chao, 3.5f, MascaraDoCenario, QueryTriggerInteraction.Ignore))
+                {
+                    if (k == 0) Debug.Log($"[Carro] a saída do lugar {lugar} de {c.name} não tem chão embaixo: desce por outra porta");
+                    continue;
+                }
                 Vector3 pe = chao.point;
-                if (Physics.CheckCapsule(pe + Vector3.up * 0.4f, pe + Vector3.up * 1.5f, 0.3f, MascaraDoCenario | (1 << Carro.CamadaVeiculo), QueryTriggerInteraction.Ignore)) continue;
+                var bloqueio = Physics.OverlapCapsule(pe + Vector3.up * 0.4f, pe + Vector3.up * 1.5f, 0.3f, MascaraDoCenario | (1 << Carro.CamadaVeiculo), QueryTriggerInteraction.Ignore);
+                if (bloqueio.Length > 0)
+                {
+                    // (27/11/2026, a pedido: "quando sai como motorista vc sai como passageiro") o que tapou a porta do lugar
+                    // vai para o log, para achar no próximo teste
+                    if (k == 0) Debug.Log($"[Carro] a saída do lugar {lugar} de {c.name} está tapada por {bloqueio[0].name} ({LayerMask.LayerToName(bloqueio[0].gameObject.layer)}): desce por outra porta");
+                    continue;
+                }
                 ponto = pe;
                 return;
             }

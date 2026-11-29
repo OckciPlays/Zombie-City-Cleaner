@@ -190,7 +190,7 @@ namespace ZombieCityCleaner.Zombies
                     && (Atual == Estado.Parado || Atual == Estado.Vagando || Atual == Estado.Procurando || Atual == Estado.Investigando))
                 {
                     _proximoSol = agora + Random.Range(2f, 4f);
-                    if (_m.Exposto(transform.position)) ComecarAbrigo(a);
+                    if (_m.ExpostoAoMeioDia(transform.position)) ComecarAbrigo(a);   // (o sol anda: a sombra do meio-dia, 26/11/2026)
                 }
                 return;
             }
@@ -320,7 +320,7 @@ namespace ZombieCityCleaner.Zombies
                 float raio = Mathf.Lerp(4f, a.raioDoAbrigo, t / 13f);
                 Vector2 r = Random.insideUnitCircle.normalized * raio;
                 if (!NavMesh.SamplePosition(transform.position + new Vector3(r.x, 0f, r.y), out var hit, 2.5f, NavMesh.AllAreas)) continue;
-                if (Mathf.Abs(hit.position.y - transform.position.y) > 4f || _m.Exposto(hit.position)) continue;
+                if (Mathf.Abs(hit.position.y - transform.position.y) > 4f || _m.ExpostoAoMeioDia(hit.position)) continue;
                 if (_m.Fogos.Count > 0 && _m.NoFogo(hit.position)) continue;   // nem no fogo (05/11/2026)
                 float nota = Vector3.Distance(hit.position, transform.position) + (_m.Coberto(hit.position) ? 0f : 15f);
                 if (nota < melhor)

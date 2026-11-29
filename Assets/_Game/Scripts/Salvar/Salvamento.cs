@@ -250,6 +250,7 @@ namespace ZombieCityCleaner.Salvar
             m.construcoes.Clear();
             if (ConstrucoesNoMundo.Instancia != null)
                 foreach (var c in ConstrucoesNoMundo.Instancia.Copia())
+                    if (!ConstrucoesNoMundo.DosRebeldes(c))   // (28/11/2026: as armadilhas do ataque dos rebeldes não ficam no save)
                     m.construcoes.Add(new ConstrucaoSalva { tipo = (int)c.tipo, pos = c.pos, giro = c.giro, valor = c.valor, dono = unchecked((long)c.dono), nivel = c.nivel, vao = unchecked((long)c.vao), largura = c.largura, altura = c.altura, extra = c.extra });
 
             // os caiaques (06/11/2026)

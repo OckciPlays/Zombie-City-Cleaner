@@ -223,7 +223,7 @@ namespace ZombieCityCleaner.Player
         public int ReceberIgual(ItemNaMochila it)
         {
             if (!IsServer) return Itens.Quantos(it.item, it.qtd);
-            if (Itens.EmPilha(it.item)) return ReceberEmPilha(it.item, Itens.Quantos(it.item, it.qtd));
+            if (Itens.EmPilha(it.item)) return ReceberEmPilha(it.item, Itens.Quantos(it.item, it.qtd), it.cores);   // (o peixe com o peso, 28/11/2026)
             return Receber(it.item, it.qtd, it.desgaste, it.cores) ? 0 : 1;   // (as cores da roupa e as melhorias da arma de sucata, 10/11/2026)
         }
 
@@ -259,11 +259,8 @@ namespace ZombieCityCleaner.Player
             var lakewood = World.MundoDeLakewood.Instancia;
             bool naFuga = lakewood != null && lakewood.NaFuga;
             if (!naFuga) Receber(Item.Pistola);
-            if (!_lanternaDoComeco)
-            {
-                _lanternaDoComeco = true;
-                StartCoroutine(LanternaDoComeco());
-            }
+            // (29/11/2026, a pedido: "no começo, estamos começando com uma lanterna e eu não sei o pq... o correto seria fazer a
+            // tocha pela missão do Gus") a lanterna e as pilhas no chão do começo saíram: a primeira luz é a tocha do tutorial
             if (naFuga)
             {
                 CarregadoRpc(0, 0, 0, 0);

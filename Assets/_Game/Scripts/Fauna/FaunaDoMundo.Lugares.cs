@@ -51,6 +51,40 @@ namespace ZombieCityCleaner.Fauna
         /// <summary>Os lugares do mapa (enchendo nos primeiros segundos da partida).</summary>
         public static IReadOnlyList<LugarDosBichos> Lugares => _lugares;
 
+        /// <summary>O sorteio dos lugares acabou (a tela de entrada no Lakewood espera por ele: UI.EntradaNoMundo).</summary>
+        public static bool LugaresProntos => _lugaresProntos;
+
+        /// <summary>De 0 a 1, o quanto do sorteio já foi (os lugares achados, ou as tentativas, o que for maior).</summary>
+        public static float ProgressoDosLugares
+        {
+            get
+            {
+                if (_lugaresProntos) return 1f;
+                int meta = _metaCavernas + _metaCovis + _metaBrejos;
+                float achados = meta > 0 ? _lugares.Count / (float)meta : 0f;
+                return Mathf.Clamp01(Mathf.Max(achados, _tentativasDosLugares / (float)MaximoDeTentativas));
+            }
+        }
+
+        // (27/11/2026, a medição da entrada no Lakewood: as 120 tentativas por quadro levavam de 30 a 40 ms ali, com as estradas,
+        // os lotes e as cidades a olhar em volta de cada ponto, por uns 20 s de jogo) agora pelo relógio: com a tela de
+        // entrada na frente, até 60 ms por quadro enquanto os cortes dos Ocos andam junto (eles têm 120 ms) e 120 ms depois
+        // que eles acabam; jogando, 1,5 ms. O sorteio é o mesmo (a mesma ordem de números), só espalhado por outros quadros:
+        // igual em todas as máquinas. No Lakewood, só 6 das 9 cavernas cabem, e ele vai até o limite das tentativas.
+        const int MaximoDeTentativas = 30000;
+        const double OrcamentoDosLugaresMs = 1.5, OrcamentoDosLugaresCobertoMs = 60.0, OrcamentoDosLugaresSozinhoMs = 120.0;
+        static readonly System.Diagnostics.Stopwatch _relogioDosLugares = new System.Diagnostics.Stopwatch();
+        static float _lugaresDesde;
+
+        static void LugaresAcabaram(string porque)
+        {
+            _lugaresProntos = true;
+            int cav = 0, cov = 0, bre = 0;
+            foreach (var l in _lugares) { if (l.tipo == TipoDeLugarDoBicho.Caverna) cav++; else if (l.tipo == TipoDeLugarDoBicho.Covil) cov++; else bre++; }
+            Debug.Log($"[Fauna] Os lugares dos bichos ficaram prontos ({porque}): {cav} de {_metaCavernas} cavernas, {cov} de {_metaCovis} covis, " +
+                      $"{bre} de {_metaBrejos} brejos, {_tentativasDosLugares} tentativas em {Time.realtimeSinceStartup - _lugaresDesde:F1} s.");
+        }
+
         /// <summary>A cada quadro, em cada máquina: o sorteio dos lugares, aos poucos (recomeça se o mapa mudar).</summary>
         internal static void AvancarLugares()
         {
@@ -68,6 +102,7 @@ namespace ZombieCityCleaner.Fauna
                 _lugaresProntos = false;
                 _sorteioDosLugares = new System.Random(m.SementeDaPartida ^ 0x5A1713);
                 _tentativasDosLugares = 0;
+                _lugaresDesde = Time.realtimeSinceStartup;
                 float km2 = m.Area.width * m.Area.height / 1e6f;
                 _metaCavernas = Mathf.Clamp(Mathf.RoundToInt(km2 / 14f), 3, 10);
                 _metaCovis = Mathf.Clamp(Mathf.RoundToInt(km2 / 10f), 4, 12);
@@ -76,12 +111,16 @@ namespace ZombieCityCleaner.Fauna
             if (_lugaresProntos) return;
             var r = _sorteioDosLugares;
             var a = m.Area;
-            for (int k = 0; k < 120; k++)
+            var zumbis = Zombies.ZombieManager.Instancia;
+            double orcamento = !UI.EntradaNoMundo.Cobrindo ? OrcamentoDosLugaresMs
+                             : zumbis == null || zumbis.CortesProntos ? OrcamentoDosLugaresSozinhoMs : OrcamentoDosLugaresCobertoMs;
+            _relogioDosLugares.Restart();
+            for (int k = 0; k == 0 || _relogioDosLugares.Elapsed.TotalMilliseconds < orcamento; k++)
             {
-                if (++_tentativasDosLugares > 30000) { _lugaresProntos = true; return; }
+                if (++_tentativasDosLugares > MaximoDeTentativas) { LugaresAcabaram("o limite das tentativas"); return; }
                 int cav = 0, cov = 0, bre = 0;
                 foreach (var l in _lugares) { if (l.tipo == TipoDeLugarDoBicho.Caverna) cav++; else if (l.tipo == TipoDeLugarDoBicho.Covil) cov++; else bre++; }
-                if (cav >= _metaCavernas && cov >= _metaCovis && bre >= _metaBrejos) { _lugaresProntos = true; return; }
+                if (cav >= _metaCavernas && cov >= _metaCovis && bre >= _metaBrejos) { LugaresAcabaram("todos achados"); return; }
                 float x = a.xMin + 200f + (float)r.NextDouble() * (a.width - 400f);
                 float z = a.yMin + 200f + (float)r.NextDouble() * (a.height - 400f);
                 int qual = r.Next(3);

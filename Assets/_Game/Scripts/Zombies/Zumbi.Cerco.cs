@@ -36,6 +36,12 @@ namespace ZombieCityCleaner.Zombies
 
         internal void Ameacar(float agora) => _ameacadoAte = agora + TempoAmeacado;
 
+        /// <summary>
+        /// (28/11/2026, a etapa 4 do Docs/26) Engajado por tantos segundos: não cai para o nível Longe (que não anda) nem é
+        /// recolhido, mesmo com os jogadores longe (os Ocos que vêm pelo barulho da explosão, atrás da caminhonete).
+        /// </summary>
+        internal void Engajar(float agora, float segundos) => _engajadoAte = Mathf.Max(_engajadoAte, agora + segundos);
+
         /// <summary>Levou tiro, soco ou a batida do carro há pouco: continua atrás do jogador mesmo virando pedra no sol.</summary>
         internal bool Ferido => Time.time < _feridoAte;
 

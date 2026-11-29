@@ -108,6 +108,8 @@ namespace ZombieCityCleaner.DiaZero
                 new Produto(Item.Municao9mm, 50), new Produto(Item.Municao12, 100), new Produto(Item.Municao556, 120), new Produto(Item.Municao762, 150),
                 // a submetralhadora (23/11/2026, o Pedro: "SMG 2000"), também no fim
                 new Produto(Item.Submetralhadora, PrecoDaSubmetralhadora),
+                // as ovas, a isca das trutas e do salmão (28/11/2026, a etapa 3 da pesca), no fim
+                new Produto(Item.Ovas, 6),
             },
             [LojaDoDia.Ferragens] = new[]
             {

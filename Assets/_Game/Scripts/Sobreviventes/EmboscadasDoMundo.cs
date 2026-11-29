@@ -23,7 +23,11 @@ namespace ZombieCityCleaner.Sobreviventes
     /// <item>de 4 a 7 civis (as armas de sucata: o rifle de precisão no telhado), um por quadro, quietos e agachados nos postos;
     /// com um jogador a menos de 38 m de um deles (ou atirando num), todos abrem fogo juntos, cada um do seu posto
     /// (Sobrevivente.Emboscada.cs);</item>
-    /// <item>somem quando todos os jogadores estão longe (140 m antes do tiroteio; 120 m depois dele, já sem lutar).</item>
+    /// <item>somem quando todos os jogadores estão longe (140 m antes do tiroteio; 120 m depois dele, já sem lutar);</item>
+    /// <item>(28/11/2026, a pedido: "os primeiros npcs que a gente deve avistar, devem estar na cidade, emboscando e fazendo
+    /// uma armadilha pra gente") a primeira vez numa cidade (nenhum grupo dela apareceu ainda neste mundo), a emboscada é
+    /// certa e vem logo (de 8 a 20 s), e os grupos de busca dela esperam até ela acabar (<see cref="PrimeiraEmCurso"/>);
+    /// na vila do bunker (a Woodcreek), nunca.</item>
     /// </list>
     /// Os apartamentos dos prédios por dentro ficam para depois (os andares só carregam com alguém dentro); hoje, as janelas
     /// são as das casas e das lojas, e o telhado, o dos prédios.
@@ -45,9 +49,14 @@ namespace ZombieCityCleaner.Sobreviventes
             public Vector3 centro;
             public bool disparada;
             public float ultimoCombate;
+            /// <summary>A primeira desta cidade (os grupos de busca esperam por ela).</summary>
+            public bool primeira;
         }
 
         Emboscada _atual;
+        // (28/11/2026) a que está marcada é a primeira da cidade; as cidades que já tiveram a primeira nesta partida
+        bool _armarPrimeira;
+        readonly HashSet<int> _primeiraFeita = new HashSet<int>();
         readonly Dictionary<int, int> _diaDaUltima = new Dictionary<int, int>();
         readonly Dictionary<JogadorRede, int> _cidadeDe = new Dictionary<JogadorRede, int>();
         readonly List<(Emboscada e, System.Action criar)> _aAparecer = new List<(Emboscada, System.Action)>();
@@ -100,34 +109,73 @@ namespace ZombieCityCleaner.Sobreviventes
         void OlharAsEntradas()
         {
             var mundo = MundoDoJogo.Pronto;
+            int doBunker = SobreviventesDoMundo.CidadeDoBunker;
+            var grupos = SobreviventesDoMundo.Instancia;
             foreach (var j in JogadorRede.Todos)
             {
                 if (j == null || !j.AlvoValido || !j.Criado) continue;
                 var p = j.transform.position;
                 int c = mundo.CidadeEm(p.x, p.z);
-                _cidadeDe.TryGetValue(j, out int antes);
+                // (28/11/2026: quem ainda não foi visto vem "de fora"; antes, o 0 de não achado era a cidade 0, e quem começava
+                // nela não contava como entrando)
+                if (!_cidadeDe.TryGetValue(j, out int antes)) antes = -1;
                 _cidadeDe[j] = c;
-                // (no mundo sorteado, a cidade grande; no Lakewood, que não tem prédios e só a Woodcreek tem casas, qualquer uma)
+                // (no mundo sorteado, a cidade grande; no Lakewood, qualquer uma com os lotes: a cidade de Lakewood, já que a
+                // Woodcreek é a vila do bunker)
                 bool vale = mundo.CidadeGrande(c) || MundoDaPartida.Instancia == null || MundoDaPartida.Instancia.Dados == null;
-                if (c < 0 || c == antes || !vale || _armarEm > 0f) continue;
-                if (_diaDaUltima.TryGetValue(c, out int dia) && dia == CicloDoDia.Dia) continue;
-                _diaDaUltima[c] = CicloDoDia.Dia;   // (o sorteio é um só por cidade por dia, saia ou não)
-                if (Random.value >= chance) continue;
+                if (c < 0 || c == antes || !vale || _armarEm > 0f || c == doBunker) continue;
+                // a primeira vez na cidade: certa e logo (sem o sorteio e sem o "uma por dia")
+                bool primeira = !_primeiraFeita.Contains(c) && grupos != null && grupos.NuncaTeveGrupo(c);
+                if (!primeira)
+                {
+                    if (_diaDaUltima.TryGetValue(c, out int dia) && dia == CicloDoDia.Dia) continue;
+                    _diaDaUltima[c] = CicloDoDia.Dia;   // (o sorteio é um só por cidade por dia, saia ou não)
+                    if (Random.value >= chance) continue;
+                }
+                else _diaDaUltima[c] = CicloDoDia.Dia;
                 _quem = j;
                 _cidadeMarcada = c;
-                _armarEm = Time.time + Random.Range(20f, 90f);
-                Debug.Log($"[Emboscadas] Vai ter uma emboscada na cidade {c} daqui a {_armarEm - Time.time:F0} s.");
+                _armarPrimeira = primeira;
+                _armarEm = Time.time + (primeira ? Random.Range(8f, 20f) : Random.Range(20f, 90f));
+                Debug.Log($"[Emboscadas] Vai ter uma emboscada{(primeira ? " (a primeira da cidade)" : "")} na cidade {c} daqui a {_armarEm - Time.time:F0} s.");
             }
         }
 
         void TentarArmar()
         {
             _armarEm = -1f;
+            bool primeira = _armarPrimeira;
+            _armarPrimeira = false;
             if (_quem == null || !_quem.AlvoValido) return;
             var p = _quem.transform.position;
-            if (MundoDoJogo.Pronto.CidadeEm(p.x, p.z) != _cidadeMarcada) return;   // (já saiu da cidade)
-            Armar(_quem, out _);
+            if (MundoDoJogo.Pronto.CidadeEm(p.x, p.z) != _cidadeMarcada) return;   // (já saiu da cidade: a primeira, na volta)
+            if (Armar(_quem, out _, primeira))
+            {
+                _tentativasDaPrimeira = 0;
+                return;
+            }
+            if (!primeira) return;
+            // sem lugar para a primeira (na estrada, longe das casas): de novo daqui a pouco, enquanto ele anda pela cidade; depois
+            // de 6 tentativas, os grupos de busca não esperam mais por ela
+            if (++_tentativasDaPrimeira < TentativasDaPrimeira)
+            {
+                _armarPrimeira = true;
+                _armarEm = Time.time + 15f;
+                return;
+            }
+            _tentativasDaPrimeira = 0;
+            _primeiraFeita.Add(_cidadeMarcada);
         }
+
+        const int TentativasDaPrimeira = 6;
+        int _tentativasDaPrimeira;
+
+        /// <summary>
+        /// A primeira emboscada da cidade está marcada ou no mundo (28/11/2026): os grupos de busca dela esperam
+        /// (SobreviventesDoMundo.TentarUmGrupo), para a primeira gente que se vê ser a da emboscada.
+        /// </summary>
+        public bool PrimeiraEmCurso(int cidade) =>
+            (_armarEm > 0f && _armarPrimeira && _cidadeMarcada == cidade) || (_atual != null && _atual.primeira && _atual.cidade == cidade);
 
         /// <summary>O F1: uma emboscada agora, em volta do jogador (a cidade e o sorteio não contam).</summary>
         public string ArmarAgora(JogadorRede j)
@@ -147,7 +195,7 @@ namespace ZombieCityCleaner.Sobreviventes
             public bool telhado;
         }
 
-        bool Armar(JogadorRede j, out string aviso)
+        bool Armar(JogadorRede j, out string aviso, bool primeira = false)
         {
             var prefab = SobreviventesDoMundo.Instancia != null ? SobreviventesDoMundo.Instancia.prefab : null;
             if (prefab == null) { aviso = "sem o prefab dos sobreviventes."; return false; }
@@ -169,7 +217,7 @@ namespace ZombieCityCleaner.Sobreviventes
                 (postos[i], postos[k]) = (postos[k], postos[i]);
             }
             int n = Mathf.Min(postos.Count, Random.Range(4, 8));
-            var e = new Emboscada { cidade = MundoDoJogo.Pronto.CidadeEm(p.x, p.z), centro = p };
+            var e = new Emboscada { cidade = MundoDoJogo.Pronto.CidadeEm(p.x, p.z), centro = p, primeira = primeira };
             var g = new GrupoDeSobreviventes { cidade = -1, quantos = n, emboscada = true };
             e.grupo = g;
             int id = GrupoBase + (_contador++ % 900);
@@ -349,6 +397,8 @@ namespace ZombieCityCleaner.Sobreviventes
             }
             e.grupo.membros.Clear();
             _atual = null;
+            // (28/11/2026) a primeira da cidade acabou: os grupos de busca dela podem vir
+            if (e.primeira) _primeiraFeita.Add(e.cidade);
             Debug.Log("[Emboscadas] A emboscada saiu.");
         }
 

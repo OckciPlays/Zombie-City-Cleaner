@@ -204,6 +204,51 @@ namespace ZombieCityCleaner.Moradores
             MoradoresDoBunker.Instancia?.ConversaComMorador(this, cliente.PlayerObject.GetComponent<JogadorRede>(), comecou);
         }
 
+        // ------------------------------------------------------------------ o golpe de um jogador (29/11/2026)
+
+        /// <summary>
+        /// Na máquina de quem bateu (ou atirou): o morador levou o golpe. O anfitrião confere e todos veem o tranco de dor, ouvem
+        /// o gemido e leem o pedido para parar (a pedido: "a gente não deve dar dano nos NPC do nosso bunker, mas seria
+        /// interessante ter a animação do soco por exemplo, eles tendo reação de dor, e falando para parar ou melhor não fazer
+        /// isso"). Ninguém aqui perde vida.
+        /// </summary>
+        public void PedirApanhou(bool golpe)
+        {
+            if (IsSpawned) ApanhouDeJogadorRpc(golpe);
+        }
+
+        float _proximaDor, _proximaQueixa;
+
+        [Rpc(SendTo.Server)]
+        void ApanhouDeJogadorRpc(bool golpe, RpcParams parametros = default)
+        {
+            if (!NetworkManager.ConnectedClients.TryGetValue(parametros.Receive.SenderClientId, out var cliente) || cliente.PlayerObject == null) return;
+            var quem = cliente.PlayerObject.transform.position;
+            // (o golpe de perto; o tiro, no alcance das armas)
+            float alcance = golpe ? 4f : 150f;
+            if ((quem - transform.position).sqrMagnitude > alcance * alcance) return;
+            float agora = Time.time;
+            if (agora < _proximaDor) return;
+            _proximaDor = agora + 0.3f;
+            bool fala = agora >= _proximaQueixa;
+            if (fala) _proximaQueixa = agora + 2.5f;
+            ApanhouRpc(quem, fala);
+        }
+
+        /// <summary>Quantas vezes, nesta máquina, um morador reagiu a um golpe (para os testes).</summary>
+        public static int ReacoesDeDor { get; private set; }
+
+        [Rpc(SendTo.Everyone)]
+        void ApanhouRpc(Vector3 deOnde, bool fala)
+        {
+            ReacoesDeDor++;
+            Combat.ReacaoDeDor.Tocar(Animador, deOnde);
+            var f = Fala.Value;
+            int semente = (int)(NetworkObjectId & 0x7FFFFFFF);
+            Combat.VozDoPersonagem.Tocar(this, (f.mulher ? 2 : 0) + (semente & 1), Combat.TipoDeVoz.Golpe, transform.position + Vector3.up * 1.6f, true, 0.9f);
+            if (fala) Sobreviventes.FalasDosSobreviventes.MostrarEm(transform, semente, Sobreviventes.Frase.Apanhou, f.nomeCompleto.ToString());
+        }
+
         public override void OnNetworkDespawn()
         {
             Todos.Remove(this);

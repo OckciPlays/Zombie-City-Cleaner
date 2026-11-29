@@ -89,7 +89,7 @@ namespace ZombieCityCleaner.Sobreviventes
         static readonly int FireId = Animator.StringToHash("Fire");
 
         float _velocidade, _medida, _janela;
-        Vector3 _posJanela;
+        Vector3 _posJanela, _planoMedido, _planoSuave;
         IdentidadeDoSobrevivente _vestido;
         bool _vestidoUmaVez, _caido;
         ParteDoSobrevivente[] _partes;
@@ -203,9 +203,16 @@ namespace ZombieCityCleaner.Sobreviventes
         void Update()
         {
             if (!IsSpawned || corpo == null || corpo.animador == null) return;
+            // (26/11/2026) a direção também, para as pernas andarem de lado e de costas (Player/DirecaoDoCorpo.cs)
             float medida;
-            if (NaCacamba) medida = 0f;   // (25/11/2026: na caçamba, ele anda com o carro, parado nela)
-            else if (IsServer && agente != null && agente.enabled) medida = new Vector3(agente.velocity.x, 0f, agente.velocity.z).magnitude;
+            Vector3 plano;
+            // (25/11/2026: na caçamba, ele anda com o carro, parado nela; 28/11/2026: sentado no banco também)
+            if (NaCacamba || NoBanco) { medida = 0f; plano = Vector3.zero; }
+            else if (IsServer && agente != null && agente.enabled)
+            {
+                plano = new Vector3(agente.velocity.x, 0f, agente.velocity.z);
+                medida = plano.magnitude;
+            }
             else
             {
                 // os outros medem a posição recebida (como o corpo dos outros jogadores)
@@ -214,22 +221,28 @@ namespace ZombieCityCleaner.Sobreviventes
                 {
                     var d = transform.position - _posJanela;
                     d.y = 0f;
-                    _medida = Mathf.Min(d.magnitude / _janela, 6f);
+                    _planoMedido = Vector3.ClampMagnitude(d / _janela, 6f);
+                    _medida = _planoMedido.magnitude;
                     _posJanela = transform.position;
                     _janela = 0f;
                 }
                 medida = _medida;
+                plano = _planoMedido;
             }
-            _velocidade = Mathf.Lerp(_velocidade, medida, 1f - Mathf.Exp(-12f * Time.deltaTime));
+            float suave = 1f - Mathf.Exp(-12f * Time.deltaTime);
+            _velocidade = Mathf.Lerp(_velocidade, medida, suave);
+            _planoSuave = Vector3.Lerp(_planoSuave, plano, suave);
             if (_caido)
             {
                 Assentar();
                 return;
             }
             corpo.animador.SetFloat(SpeedId, _velocidade);
+            DirecaoDoCorpo.Por(corpo.animador, transform, _planoSuave);
             corpo.animador.SetBool(AimingId, _mirando.Value);
             PoseNoAnimador();   // (18/11/2026) agachado atrás da proteção baixa (Sobrevivente.Pose.cs)
             Ajoelhar();
+            PoseNoBanco();   // (28/11/2026) sentado no carro (Sobrevivente.Banco.cs)
             if (!IsServer) return;
             if (agente != null && !agente.enabled && Time.time >= _proximoLigar)
             {
@@ -244,7 +257,7 @@ namespace ZombieCityCleaner.Sobreviventes
         // no anfitrião: o agente liga quando há NavMesh embaixo (até 2 m)
         void LigarOAgente()
         {
-            if (agente == null || agente.enabled || _morto.Value || NaCacamba) return;
+            if (agente == null || agente.enabled || _morto.Value || NaCacamba || NoBanco) return;
             // (o chão primeiro: perto, na altura dos pés; senão, o mais perto, sem subir mais de meio metro, como no tampo
             // de um balcão)
             if (!NavMesh.SamplePosition(transform.position, out var hit, 0.6f, NavMesh.AllAreas)
@@ -332,7 +345,7 @@ namespace ZombieCityCleaner.Sobreviventes
             // (25/11/2026) o Capitão não sangra nem perde vida: reclama
             if (Imortal)
             {
-                if (autor != null) Reclamar();
+                if (autor != null) Reclamar(autor.transform.position);
                 return;
             }
             SangueRpc(ponto, autor != null ? (autor.transform.position + Vector3.up * 1.5f - ponto).normalized : Vector3.up,

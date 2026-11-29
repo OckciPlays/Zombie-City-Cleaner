@@ -9,9 +9,10 @@ namespace ZombieCityCleaner.Zombies
     /// peito) até o sol sem nada no caminho: o cenário (o chão, as construções e as casas, camadas Default e TransparentFX)
     /// e os carros fazem sombra; pelas janelas e portas (a colisão das casas e dos prédios tem os vãos abertos) o sol
     /// entra; dentro do bunker (as áreas internas) nunca é sol; debaixo da copa de uma árvore viva é sombra
-    /// (FlorestaDoMundo.SobAsCopas: as copas não têm colisão). O sol do jogo fica parado no céu de dia (AmbienteDoDia: 55° de
-    /// altura, a mesma direção o dia todo), então a sombra de cada coisa fica no mesmo lugar, e a conta vale de madrugada
-    /// para prever (o abrigo ao amanhecer).
+    /// (FlorestaDoMundo.SobAsCopas: as copas não têm colisão). (26/11/2026, a pedido) O sol anda no céu (AmbienteDoDia.GiroDoSol:
+    /// nasce às 6h no leste, 58° às 12h30, se põe às 19h no oeste), e a sombra anda junto: o abrigo da madrugada é escolhido
+    /// pela sombra do meio-dia (<see cref="ExpostoAoMeioDia"/>, e o que tem teto vale mais), e quem fica no sol quando a
+    /// sombra sai de cima dele foge para outra (Zumbi.Sol.cs). Antes, o sol ficava parado a 55° o dia todo.
     /// </summary>
     public partial class ZombieManager
     {
@@ -37,27 +38,36 @@ namespace ZombieCityCleaner.Zombies
         public bool ProtegerDoSol => (EDia || Amanhecendo) && Tempo.Sol > 0.05f;
 
         /// <summary>
-        /// A direção do ponto para o sol do dia (a altura e o giro do sol de dia do AmbienteDoDia: o sol fica parado no céu
-        /// de dia, então vale também de madrugada, para prever onde ele vai bater), ou zero sem o ambiente.
+        /// A direção do ponto para o sol nesta hora (o caminho do sol do AmbienteDoDia), ou zero sem o ambiente. Com o sol
+        /// abaixo do horizonte, para baixo (sem sol).
         /// </summary>
-        Vector3 ParaOSol()
+        Vector3 ParaOSol(float hora)
         {
             if (_ambiente == null)
             {
                 _ambiente = FindAnyObjectByType<AmbienteDoDia>();
                 if (_ambiente == null) return Vector3.zero;
             }
-            return -(Quaternion.Euler(_ambiente.dia.alturaLuz, -30f, 0f) * Vector3.forward);
+            return AmbienteDoDia.ParaOSol(hora, _ambiente.dia.alturaLuz);
         }
 
         /// <summary>
-        /// Este ponto (os pés) fica no sol do dia? Um raio do peito até o sol sem nada no caminho (as construções, os carros;
-        /// pelas janelas e portas abertas o sol entra), fora da copa das árvores e fora do bunker. Não olha a hora.
+        /// Este ponto (os pés) fica no sol agora? Um raio do peito até o sol sem nada no caminho (as construções, os carros;
+        /// pelas janelas e portas abertas o sol entra), fora da copa das árvores e fora do bunker. Não olha as nuvens.
         /// </summary>
-        public bool Exposto(Vector3 pes)
+        public bool Exposto(Vector3 pes) => Exposto(pes, CicloDoDia.Hora);
+
+        /// <summary>
+        /// Este ponto fica no sol do meio-dia (o sol mais alto)? Para escolher o abrigo de madrugada, antes de o sol nascer: a
+        /// sombra que ainda vale quando o sol está mais alto (a de um teto vale o dia todo).
+        /// </summary>
+        public bool ExpostoAoMeioDia(Vector3 pes) => Exposto(pes, AmbienteDoDia.MeioDia);
+
+        /// <summary>Este ponto fica no sol nesta hora?</summary>
+        public bool Exposto(Vector3 pes, float hora)
         {
             if (AreaInterna.Contem(pes)) return false;
-            Vector3 paraOSol = ParaOSol();
+            Vector3 paraOSol = ParaOSol(hora);
             if (paraOSol.y < 0.05f) return false;   // sem sol
             if (Physics.Raycast(pes + Vector3.up * AlturaDoTesteDoSol, paraOSol, 200f, MascaraDaSombra, QueryTriggerInteraction.Ignore)) return false;
             var floresta = FlorestaDoMundo.Instancia;

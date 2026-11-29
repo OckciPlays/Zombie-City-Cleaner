@@ -16,6 +16,10 @@ namespace ZombieCityCleaner.UI
     /// </list>
     /// No fim: pegou, o peixe salta para fora do círculo com o respingo; escapou, ele foge para a borda e some. Quem chama é o
     /// <see cref="PescaJogador"/> (o OnGUI dele).
+    /// <para>A arte (27/11/2026, a imagem do Pedro: "podemos dar uma melhorada nos graficos da pesca"): a água com manchas e
+    /// fios de luz, as bolhas subindo, a linha descendo até a boia, a boia vermelha e branca com a onda em volta, o peixe
+    /// desenhado (tingido pela espécie) com o rastro do rabo e as contas com brilho. As peças são PNGs em
+    /// Art/UI/Pesca/Resources/Pesca, feitas pelo D:\Zombiegame\Trabalho-Claude\pesca_arte\gerar.py.</para>
     /// </summary>
     public static class CirculoDaPesca
     {
@@ -23,17 +27,24 @@ namespace ZombieCityCleaner.UI
         const float Raio = 100f, AbaixoDaMira = 150f;
         /// <summary>Quanto dura o fim (o salto ou a fuga), em s.</summary>
         const float DuracaoDoFim = 0.9f;
-        const int Contas = 60;
+        const int Contas = 60, Bolhas = 9;
 
-        static Texture2D _disco, _anel, _ponto, _peixe, _boia;
-        static readonly Color CorDaBoia = new Color(0.86f, 0.16f, 0.13f);
+        static Texture2D _agua, _bolha, _boia, _peixe, _rastro, _conta, _halo, _anel, _ponto;
+        // (27/11/2026, os 22 peixes) um desenho por forma (FormaDoPeixe), em cinza para tingir
+        static readonly Texture2D[] _formas = new Texture2D[7];
+        static readonly Color Verde = new Color(0.42f, 1f, 0.5f, 1f), Vermelho = new Color(1f, 0.4f, 0.3f, 1f);
+        static readonly Color BrilhoDoMutante = new Color(0.55f, 1f, 0.45f, 1f);
 
         // o fim (a foto da briga no último quadro)
         static float _fimDesde = -10f;
-        static bool _fimPegou;
+        static bool _fimPegou, _fimMutante;
         static Vector2 _fimPeixe;
         static float _fimRumo, _fimTamanho;
         static Color _fimCor;
+        static FormaDoPeixe _fimForma;
+        // o respingo do salto (onde ele caiu, no disco, e quando)
+        static float _ultimoNoAr, _caiuEm = -10f;
+        static Vector2 _ondeCaiu;
 
         /// <summary>O fim ainda está na tela.</summary>
         public static bool Mostrando => Time.unscaledTime - _fimDesde < DuracaoDoFim;
@@ -46,43 +57,76 @@ namespace ZombieCityCleaner.UI
             _fimPeixe = b.Peixe;
             _fimRumo = b.Rumo;
             _fimTamanho = b.Jeito.tamanho;
-            _fimCor = b.Jeito.cor;
+            _fimCor = b.Cor;
+            _fimForma = b.Jeito.forma;
+            _fimMutante = b.Jeito.mutante;
+            _ultimoNoAr = 0f;
         }
 
         /// <summary>A briga, a cada OnGUI (Repaint).</summary>
         public static void Desenhar(BrigaDoPeixe b)
         {
-            Preparar();
+            if (!Preparar()) return;
             float u = Screen.height / 720f, R = Raio * u;
             Vector2 c = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f + AbaixoDaMira * u);
+            // na fúria, o círculo treme
+            if (b.Furia) c += new Vector2(Mathf.PerlinNoise(Time.unscaledTime * 22f, 0.1f) - 0.5f, Mathf.PerlinNoise(0.7f, Time.unscaledTime * 22f) - 0.5f) * (4f * u);
             var antes = GUI.color;
             Agua(c, R, 1f);
-            // a boia e a área dela
+            if (b.Correnteza.sqrMagnitude > 0.0001f) Correnteza(c, R, b.Correnteza);
+            if (b.Furia)
+            {
+                GUI.color = new Color(1f, 0.3f, 0.2f, 0.25f + 0.2f * Mathf.Sin(Time.unscaledTime * 9f));
+                GUI.DrawTexture(Quadrado(c, R * 2.12f), _anel);
+            }
+            // a linha descendo de cima (da vara) até a boia
             Vector2 boia = c + new Vector2(b.Boia.x, -b.Boia.y) * R;
             float rb = BrigaDoPeixe.RaioDaBoia * R;
-            GUI.color = b.NoPeixe ? new Color(0.6f, 1f, 0.65f, 0.75f) : new Color(1f, 1f, 1f, 0.45f);
-            GUI.DrawTexture(Quadrado(boia, rb * 2f), _anel);
-            // o peixe (com o arranco, um rastro)
+            Linha(c + new Vector2(0.18f * R, -1.38f * R), boia + new Vector2(0f, -rb * 0.7f), new Color(0.88f, 0.94f, 1f, 0.6f), 1.2f * u);
+            // a área da boia (onde ela pega o peixe): o anel, verde em cima dele, e uma onda saindo
+            GUI.color = b.NoPeixe ? new Color(0.55f, 1f, 0.6f, 0.85f) : new Color(0.85f, 0.95f, 1f, 0.45f);
+            GUI.DrawTexture(Quadrado(boia, rb * 2.2f), _anel);
+            float onda = Mathf.Repeat(Time.unscaledTime * 0.9f, 1f);
+            GUI.color = new Color(0.85f, 0.95f, 1f, (1f - onda) * 0.35f);
+            GUI.DrawTexture(Quadrado(boia, rb * (2.2f + 1.8f * onda)), _anel);
+            // o peixe (o rastro do rabo mais forte no arranco): no salto, maior e com a sombra na água; no mergulho, escuro; o
+            // fantasma some; o mutante com o brilho doente em volta
             Vector2 peixe = c + new Vector2(b.Peixe.x, -b.Peixe.y) * R;
-            if (b.Arranco > 0.05f)
+            float raio = b.Jeito.tamanho * R;
+            if (b.NoAr > 0f)
             {
-                Vector2 atras = new Vector2(-Mathf.Cos(b.Rumo * Mathf.Deg2Rad), Mathf.Sin(b.Rumo * Mathf.Deg2Rad));
-                for (int i = 1; i <= 3; i++)
-                    Peixe(peixe + atras * (i * 0.06f * R), b.Rumo, b.Jeito.tamanho * R, b.Jeito.cor, 0.22f * b.Arranco / i);
+                GUI.color = new Color(0f, 0.05f, 0.1f, 0.3f);
+                GUI.DrawTexture(Quadrado(peixe, raio * 2.2f * (1f - 0.3f * b.NoAr)), _halo);
             }
-            Peixe(peixe, b.Rumo, b.Jeito.tamanho * R, b.Jeito.cor, 1f);
+            else if (_ultimoNoAr > 0f) { _caiuEm = Time.unscaledTime; _ondeCaiu = b.Peixe; }
+            _ultimoNoAr = b.NoAr;
+            float caiu = (Time.unscaledTime - _caiuEm) / 0.5f;
+            if (caiu < 1f)
+            {
+                Vector2 onde = c + new Vector2(_ondeCaiu.x, -_ondeCaiu.y) * R;
+                GUI.color = new Color(0.9f, 0.97f, 1f, (1f - caiu) * 0.7f);
+                GUI.DrawTexture(Quadrado(onde, raio * (1.5f + 2.5f * caiu)), _anel);
+                GUI.DrawTexture(Quadrado(onde, raio * (0.8f + 1.6f * caiu)), _anel);
+            }
+            if (b.Jeito.mutante && b.Visivel > 0.05f)
+            {
+                GUI.color = new Color(BrilhoDoMutante.r, BrilhoDoMutante.g, BrilhoDoMutante.b, (0.28f + 0.12f * Mathf.Sin(Time.unscaledTime * 5f)) * b.Visivel);
+                GUI.DrawTexture(Quadrado(peixe, raio * 4.2f), _halo);
+            }
+            var cor = b.Mergulhado ? Color.Lerp(new Color(0.04f, 0.12f, 0.2f), b.Cor, 0.3f) : b.Cor;
+            Peixe(peixe + new Vector2(0f, -b.NoAr * 0.1f * R), b.Rumo, raio * (1f + 0.45f * b.NoAr), cor, b.Visivel,
+                  b.NoAr > 0f ? 0f : Mathf.Clamp01(0.3f + b.Arranco), b.Jeito.forma);
             GUI.color = Color.white;
-            GUI.DrawTexture(Quadrado(boia, rb * 1.6f), _boia);
+            GUI.DrawTexture(Quadrado(boia, rb * 1.7f), _boia);
             // a barra de captura
-            Contas_(c, R, b.Captura, b.NoPeixe ? new Color(0.35f, 0.9f, 0.4f, 0.95f) : new Color(0.95f, 0.35f, 0.25f, 0.95f), 1f);
+            Contas_(c, R, b.Captura, b.NoPeixe ? Verde : Vermelho, 1f);
             GUI.color = antes;
         }
 
         /// <summary>O fim, depois da briga, enquanto <see cref="Mostrando"/>.</summary>
         public static void DesenharFim()
         {
-            if (!Mostrando) return;
-            Preparar();
+            if (!Mostrando || !Preparar()) return;
             float k = Mathf.Clamp01((Time.unscaledTime - _fimDesde) / DuracaoDoFim);
             float u = Screen.height / 720f, R = Raio * u;
             Vector2 c = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f + AbaixoDaMira * u);
@@ -94,7 +138,12 @@ namespace ZombieCityCleaner.UI
             {
                 // salta para cima, para fora do círculo, girando, e o respingo
                 Vector2 salto = p + new Vector2(0f, -(R * 1.5f) * Mathf.Sin(k * Mathf.PI * 0.6f) + R * 0.4f * k * k);
-                Peixe(salto, _fimRumo + 200f * k, _fimTamanho * R * (1f + 0.5f * k), _fimCor, 1f - k * k);
+                if (_fimMutante)
+                {
+                    GUI.color = new Color(BrilhoDoMutante.r, BrilhoDoMutante.g, BrilhoDoMutante.b, 0.3f * (1f - k));
+                    GUI.DrawTexture(Quadrado(salto, _fimTamanho * R * 4.2f), _halo);
+                }
+                Peixe(salto, _fimRumo + 200f * k, _fimTamanho * R * (1f + 0.5f * k), _fimCor, 1f - k * k, 0f, _fimForma);
                 for (int i = 0; i < 12; i++)
                 {
                     float a = i * 30f * Mathf.Deg2Rad + 0.3f;
@@ -102,13 +151,13 @@ namespace ZombieCityCleaner.UI
                     GUI.color = new Color(0.85f, 0.95f, 1f, (1f - k) * 0.9f);
                     GUI.DrawTexture(Quadrado(gota, 5f * u), _ponto);
                 }
-                Contas_(c, R, 1f, new Color(0.35f, 0.9f, 0.4f, 0.95f), some);
+                Contas_(c, R, 1f, Verde, some);
             }
             else
             {
                 // foge pelo rumo dele até a borda e some
                 Vector2 rumo = new Vector2(Mathf.Cos(_fimRumo * Mathf.Deg2Rad), -Mathf.Sin(_fimRumo * Mathf.Deg2Rad));
-                Peixe(p + rumo * (R * 1.1f * k), _fimRumo, _fimTamanho * R, _fimCor, 1f - k);
+                Peixe(p + rumo * (R * 1.1f * k), _fimRumo, _fimTamanho * R, _fimCor, 1f - k, 0f, _fimForma);
                 Contas_(c, R, 0f, Color.clear, some);
             }
             GUI.color = antes;
@@ -118,44 +167,103 @@ namespace ZombieCityCleaner.UI
 
         static void Agua(Vector2 c, float R, float alfa)
         {
-            GUI.color = new Color(1f, 1f, 1f, alfa);
-            GUI.DrawTexture(Quadrado(c, R * 2f), _disco);
+            GUI.color = new Color(1f, 1f, 1f, 0.96f * alfa);
+            GUI.DrawTexture(Quadrado(c, R * 2f), _agua);
             // as ondinhas: anéis que nascem dentro do disco, crescem e somem (cada um num lugar a cada volta)
-            for (int i = 0; i < 5; i++)
+            for (int i = 0; i < 4; i++)
             {
-                float t = Time.unscaledTime * 0.32f + i / 5f;
+                float t = Time.unscaledTime * 0.3f + i / 4f;
                 int volta = Mathf.FloorToInt(t);
                 float f = t - volta;
                 float a = Hash(volta * 7 + i * 131) * Mathf.PI * 2f, d = Mathf.Sqrt(Hash(volta * 13 + i * 71)) * 0.55f;
                 Vector2 centro = c + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * (d * R);
-                GUI.color = new Color(0.85f, 0.95f, 1f, (1f - f) * 0.28f * alfa);
+                GUI.color = new Color(0.8f, 0.92f, 1f, (1f - f) * 0.22f * alfa);
                 GUI.DrawTexture(Quadrado(centro, R * (0.12f + 0.55f * f)), _anel);
+                GUI.color = new Color(0.8f, 0.92f, 1f, (1f - f) * 0.14f * alfa);
+                GUI.DrawTexture(Quadrado(centro, R * (0.06f + 0.3f * f)), _anel);
+            }
+            // as bolhas: sobem devagar, balançando, e somem perto da beira
+            for (int i = 0; i < Bolhas; i++)
+            {
+                float t = Time.unscaledTime * (0.05f + 0.06f * Hash(i * 31 + 7)) + Hash(i * 17 + 3) * 2f;
+                int volta = Mathf.FloorToInt(t / 2f);
+                float y = Mathf.Repeat(t, 2f) - 1f;
+                float x = (Hash(i * 53 + volta * 11) * 1.5f - 0.75f) + Mathf.Sin(Time.unscaledTime * 0.8f + i * 1.7f) * 0.04f;
+                float d = Mathf.Sqrt(x * x + y * y);
+                float a = (1f - Mathf.SmoothStep(0.72f, 0.92f, d)) * 0.85f * alfa;
+                if (a <= 0.01f) continue;
+                GUI.color = new Color(1f, 1f, 1f, a);
+                GUI.DrawTexture(Quadrado(c + new Vector2(x, -y) * R, R * (0.07f + 0.1f * Hash(i * 5 + 1))), _bolha);
             }
         }
 
-        static void Peixe(Vector2 centro, float rumo, float raio, Color cor, float alfa)
+        // o peixe, virado para o rumo dele (a cabeça do desenho é para a direita); nadando para a esquerda, o desenho vira de
+        // cabeça para baixo (para a barriga continuar embaixo); atrás do rabo, o rastro
+        static void Peixe(Vector2 centro, float rumo, float raio, Color cor, float alfa, float rastro, FormaDoPeixe forma)
         {
             if (alfa <= 0.01f) return;
+            var desenho = _formas[(int)forma] != null ? _formas[(int)forma] : _peixe;
             var matriz = GUI.matrix;
             GUIUtility.RotateAroundPivot(-rumo, centro);
-            GUI.color = new Color(cor.r, cor.g, cor.b, cor.a * alfa);
             float w = raio * 3.2f, h = w * 0.5f;
-            GUI.DrawTexture(new Rect(centro.x - w * 0.5f, centro.y - h * 0.5f, w, h), _peixe);
+            if (rastro > 0.01f)
+            {
+                GUI.color = new Color(1f, 1f, 1f, 0.8f * rastro * alfa);
+                GUI.DrawTexture(Quadrado(centro + new Vector2(-w * 0.62f, 0f), w * 0.5f), _rastro);
+            }
+            bool virado = Mathf.Cos(rumo * Mathf.Deg2Rad) < 0f;
+            GUI.color = new Color(cor.r, cor.g, cor.b, cor.a * alfa);
+            GUI.DrawTextureWithTexCoords(new Rect(centro.x - w * 0.5f, centro.y - h * 0.5f, w, h), desenho, virado ? new Rect(0f, 1f, 1f, -1f) : new Rect(0f, 0f, 1f, 1f));
             GUI.matrix = matriz;
         }
 
-        // a barra de captura: contas na borda, do alto no sentido do relógio
+        // a correnteza dos rios e dos riachos: riscos claros correndo pela água, para o lado dela
+        static void Correnteza(Vector2 c, float R, Vector2 correnteza)
+        {
+            float forca = Mathf.Clamp01(correnteza.magnitude / 0.25f);
+            Vector2 rumo = correnteza.normalized, lado = new Vector2(-rumo.y, rumo.x);
+            for (int i = 0; i < 7; i++)
+            {
+                float f = Mathf.Repeat(Time.unscaledTime * (0.35f + 0.25f * forca) + Hash(i * 19 + 5), 1f);
+                float l = (Hash(i * 37 + 11) * 1.4f - 0.7f);
+                Vector2 meio = lado * l + rumo * (f * 1.8f - 0.9f);
+                if (meio.magnitude > 0.85f) continue;
+                Vector2 a = c + new Vector2(meio.x, -meio.y) * R, b = a + new Vector2(rumo.x, -rumo.y) * (R * 0.18f);
+                Linha(a, b, new Color(0.85f, 0.95f, 1f, 0.22f * Mathf.Sin(f * Mathf.PI) * (0.5f + 0.5f * forca)), 1.5f * Screen.height / 720f);
+            }
+        }
+
+        // a linha da vara: um traço fino de a até b
+        static void Linha(Vector2 a, Vector2 b, Color cor, float largura)
+        {
+            Vector2 d = b - a;
+            float comprimento = d.magnitude;
+            if (comprimento < 1f) return;
+            var matriz = GUI.matrix;
+            GUIUtility.RotateAroundPivot(Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg, a);
+            GUI.color = cor;
+            GUI.DrawTexture(new Rect(a.x, a.y - largura * 0.5f, comprimento, largura), Texture2D.whiteTexture);
+            GUI.matrix = matriz;
+        }
+
+        // a barra de captura: contas na borda, do alto no sentido do relógio; as cheias com um brilho em volta
         static void Contas_(Vector2 c, float R, float cheio, Color cor, float alfa)
         {
-            float u = Screen.height / 720f, rc = R + 9f * u;
+            float u = Screen.height / 720f, rc = R + 11f * u, lado = 9f * u;
             int n = Mathf.RoundToInt(Mathf.Clamp01(cheio) * Contas);
+            GUI.color = new Color(cor.r, cor.g, cor.b, 0.38f * alfa);
+            for (int i = 0; i < n; i++) GUI.DrawTexture(Quadrado(Conta(c, rc, i), lado * 2.2f), _halo);
             for (int i = 0; i < Contas; i++)
             {
-                float a = (i + 0.5f) / Contas * Mathf.PI * 2f;
-                Vector2 p = c + new Vector2(Mathf.Sin(a), -Mathf.Cos(a)) * rc;
-                GUI.color = i < n ? new Color(cor.r, cor.g, cor.b, cor.a * alfa) : new Color(0.05f, 0.08f, 0.12f, 0.55f * alfa);
-                GUI.DrawTexture(Quadrado(p, 6.5f * u), _ponto);
+                GUI.color = i < n ? new Color(cor.r, cor.g, cor.b, alfa) : new Color(0.3f, 0.32f, 0.35f, 0.9f * alfa);
+                GUI.DrawTexture(Quadrado(Conta(c, rc, i), lado), _conta);
             }
+        }
+
+        static Vector2 Conta(Vector2 c, float rc, int i)
+        {
+            float a = (i + 0.5f) / Contas * Mathf.PI * 2f;
+            return c + new Vector2(Mathf.Sin(a), -Mathf.Cos(a)) * rc;
         }
 
         static Rect Quadrado(Vector2 c, float lado) => new Rect(c.x - lado * 0.5f, c.y - lado * 0.5f, lado, lado);
@@ -168,19 +276,23 @@ namespace ZombieCityCleaner.UI
 
         // ------------------------------------------------------------------ as texturas (feitas uma vez)
 
-        static void Preparar()
+        // as peças desenhadas (os PNGs) e as feitas aqui (o anel e o ponto); sem os PNGs, nada (não quebra a pesca)
+        static bool Preparar()
         {
-            if (_disco != null) return;
-            _disco = Fazer(256, 256, (x, y) =>
+            if (_agua != null) return true;
+            _agua = Resources.Load<Texture2D>("Pesca/Agua");
+            _bolha = Resources.Load<Texture2D>("Pesca/Bolha");
+            _boia = Resources.Load<Texture2D>("Pesca/Boia");
+            _peixe = Resources.Load<Texture2D>("Pesca/Peixe_Cinza");
+            for (int i = 0; i < _formas.Length; i++) _formas[i] = Resources.Load<Texture2D>("Pesca/Peixe_" + (FormaDoPeixe)i + "_Cinza");
+            _rastro = Resources.Load<Texture2D>("Pesca/Rastro");
+            _conta = Resources.Load<Texture2D>("Pesca/Conta");
+            _halo = Resources.Load<Texture2D>("Pesca/Halo");
+            if (_agua == null || _bolha == null || _boia == null || _peixe == null || _rastro == null || _conta == null || _halo == null)
             {
-                float d = Mathf.Sqrt(x * x + y * y);
-                if (d > 1f) return Color.clear;
-                float borda = Mathf.Clamp01((1f - d) * 128f);
-                var fundo = Color.Lerp(new Color(0.13f, 0.38f, 0.56f), new Color(0.08f, 0.25f, 0.4f), d * d);
-                fundo = Color.Lerp(new Color(0.04f, 0.12f, 0.2f), fundo, Mathf.Clamp01((1f - d) * 30f));   // (a beira escura)
-                fundo.a = 0.9f * borda;
-                return fundo;
-            });
+                _agua = null;
+                return false;
+            }
             _anel = Fazer(128, 128, (x, y) =>
             {
                 float d = Mathf.Sqrt(x * x + y * y);
@@ -192,26 +304,7 @@ namespace ZombieCityCleaner.UI
                 float d = Mathf.Sqrt(x * x + y * y);
                 return new Color(1f, 1f, 1f, Mathf.Clamp01((1f - d) * 6f));
             });
-            // o peixe virado para a direita (a cabeça em +x): o corpo, o rabo em V e o olho; mais escuro no dorso
-            _peixe = Fazer(128, 64, (x, y) =>
-            {
-                float corpo = (x - 0.18f) * (x - 0.18f) / (0.62f * 0.62f) + y * y / (0.62f * 0.62f);
-                bool dentro = corpo <= 1f;
-                float ax = -0.62f, rabo = Mathf.InverseLerp(ax + 0.05f, -1f, x);   // de onde o rabo sai até a ponta
-                bool noRabo = x < ax + 0.1f && x > -1f && Mathf.Abs(y) < 0.12f + rabo * 0.75f && Mathf.Abs(y) > rabo * 0.35f - 0.05f;
-                if (!dentro && !noRabo) return Color.clear;
-                float olho = (x - 0.56f) * (x - 0.56f) + (y - 0.14f) * (y - 0.14f);
-                if (olho < 0.006f) return new Color(0.05f, 0.05f, 0.05f, 1f);
-                float tom = Mathf.Lerp(1f, 0.72f, Mathf.Clamp01(y * 1.4f + 0.3f));   // o dorso (y para cima) mais escuro
-                return new Color(tom, tom, tom, 1f);
-            });
-            _boia = Fazer(64, 64, (x, y) =>
-            {
-                float d = Mathf.Sqrt(x * x + y * y);
-                if (d > 1f) return Color.clear;
-                if (d > 0.86f) return new Color(0.08f, 0.06f, 0.06f, Mathf.Clamp01((1f - d) * 40f));
-                return y > -0.08f ? CorDaBoia : new Color(0.96f, 0.96f, 0.94f);
-            });
+            return true;
         }
 
         // uma textura de w x h pela cor em cada ponto (x e y de -1 a 1, y para cima)

@@ -141,6 +141,13 @@ namespace ZombieCityCleaner.Combat
         }
 
         /// <summary>
+        /// O material da nuvem macia (a poeira dos golpes do Brutamonte; null antes de os efeitos nascerem): a fumaça do carro
+        /// pegando fogo usa o mesmo (28/11/2026, Vehicles/Carro.Explosao.cs).
+        /// </summary>
+        public static Material MaterialDaNuvem =>
+            _instancia != null && _instancia._nuvemDoGolpe != null ? _instancia._nuvemDoGolpe.GetComponent<ParticleSystemRenderer>().sharedMaterial : null;
+
+        /// <summary>
         /// O golpe no chão do Brutamonte (05/11/2026, a fúria): uma onda de poeira que corre rente ao chão em volta dos
         /// punhos, um bafo subindo do meio e os torrões de terra voando e caindo. 'forca' em volta de 1 (o terceiro golpe,
         /// 1,35, é o maior). De noite, a poeira fica um pouco mais escura (o material é sem luz).

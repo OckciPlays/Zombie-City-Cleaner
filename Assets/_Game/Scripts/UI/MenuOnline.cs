@@ -44,7 +44,8 @@ namespace ZombieCityCleaner.UI
         /// o foco), um clique o prende de novo, e esse clique não vale como tiro: os comandos só voltam depois de soltar os
         /// botões do mouse. O estado do mouse é lido na hora, para não depender da ordem dos scripts no quadro do clique.
         /// </summary>
-        public static bool Controla => !Aberto && _telas.Count == 0 && Cursor.lockState == CursorLockMode.Locked && !_esperarSoltar && !Cinema;
+        public static bool Controla => !Aberto && _telas.Count == 0 && Cursor.lockState == CursorLockMode.Locked && !_esperarSoltar && !Cinema
+                                       && !EntradaNoMundo.Cobrindo;   // (27/11/2026: a tela de entrada no Lakewood na frente)
 
         /// <summary>
         /// Uma cena de cinema (a introdução e os 5 anos depois do Dia 0, 01/11/2026): o jogador local não recebe comandos,

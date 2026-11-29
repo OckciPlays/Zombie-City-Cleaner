@@ -1,5 +1,6 @@
 using Unity.Netcode;
 using UnityEngine;
+using ZombieCityCleaner.Combat;
 using ZombieCityCleaner.Vehicles;
 using ZombieCityCleaner.World;
 
@@ -116,12 +117,33 @@ namespace ZombieCityCleaner.Sobreviventes
             AplicarAPose();
         }
 
-        // no anfitrião: um jogador acertou o Capitão (o tiro ou o golpe): ele reclama, sem perder vida
-        void Reclamar()
+        // no anfitrião: um jogador acertou o Capitão ou o Gus (o tiro ou o golpe): não perde vida. (29/11/2026, a pedido: "seria
+        // interessante ter a animação do soco por exemplo, eles tendo reação de dor, e falando para parar ou melhor não fazer
+        // isso") o tranco de dor e o gemido para todos, e, no máximo a cada 2,5 s, o pedido para parar
+        float _proximaDor;
+
+        void Reclamar(Vector3 deOnde)
         {
-            if (Time.time < _proximaReclamacao) return;
-            _proximaReclamacao = Time.time + 2.5f;
-            Falar(Frase.Amigo, true);
+            float agora = Time.time;
+            if (agora >= _proximaDor)
+            {
+                _proximaDor = agora + 0.3f;
+                ApanhouRpc(deOnde);
+            }
+            if (agora < _proximaReclamacao) return;
+            _proximaReclamacao = agora + 2.5f;
+            Falar(Frase.Apanhou, true);
         }
+
+        [Rpc(SendTo.Everyone)]
+        void ApanhouRpc(Vector3 deOnde)
+        {
+            ReacoesDeDor++;
+            if (corpo != null) ReacaoDeDor.Tocar(corpo.animador, deOnde);
+            VozLocal(TipoDeVoz.Golpe, 0.9f);
+        }
+
+        /// <summary>Quantas vezes, nesta máquina, um NPC do bunker reagiu a um golpe (para os testes).</summary>
+        public static int ReacoesDeDor { get; private set; }
     }
 }

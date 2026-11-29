@@ -96,7 +96,11 @@ namespace ZombieCityCleaner.Player
             if (_tempoDaMente < PassoDaMente) return;
             float passo = _tempoDaMente;
             _tempoDaMente = 0f;
-            if (Caido.Value || !CorpoAnda)
+            // (27/11/2026, a pedido: "No D0 não perder fome e nem sede e nem sanidade") no Dia 0 a mente não mexe
+            var lakewood = MundoDeLakewood.Instancia;
+            var mundo = MundoDaPartida.Instancia;
+            bool diaZero = (lakewood != null && lakewood.NoDiaZero) || (mundo != null && mundo.NoDiaZero);
+            if (Caido.Value || !CorpoAnda || diaZero)
             {
                 if (MotivosDaMente.Value != 0u) MotivosDaMente.Value = 0u;
                 return;
@@ -371,8 +375,8 @@ namespace ZombieCityCleaner.Player
 
         // ------------------------------------------------ o save e os testes ------------------------------------------------
 
-        /// <summary>O abalo para o save (100 menos a mente; caído, renasce com pelo menos <see cref="MenteAoRenascer"/>).</summary>
-        public float AbaloParaOSave => MenteMaxima - (Caido.Value ? Mathf.Max(_mente, MenteAoRenascer) : (IsServer ? _mente : Sanidade.Value));
+        /// <summary>O abalo para o save (100 menos a mente; caído, 0: ele renasce com a mente cheia, desde 27/11/2026).</summary>
+        public float AbaloParaOSave => Caido.Value ? 0f : MenteMaxima - (IsServer ? _mente : Sanidade.Value);
 
         /// <summary>Só no anfitrião: a mente que veio do save (o abalo: 0 = calma).</summary>
         public void DefinirAbalo(float abalo)
@@ -399,10 +403,11 @@ namespace ZombieCityCleaner.Player
             Sanidade.Value = _mente;
         }
 
-        // quem renasce não volta em colapso
+        // quem renasce volta com a mente cheia (27/11/2026, a pedido: "Quando morrer, restauramos a vida, sanidade, fome e
+        // sede. Por hora vai funcionar assim a vida"; antes, ela ficava como estava, só não voltava em colapso)
         void MenteAoVoltar()
         {
-            if (_mente < MenteAoRenascer) DefinirMenteNoServidor(MenteAoRenascer);
+            DefinirMenteNoServidor(MenteMaxima);
             Sanidade.Value = _mente;
         }
 

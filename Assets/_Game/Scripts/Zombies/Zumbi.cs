@@ -215,6 +215,7 @@ namespace ZombieCityCleaner.Zombies
             float alvo = Atual == Estado.Atacando || Morto ? 0f : Velocidade;
             _velAnimacao = Mathf.Lerp(_velAnimacao, alvo, 1f - Mathf.Exp(-8f * dt));
             if (animador.enabled) animador.SetFloat(SpeedId, _velAnimacao);
+            PernasDoMixamoNoQuadro();
         }
 
         // o golpe: a animação de ataque (só o tronco; caído, não: o tronco de pé por cima do rastejar ficava torto)
@@ -223,6 +224,7 @@ namespace ZombieCityCleaner.Zombies
             _ataqueAte = Time.time + 0.9f;
             if (EhChefe) return;   // (o chefe golpeia pela ação dele)
             if (animador.isActiveAndEnabled && _pernas < 3 && !Petrificado) animador.SetTrigger(AtacarId);
+            else if (animador.isActiveAndEnabled && !Petrificado) MorderNoChao();   // (26/11/2026: rastejando, morde do chão)
             var s = Sons;
             if (s != null) Falar(s.golpe, Fala.Golpe, 1f, 1f, false);   // o rosnado do golpe (Zumbi.Voz.cs)
         }
@@ -382,7 +384,8 @@ namespace ZombieCityCleaner.Zombies
         void AplicarPernasNoAnimador()
         {
             if (EhChefe || !animador.isActiveAndEnabled) return;   // (o controlador do chefe não tem as pernas nem a camada das ações)
-            int pernas = PernasNoAnimador;
+            int pernas = PernasComOMixamo(PernasNoAnimador);   // (26/11/2026: a mordida no chão e o giro do Brutamonte, Zumbi.Mixamo.cs)
+            _pernasAplicadas = pernas;
             animador.SetInteger(PernasId, pernas);
             animador.SetLayerWeight(CamadaAcoes, _pernas >= 3 ? 0f : 1f);
             // deitado ou levantando numa perna (Zumbi.Equilibrio.cs): o levantar não tem transição, o código entra nele

@@ -424,11 +424,31 @@ namespace ZombieCityCleaner.World
             // a colisão num filho, que inclina com o carro (sem roda ou no macaco)
             var colisao = new GameObject("Colisão").transform;
             colisao.SetParent(go.transform, false);
-            var bc = colisao.gameObject.AddComponent<BoxCollider>();
-            bc.center = malha.bounds.center;
-            bc.size = malha.bounds.size;
+            // (28/11/2026, a pedido: "também não vi pular no carro") duas caixas no lugar de uma até o teto: o corpo até a
+            // altura do capô, inteiro, e a cabine em cima, só no meio do comprimento. O capô e o porta-malas ficam livres por
+            // cima, e o pulo (PuloDaJanela.AcharCapo) passa por eles
+            CaixasDoCarro(colisao.gameObject, malha.bounds);
             capo.colisao = colisao;
             return true;
+        }
+
+        /// <summary>A altura do capô, em fração da altura do carro (o sedã de 1,45 m: uns 0,9 m).</summary>
+        const float FracaoDoCapo = 0.6f;
+        /// <summary>O comprimento da cabine, em fração do comprimento do carro (no meio dele).</summary>
+        const float FracaoDaCabine = 0.52f;
+
+        // o corpo (do chão à altura do capô) e a cabine (dali ao teto, no meio do comprimento, um pouco mais estreita)
+        static void CaixasDoCarro(GameObject go, Bounds b)
+        {
+            float capo = b.min.y + b.size.y * FracaoDoCapo;
+            var corpo = go.AddComponent<BoxCollider>();
+            corpo.center = new Vector3(b.center.x, (b.min.y + capo) * 0.5f, b.center.z);
+            corpo.size = new Vector3(b.size.x, capo - b.min.y, b.size.z);
+            var cabine = go.AddComponent<BoxCollider>();
+            bool emZ = b.size.z >= b.size.x;
+            cabine.center = new Vector3(b.center.x, (capo + b.max.y) * 0.5f, b.center.z);
+            cabine.size = emZ ? new Vector3(b.size.x * 0.94f, b.max.y - capo, b.size.z * FracaoDaCabine)
+                              : new Vector3(b.size.x * FracaoDaCabine, b.max.y - capo, b.size.z * 0.94f);
         }
 
         /// <summary>Onde está o carro do mundo (pelos dados, sem precisar do objeto: o anfitrião confere pedidos de longe).</summary>

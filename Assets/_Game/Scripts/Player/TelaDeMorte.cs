@@ -38,12 +38,14 @@ namespace ZombieCityCleaner.Player
             else if (!caido && _aberta) Fechar();
             if (!_aberta || MenuOnline.Pausado) return;
             var teclado = Keyboard.current;
-            if (NaFuga) return;   // (na fuga do Lakewood, a noite recomeça para todos: sem o renascer de cada um)
+            if (NaFuga || NoAtaque) return;   // (na fuga do Lakewood, a noite recomeça para todos: sem o renascer de cada um; no ataque, o checkpoint)
             if (teclado != null && (teclado.enterKey.wasPressedThisFrame || teclado.numpadEnterKey.wasPressedThisFrame)) _vida.PedirRenascer();
         }
 
         // a fuga do Lakewood (23/11/2026): quem cai faz a noite recomeçar para todos, na casa
         static bool NaFuga => World.MundoDeLakewood.Instancia != null && World.MundoDeLakewood.Instancia.NaFuga;
+        // o ataque dos rebeldes (28/11/2026): quem cai faz a missão falhar, e todos voltam ao checkpoint, sem perder nada
+        static bool NoAtaque => World.MundoDeLakewood.Instancia != null && World.MundoDeLakewood.Instancia.NaFugaDoAtaque;
 
         void Fechar()
         {
@@ -88,6 +90,12 @@ namespace ZombieCityCleaner.Player
             if (NaFuga)
             {
                 GUI.Label(new Rect(0, y, Screen.width, 26 * u), "A fuga falhou: em instantes, a noite recomeça na casa, para todos.", _texto);
+                GUI.color = antes;
+                return;
+            }
+            if (NoAtaque)
+            {
+                GUI.Label(new Rect(0, y, Screen.width, 26 * u), "A missão falhou: em instantes, o ataque recomeça na casa da família, sem perder nada.", _texto);
                 GUI.color = antes;
                 return;
             }

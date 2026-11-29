@@ -97,6 +97,9 @@ namespace ZombieCityCleaner.EditorTools
                 estado.motion = clipe;
                 if (nome == "Idle") sm.defaultState = estado;
             }
+            // (26/11/2026) a mordida no chão do Mixamo (as figuras que devoram os corpos no Dia 0, FiguraDeOco)
+            var mordida = MontagemDosZumbis.MordidaHumanoide();
+            if (mordida != null) sm.AddState(MontagemDosZumbis.EstadoDaMordida).motion = mordida;
             EditorUtility.SetDirty(ctrl);
             AssetDatabase.SaveAssets();
             return ctrl;

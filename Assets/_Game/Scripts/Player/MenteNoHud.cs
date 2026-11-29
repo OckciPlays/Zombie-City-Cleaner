@@ -102,22 +102,14 @@ namespace ZombieCityCleaner.Player
             }
             if (faixa == 3) r.position += new Vector2(Mathf.PerlinNoise(Time.time * 18f, 0.3f) - 0.5f, Mathf.PerlinNoise(0.7f, Time.time * 18f) - 0.5f) * 3f * u;
             var antes = GUI.color;
-            // o vazio (escuro), o cheio de baixo para cima, as dobras e, no colapso, as rachaduras
-            // (o vazio é um cinza que aparece na noite escura; o cheio, a cor da faixa)
-            GUI.color = new Color(0.3f, 0.31f, 0.34f, 0.72f);
-            GUI.DrawTexture(r, IconesDaMente.Miolo);
-            float f = Mathf.Clamp01(mente / VidaJogador.MenteMaxima);
-            if (f > 0.001f)
-            {
-                GUI.color = new Color(cor.r, cor.g, cor.b, 0.92f);
-                GUI.DrawTextureWithTexCoords(new Rect(r.x, r.yMax - r.height * f, r.width, r.height * f), IconesDaMente.Miolo, new Rect(0f, 0f, 1f, f));
-            }
-            GUI.color = new Color(0f, 0f, 0f, 0.62f);
-            GUI.DrawTexture(r, IconesDaMente.Dobras);
+            // (27/11/2026, o desenho do Pedro) o vazio escuro e, por cima, o cérebro cheio da esquerda até a mente: calmo, o
+            // azul do desenho; abalado, apavorado e em colapso, o cinza dele na cor da faixa; no colapso, as rachaduras
+            IconesDosMedidores.Desenhar(r, IconesDosMedidores.Icone.Cerebro, mente / VidaJogador.MenteMaxima,
+                faixa == 0 ? (Color?)null : new Color(cor.r, cor.g, cor.b, 0.96f));
             if (faixa == 3)
             {
                 GUI.color = new Color(0.08f, 0f, 0f, 0.85f);
-                GUI.DrawTexture(r, IconesDaMente.Rachaduras);
+                GUI.DrawTexture(r, IconesDaMente.RachadurasDentro(IconesDosMedidores.Cheio(IconesDosMedidores.Icone.Cerebro)));
             }
             GUI.color = antes;
             // a linha do porquê saiu do HUD (12/11/2026: os símbolos dos estados dizem); ela vira a dica do cérebro, com o

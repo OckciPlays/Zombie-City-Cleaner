@@ -106,6 +106,8 @@ namespace ZombieCityCleaner.EditorTools
             foreach (var c in ClipesHumanoidesDoEquilibrio()) clipes[c.Key] = c.Value;
             // as animações dos especiais (Blender/especiais_animacoes.py), se o FBX já existe
             foreach (var c in ClipesHumanoidesEspeciais()) clipes[c.Key] = c.Value;
+            // as do Mixamo (26/11/2026: MontagemDosZumbis.Mixamo.cs), as que já estão na pasta
+            foreach (var c in ClipesHumanoidesDoMixamo()) clipes[c.Key] = c.Value;
             return clipes;
         }
 
@@ -156,9 +158,12 @@ namespace ZombieCityCleaner.EditorTools
         static Dictionary<string, AnimationClip> GravarClipes(Modelo m, Avatar humano)
         {
             var fontes = _fontesSoLidas ?? ClipesHumanoides();
-            return Gravar(m.nome, m.fbx, humano, fontes,
+            var gravados = Gravar(m.nome, m.fbx, humano, fontes,
                           Clipes.Concat(ClipesExtra).Concat(ClipesDaAgonia).Concat(ClipesDoEquilibrio.Where(c => fontes.ContainsKey(c.nome)))
-                                 .Concat(ClipesEspeciais.Where(c => fontes.ContainsKey(c.nome))));
+                                 .Concat(ClipesEspeciais.Where(c => fontes.ContainsKey(c.nome)))
+                                 .Concat(ListaDoMixamo(m.nome).Where(c => fontes.ContainsKey(c.nome))));
+            AjustarORitmoDoMixamo(m.nome, m.fbx, gravados);   // (26/11/2026: o passo das do Mixamo com a velocidade do jogo)
+            return gravados;
         }
 
         /// <summary>Grava os clipes da lista (das fontes Humanoid) no esqueleto do modelo, em Oco/Clipes/&lt;modelo&gt;/.</summary>

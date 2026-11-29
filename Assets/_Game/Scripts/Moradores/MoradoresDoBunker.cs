@@ -152,6 +152,12 @@ namespace ZombieCityCleaner.Moradores
             if (!_reservaPosta && Time.unscaledTime > _iniciadoEm + 3f) PorAReservaDoComeco();
 
             float agora = Agora;
+            // (28/11/2026, a pedido: "Os npc não estão levantando da cama quando começa o 5 anos no bunker, eles ficam todos
+            // deitados e não mantem a rotina deles") o relógio voltou: na build, os moradores começam no Dia 0, com o relógio do
+            // mundo novo (21h do dia 1), e quase todos decidem dormir até as 6h30 do dia 2; o Dia 0 (10h30), a fuga (meia-noite)
+            // e os 5 anos (8h) põem a hora de volta no dia 1, e eles ficavam na cama umas 22 horas do jogo. Quem decidiu com o
+            // relógio de antes decide de novo agora
+            if (agora < _ultimaHora - 0.5f) RelogioVoltou(agora);
             // (um pulo de horas, como o dormir do save ou o Page Up, entra nas barras antes da decisão: com o pulo depois, quem
             // acordou no meio dele passava as horas da noite acordado)
             if (Time.unscaledTime >= _proximoTick || agora - _ultimaHora > 0.25f)
@@ -262,6 +268,23 @@ namespace ZombieCityCleaner.Moradores
             if (salvo != null) salvo.reservaDosMoradores = true;
             if (postos > 0) Registrar($"A reserva do começo entrou no estoque: {postos} itens de comida e bebida na despensa e na bancada da água.");
             Debug.Log($"[Moradores] A reserva do começo: {postos} itens na despensa e na bancada da água ({EstoqueDoBunker.Dias(_moradores.Count):F1} dias para {_moradores.Count}).");
+        }
+
+        // o relógio voltou para trás (28/11/2026: o Dia 0, a fuga e os 5 anos põem a hora de volta no dia 1): os prazos marcados
+        // pelo relógio de antes (até quando a atividade, a falta no estoque, a crise) ficaram no futuro; agora, cada um decide de
+        // novo pela hora de agora (quem dormia levanta se é de dia)
+        void RelogioVoltou(float agora)
+        {
+            int quantos = 0;
+            foreach (var m in _moradores)
+            {
+                var v = m.vida;
+                if (v.ate > agora) { v.ate = agora; quantos++; }
+                if (v.semEstoqueAte > agora) v.semEstoqueAte = agora;
+                if (v.criseAte > agora) v.criseAte = agora;
+            }
+            _ultimaHora = agora;
+            if (quantos > 0) Debug.Log($"[Moradores] O relógio voltou ({CicloDoDia.Relogio()} do dia {CicloDoDia.Dia}): {quantos} moradores decidem de novo.");
         }
 
         // um morador sem vida de antes: já no lugar da atividade de agora (sentado, dormindo), sem andar até lá
@@ -855,7 +878,9 @@ namespace ZombieCityCleaner.Moradores
         public static bool EhOGus(FichaDoMorador f) =>
             f != null && f.nome == SorteioDosMoradores.NomeDoLider && f.sobrenome == SorteioDosMoradores.SobrenomeDoLider;
 
-        static bool GusNoPatio => MundoDeLakewood.Instancia != null && MundoDeLakewood.Instancia.Fase == FaseDaCampanha.OBunker;
+        // (28/11/2026) também no ataque dos rebeldes: o Gus espera no pátio para ouvir o que houve (LakewoodNaCena.Tutorial.cs)
+        static bool GusNoPatio => MundoDeLakewood.Instancia != null &&
+            (MundoDeLakewood.Instancia.Fase == FaseDaCampanha.OBunker || MundoDeLakewood.Instancia.Fase == FaseDaCampanha.SobrevivaAoAtaque);
 
         /// <summary>
         /// O corpo dele está lá fora, no pátio (o Capitão sempre; o Gus durante o tutorial): aqui dentro, ele nunca ganha corpo e

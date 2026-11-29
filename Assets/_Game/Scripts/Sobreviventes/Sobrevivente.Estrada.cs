@@ -80,6 +80,8 @@ namespace ZombieCityCleaner.Sobreviventes
         {
             if (!IsSpawned || corpo == null) return;
             PresoNaCacamba();   // (25/11/2026) o Capitão na caçamba da caminhonete (Sobrevivente.Cacamba.cs)
+            PresoNoBanco();   // (28/11/2026) o rebelde sentado no carro (Sobrevivente.Banco.cs)
+            GirarNoBanco();   // (28/11/2026, a etapa 3) o tronco virado para a janela, mirando
             InclinarOCorpo();   // (18/11/2026) o tronco inclinado espiando pela quina (Sobrevivente.Pose.cs)
             if (!DaEstrada) return;
             _pesoDaPose = Mathf.MoveTowards(_pesoDaPose, _ajoelhado.Value && !_caido ? 1f : 0f, Time.deltaTime * 3f);

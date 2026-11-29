@@ -53,7 +53,11 @@ namespace ZombieCityCleaner.Sobreviventes
                     // (06/11/2026) no fim: os peixes da pesca
                     Item.PeixePequeno, Item.PeixeMedio, Item.PeixeGrande, Item.PeixeDourado, Item.PeixeAssado,
                     // (12/11/2026, a fauna) no fim: o bagre
-                    Item.Bagre },
+                    Item.Bagre,
+                    // (28/11/2026, a etapa 5 da pesca) no fim: os peixes novos, o salmão e a carne de urso (só compra: SoCompra)
+                    Item.PercaAmarela, Item.Crappie, Item.TrutaDeRiacho, Item.Smallmouth, Item.TrutaMarrom, Item.Carpa, Item.Walleye,
+                    Item.Lucio, Item.Steelhead, Item.BagreCabecaChata, Item.Muskie, Item.TrutaAncia, Item.EsturjaoDoLago, Item.EsturjaoBranco,
+                    Item.LucioOco, Item.Guardiao, Item.Salmao, Item.CarneDeUrso },
             // (09/11/2026, a sucata, 2ª leva) no fim (o save guarda o estoque pelo índice): as de sucata. As reais ficam na lista
             // (o comerciante ainda compra), mas não vêm no estoque nem são repostas (SoCompra)
             new[] { Item.Pistola, Item.Espingarda, Item.Submetralhadora, Item.Rifle, Item.Sniper, Item.Faca, Item.Machado, Item.Bastao, Item.Lanca,
@@ -74,7 +78,9 @@ namespace ZombieCityCleaner.Sobreviventes
                     // (06/11/2026) no fim: a pólvora do Armeiro
                     Item.Polvora,
                     // (09/11/2026) a sucata
-                    Item.Sucata },
+                    Item.Sucata,
+                    // (28/11/2026, a etapa 3 da pesca) as ovas e a colher de pesca; e (a etapa 5) as carnes dos zumbis, só compra
+                    Item.Ovas, Item.Colher, Item.CarneDeOco, Item.CarneDeLong, Item.CarneDeBrutamonte, Item.CarneDeChefe },
             new[] { Item.MochilaPequena, Item.MochilaMedia, Item.MochilaGrande, Item.Coldre, Item.Roupa, Item.Pano },
         };
 
@@ -96,9 +102,13 @@ namespace ZombieCityCleaner.Sobreviventes
         /// militares): as armas de fogo e a munição reais. Não vêm no estoque do começo (a munição, às vezes uma caixa:
         /// <see cref="ChanceDaMunicaoReal"/>) e não são repostas ao amanhecer; a que um jogador vende fica na banca.
         /// </summary>
+        /// (28/11/2026, a etapa 5 da pesca) e os peixes (menos a perca-sol, a truta-arco-íris e o bagre, que já vinham na
+        /// banca), a carne de urso e as carnes dos zumbis: o comerciante compra de quem pescou ou caçou, e não vende o raro.
         public static bool SoCompra(Item item) => item == Item.Pistola || item == Item.Espingarda || item == Item.Submetralhadora
             || item == Item.Rifle || item == Item.Sniper || item == Item.Municao9mm || item == Item.Municao12 || item == Item.Municao556
-            || item == Item.Municao762;
+            || item == Item.Municao762
+            || (Player.JeitoDoPeixe.EhDaVara(item) && item != Item.PeixePequeno && item != Item.PeixeMedio && item != Item.Bagre)
+            || item == Item.CarneDeUrso || item == Item.CarneDeOco || item == Item.CarneDeLong || item == Item.CarneDeBrutamonte || item == Item.CarneDeChefe;
 
         /// <summary>A chance de a banca começar com uma caixa de uma munição real.</summary>
         public const double ChanceDaMunicaoReal = 0.25;
@@ -121,6 +131,8 @@ namespace ZombieCityCleaner.Sobreviventes
             // (sem eles, o comerciante pagaria $ 12 por uma pistola)
             [Item.Pistola] = 450, [Item.Espingarda] = 400, [Item.Submetralhadora] = 650, [Item.Rifle] = 850, [Item.Sniper] = 1000,
             [Item.Municao9mm] = 20, [Item.Municao12] = 25, [Item.Municao556] = 25, [Item.Municao762] = 30, [Item.Coldre] = 35,
+            // (28/11/2026, a etapa 5 da pesca) as iscas novas (as ovas vêm da loja do Dia 0; os peixes, da ficha: JeitoDoPeixe.preco)
+            [Item.Colher] = 8, [Item.CarneDeUrso] = 12, [Item.CarneDeOco] = 4, [Item.CarneDeLong] = 10, [Item.CarneDeBrutamonte] = 25, [Item.CarneDeChefe] = 60,
         };
 
         static Dictionary<Item, int> _base;
@@ -138,6 +150,8 @@ namespace ZombieCityCleaner.Sobreviventes
                         if (!_base.TryGetValue(p.item, out int antes) || p.preco < antes) _base[p.item] = p.preco;
                     }
             }
+            // (28/11/2026, a etapa 5 da pesca) o peixe, pelo preço da ficha dele (o Docs/25: o médio, na moeda de hoje)
+            if (Player.JeitoDoPeixe.EhDaVara(item)) return Player.JeitoDoPeixe.De(item).preco;
             return _base.TryGetValue(item, out int preco) ? preco : 10;
         }
 
@@ -188,6 +202,10 @@ namespace ZombieCityCleaner.Sobreviventes
         public static float Valor(ItemNaMochila it)
         {
             float preco = PrecoDeCompra(it.item);
+            // (28/11/2026, a etapa 5 da pesca) o peixe pescado: pela raridade (a ficha), pelo tamanho e pela versão (o mutante, a
+            // cor rara), guardados no próprio peixe (PeixeNaMochila)
+            if (Player.JeitoDoPeixe.EhDaVara(it.item))
+                return Player.PeixeNaMochila.Valor(it.item, it.cores) * Fator(it.item) * Loot.Itens.Quantos(it.item, it.qtd);
             if (Loot.Itens.ComUsos(it.item)) return preco * Loot.Itens.UsosQueSobram(it.desgaste) / (float)Loot.Itens.UsosDoSpray;
             if (Loot.Itens.EhMunicao(it.item)) return preco * Loot.Itens.Quantos(it.item, it.qtd) / (float)Loot.Itens.MaxPorCaixa;
             if (Loot.Itens.EmPilha(it.item)) return preco * Loot.Itens.Quantos(it.item, it.qtd);
