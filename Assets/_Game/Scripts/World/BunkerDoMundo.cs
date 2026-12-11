@@ -1027,6 +1027,7 @@ namespace ZombieCityCleaner.World
         void PortaRpc(byte porta, RpcParams parametros = default)
         {
             if (porta > CamaraFria || !Perto(parametros.Receive.SenderClientId, PontoDaPorta(porta))) return;
+            if (LakewoodNaCena.TrancadaNaSobrevivencia(porta)) return;   // (10/12/2026, a etapa 2 do Docs/32: trancada por dentro)
             _portas.Value ^= (byte)(1 << porta);
             var portao = PontoDaPorta(Portao);
             if (porta == Portao && portao.HasValue) ZombieManager.Alarme(portao.Value, barulhoDoPortao);

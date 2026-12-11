@@ -106,6 +106,13 @@ namespace ZombieCityCleaner.Player
         /// sentado, virando para onde ele olha. Fora do veículo e na câmera de trás (V), 0.
         /// </summary>
         public readonly NetworkVariable<float> GiroSentado = new(0f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        /// <summary>
+        /// (05/12/2026, a revisão) No veículo, para onde ele olha de verdade, em graus em relação à frente do banco (a rotação
+        /// do jogador sentado; os bancos da caçamba olham para trás): a câmera de trás (que gira em volta do carro sem mexer no
+        /// <see cref="GiroSentado"/>, zerado nela) ou a cabeça na primeira pessoa. Vai pela rede quando muda mais de 5 graus; o anfitrião usa para saber se o cliente vê um ponto
+        /// (o carro dos rebeldes só "alcança" fora da vista: LakewoodNaCena.Perseguicao).
+        /// </summary>
+        public readonly NetworkVariable<float> OlharNoVeiculo = new(0f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         public readonly NetworkVariable<bool> Mirando = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         /// <summary>
         /// Olhando pela luneta (a sniper). O anfitrião usa para os zumbis na linha da luneta: de longe eles contam como
@@ -248,6 +255,39 @@ namespace ZombieCityCleaner.Player
         /// <summary>O corpo do dono está visível na máquina dele (a terceira pessoa ou a câmera de trás do carro).</summary>
         public bool CorpoVisivelNoDono { get; private set; }
         bool _corpoDoDonoAplicado;
+
+        /// <summary>
+        /// (04/12/2026, a pedido do Pedro: "Corpo transparente de perto") com a câmera de terceira pessoa encostada no corpo
+        /// (dentro das casas), ele fica mais da metade transparente: a mochila, os curativos e as proteções, que não são do
+        /// shader das roupas, saem da frente (só a sombra), como na primeira pessoa.
+        /// </summary>
+        public bool CorpoDesbotado { get; private set; }
+        float _desbotado;
+        MaterialPropertyBlock _blocoDoDesbotar;
+        static readonly int IdDesbotar = Shader.PropertyToID("_Desbotar");
+
+        /// <summary>
+        /// (04/12/2026) O corpo do dono meio transparente, de 0 (inteiro) a 1 (sumido): o pontilhado do shader das roupas
+        /// (Roupas.Desbotado), posto por peça no bloco de propriedades dela (lido antes, para não apagar as cores da
+        /// Vestimenta). Quem chama é a CameraTerceiraPessoa, pela distância da câmera até a cabeça e o peito; a arma na mão
+        /// fica inteira.
+        /// </summary>
+        public void DesbotarCorpo(float k)
+        {
+            k = Mathf.Clamp01(k);
+            if (Mathf.Abs(k - _desbotado) < 0.01f && (k > 0f) == (_desbotado > 0f)) return;
+            _desbotado = k;
+            CorpoDesbotado = k > 0.5f;
+            if (renderersCorpo == null) return;
+            _blocoDoDesbotar ??= new MaterialPropertyBlock();
+            foreach (var r in renderersCorpo)
+            {
+                if (r == null) continue;
+                r.GetPropertyBlock(_blocoDoDesbotar);
+                _blocoDoDesbotar.SetFloat(IdDesbotar, k);
+                r.SetPropertyBlock(_blocoDoDesbotar);
+            }
+        }
 
         /// <summary>
         /// O corpo do dono, na máquina dele: só sombra (a primeira pessoa), na <see cref="CamadaDeRenderDoDono"/> (fora da
@@ -476,7 +516,9 @@ namespace ZombieCityCleaner.Player
                 EsconderNaMao(true);
                 return;
             }
-            if (_naMaoEscondida && (Passageiro == null || !Passageiro.NoCarro)) EsconderNaMao(false);
+            // (05/12/2026, a segunda revisão do Docs/29) com o pneu nas mãos, a mão continua escondida (a pose dele a segura)
+            if (_naMaoEscondida && (Passageiro == null || !Passageiro.NoCarro) && (Inventario == null || !Inventario.CarregandoPneu))
+                EsconderNaMao(false);
             var catalogo = Vestimenta.Catalogo;
             Vestimenta.corpo = a.Corpo;
             Vestimenta.pele = a.Pele(catalogo);
@@ -550,6 +592,8 @@ namespace ZombieCityCleaner.Player
                 // o corpo novo começa na primeira pessoa (a câmera de terceira pessoa mostra de novo no próximo quadro)
                 _corpoDoDonoAplicado = false;
                 CorpoDoDono(false);
+                _desbotado = -1f;   // as peças novas ainda não têm o _Desbotar: a câmera põe de novo
+                CorpoDesbotado = false;
             }
             else
             {
@@ -625,7 +669,13 @@ namespace ZombieCityCleaner.Player
             FogoDaTochaNoCorpo();   // a tocha apagada pela chuva (ou reacesa) muda o item sem mudar o que está na mão
             FogoNoCorpo();   // o lampião e o molotov no lugar da tocha (11/11/2026, a etapa 4: JogadorRede.Fogo.cs)
             if (naMaoCorpo != null) MelhoriasNoCorpo();
-            if (item == _naMaoAplicado && (id == _idAplicado || !IsOwner)) return;
+            if (item == _naMaoAplicado && (id == _idAplicado || !IsOwner))
+            {
+                // (08/12/2026, a revisão) outra arma igual (outro id): o dono cortou a recarga no ArmaJogador.Trocar; aqui os
+                // outros também largam a do corpo
+                if (id != _idAplicado) { _idAplicado = id; SairDaRecargaDoCorpo(); }
+                return;
+            }
             _naMaoAplicado = item;
             _idAplicado = id;
             int m = Itens.MaoDe(item);
@@ -648,6 +698,7 @@ namespace ZombieCityCleaner.Player
                 FogoDaTochaNoCorpo();
             }
             AtualizarControladorDoCorpo();
+            SairDaRecargaDoCorpo();   // (08/12/2026: trocou no meio da recarga; JogadorRede.Recarga.cs)
             if (IsOwner) GetComponent<ArmaJogador>().Trocar(item, id);
         }
 
@@ -660,12 +711,19 @@ namespace ZombieCityCleaner.Player
             if (animadorCorpo == null || Inventario == null) return;
             var item = Inventario.NaMao;
             int k = Itens.MaoDe(item) - Armas.Quantas;
-            var controlador = Itens.EhArma(item) ? controladoresCorpo[(int)Itens.Arma(item)]
+            // (05/12/2026, Docs/29) com o pneu nas mãos, o das mãos livres (a arma está guardada; a pose do pneu põe os braços:
+            // PassageiroDoCarro.Pneu.cs)
+            var controlador = Inventario.CarregandoPneu && controladorDasMaos != null ? controladorDasMaos
+                : Itens.EhArma(item) ? controladoresCorpo[(int)Itens.Arma(item)]
                 : Itens.EhTaco(item) && controladorDoTaco != null ? controladorDoTaco
                 : Itens.EhFumo(item) && controladorDoMaco != null ? (Fumo != null && Fumo.ComOCigarroNaMao && controladorDoCigarro != null ? controladorDoCigarro : controladorDoMaco)
                 : k >= 0 && controladoresDosItens != null && k < controladoresDosItens.Length && controladoresDosItens[k] != null ? controladoresDosItens[k]
                 : controladorDasMaos != null ? controladorDasMaos : controladoresCorpo[0];
-            if (animadorCorpo.runtimeAnimatorController != controlador) animadorCorpo.runtimeAnimatorController = controlador;
+            if (animadorCorpo.runtimeAnimatorController != controlador)
+            {
+                animadorCorpo.runtimeAnimatorController = controlador;
+                TocarOSoltarDoZumbi(0f);   // (08/12/2026: o machado saiu da mão no meio do Machado_Soltar_Zumbi; JogadorRede.GolpesDoMachado.cs)
+            }
         }
 
         /// <summary>Esconde (sentado num carro) ou mostra de novo o que está na mão do corpo.</summary>
@@ -722,6 +780,17 @@ namespace ZombieCityCleaner.Player
             // abaixado: o corpo desce e sobe em ~0,25 s (só no controlador que tem o parâmetro)
             _agachado = Mathf.MoveTowards(_agachado, Agachado.Value ? 1f : 0f, Time.deltaTime / 0.25f);
             if (TemAgachado(animadorCorpo)) animadorCorpo.SetFloat(AgachadoId, _agachado);
+            // (08/12/2026) correndo com a submetralhadora: a arma em pé junto ao peito e a mão esquerda solta (o estado
+            // Correr_Arma da camada dos braços). Decidido em cada máquina pela velocidade (sem nada novo na rede), com folga
+            // entre ligar e desligar para não piscar entre o andar e o correr; só no controlador que tem o parâmetro
+            _correndoComArma = CorrendoComArmaAgora();
+            if (_temCorrendoComArma)
+            {
+                animadorCorpo.SetBool(CorrendoComArmaId, _correndoComArma);
+                // o "FireCorrendo" só vale no Correr_Arma: fora dele, um que sobrou (o estado mudou antes de usá-lo) não
+                // pode disparar o tiro na próxima corrida
+                if (!NaCorridaDosBracos(false)) animadorCorpo.ResetTrigger(FireCorrendoId);
+            }
             // para onde anda, em relação a para onde olha: "Frente" e "Lado", em m/s (a árvore da locomoção com as animações
             // do Mixamo, de lado e de costas; MontagemDasArmas.ArvoreDaLocomocao)
             if (_temDirecao)
@@ -734,6 +803,27 @@ namespace ZombieCityCleaner.Player
         }
 
         static readonly int AgachadoId = Animator.StringToHash("Agachado");
+        static readonly int CorrendoComArmaId = Animator.StringToHash("CorrendoComArma");
+        static readonly int FireCorrendoId = Animator.StringToHash("FireCorrendo");
+        /// <summary>Depois de um tiro, por quanto tempo (s) a corrida com a submetralhadora espera para voltar (a arma fica na pose de tiro).</summary>
+        const float CorrendoComArmaDepoisDoTiro = 0.5f;
+        /// <summary>A velocidade (m/s) acima da qual liga a corrida com a submetralhadora, e abaixo da qual desliga (andando: até 2; correndo: 3,4 ou mais).</summary>
+        const float CorrendoComArmaLiga = 2.9f, CorrendoComArmaDesliga = 2.5f;
+        bool _correndoComArma, _temCorrendoComArma;
+
+        /// <summary>Está correndo com a submetralhadora (a pose da corrida, sem a pegada, a pose e a arma na mira somadas).</summary>
+        public bool CorrendoComArma => _correndoComArma;
+
+        bool CorrendoComArmaAgora()
+        {
+            if (Inventario == null || Mirando.Value || Agachado.Value || _naMaoEscondida || Inventario.CarregandoPneu) return false;
+            if (Passageiro != null && Passageiro.NoCarro) return false;
+            if (SentadoNoChao.Value || Morto || (Vida != null && Vida.Caido.Value)) return false;
+            var item = Inventario.NaMao;
+            if (!Itens.EhArma(item) || Armas.Real(Itens.Arma(item)) != TipoDeArma.Submetralhadora) return false;
+            if (Time.time - UltimoAtaque < CorrendoComArmaDepoisDoTiro) return false;
+            return _velocidade > (_correndoComArma ? CorrendoComArmaDesliga : CorrendoComArmaLiga);
+        }
         static readonly int FrenteId = Animator.StringToHash("Frente"), LadoId = Animator.StringToHash("Lado");
         float _agachado;
         Animator _animadorVisto;
@@ -750,9 +840,11 @@ namespace ZombieCityCleaner.Player
             _animadorVisto = a;
             _controladorVisto = a.runtimeAnimatorController;
             _temAgachado = false;
+            _temCorrendoComArma = false;
             bool frente = false, lado = false;
             foreach (var p in a.parameters)
             {
+                if (p.type == AnimatorControllerParameterType.Bool && p.nameHash == CorrendoComArmaId) _temCorrendoComArma = true;
                 if (p.type != AnimatorControllerParameterType.Float) continue;
                 if (p.nameHash == AgachadoId) _temAgachado = true;
                 else if (p.nameHash == FrenteId) frente = true;
@@ -767,14 +859,26 @@ namespace ZombieCityCleaner.Player
 
         void LateUpdate()
         {
-            if (!IsSpawned || SemOlhar) return;
+            if (!IsSpawned) return;
+            // (08/12/2026) no pulo da janela a pose do rifle não roda: zerada, ela entra de novo aos poucos ao pousar (sem a
+            // cabeça pular de uma vez para os 18°); a arma na mira também (sem o peito pular para a mira no pouso)
+            if (SemOlhar) { _poseDoRifle = 0f; _cabecaDoRifle = 0f; _tronco = 0f; _armaNaMira = 0f; _temAjusteEscolhido = false; return; }
+            // (08/12/2026) o tronco para onde o mouse manda: o giro da coluna das animações de andar de lado desfeito, antes de
+            // tudo o que vem por cima (a cabeça não vira mais com A e D; JogadorRede.TroncoNoOlhar.cs)
+            TroncoNoOlhar();
             // O corpo acompanha o olhar: metade no peito, metade na cabeça, por cima da animação.
             float pitch = Pitch.Value;
             Vector3 eixo = transform.right;
             // na moto e no caiaque, na primeira pessoa: o corpo sem a cabeça e sem o pescoço, e o peito sem dobrar com o
             // olhar, só no dono (CorpoNoVeiculo)
             bool semCabeca = CorpoSemCabeca && IsOwner && ossoCabeca != null && !EmTerceiraPessoa;
-            if (ossoPeito != null && !semCabeca) ossoPeito.rotation = Quaternion.AngleAxis(pitch * 0.5f, eixo) * ossoPeito.rotation;
+            // (05/12/2026, Docs/29) com o pneu nas mãos, o peito quase não dobra com o olhar (olhando para cima, os ombros iam para
+            // trás e as mãos não alcançavam o pneu, que fica na altura da barriga)
+            float noPeito = Inventario != null && Inventario.CarregandoPneu ? 0.15f : 0.5f;
+            noPeito *= PeitoNoGolpeDoMachado();   // (06/12/2026) o Lateral e o Vertical já dobram o corpo (JogadorRede.GolpesDoMachado.cs)
+            // (05/12/2026, Docs/30) o machado preso na madeira: o golpe parado no acerto, e o peito com o olhar de quando prendeu
+            float pitchDoPeito = SegurarOMachado(pitch);
+            if (ossoPeito != null && !semCabeca) ossoPeito.rotation = Quaternion.AngleAxis(pitchDoPeito * noPeito, eixo) * ossoPeito.rotation;
             if (!semCabeca) PeitoParaOGolpe();   // (27/11/2026) o soco e o golpe para onde a mira está
             if (ossoCabeca != null) ossoCabeca.rotation = Quaternion.AngleAxis(pitch * 0.5f, eixo) * ossoCabeca.rotation;
             if (semCabeca)
@@ -791,6 +895,10 @@ namespace ZombieCityCleaner.Player
             }
             else if (_cabecaEncolhida) CabecaDeVolta();
             PoseDaProtecao();   // (a proteção, 18/11/2026: JogadorRede.Protecao.cs)
+            PoseDoRifle();   // (08/12/2026) a mão esquerda, a arma e a cabeça na mira do rifle, como o Pedro posou (JogadorRede.PoseDoRifle.cs)
+            PegadaEmTerceira();   // (06/12/2026) a pegada das armas de fogo: a mão esquerda presa, os cotovelos e o pulso reto (JogadorRede.PegadaEmTerceira.cs)
+            ArmaNaMira();   // (06/12/2026) a arma de fogo apontada para a mira, depois da pegada (JogadorRede.ArmaNaMira.cs)
+            CoiceEmTerceira();   // (06/12/2026) o coice do tiro nos braços, por último (JogadorRede.PegadaEmTerceira.cs)
         }
 
         /// <summary>O que o tiro acertou, para os outros mostrarem o efeito certo.</summary>
@@ -831,7 +939,7 @@ namespace ZombieCityCleaner.Player
         public void AnunciarTiro(TipoDeArma arma, Impacto[] impactos)
         {
             UltimoAtaque = Time.time;
-            animadorCorpo.SetTrigger(FireId);
+            GatilhoDoTiro();
             if (IsServer)
             {
                 ZombieManager.Barulho(transform.position + Vector3.up * 1.4f, this, RaioDoMeuTiro(arma));
@@ -908,7 +1016,7 @@ namespace ZombieCityCleaner.Player
                 Sobreviventes.SobreviventesDoMundo.OuvirTiro(transform.position, this);
                 if (Inventario != null) Inventario.TiroDaMaoNoAnfitriao();
             }
-            animadorCorpo.SetTrigger(FireId);
+            GatilhoDoTiro();
             var boca = bocasCorpo[(int)arma];
             Efeitos.Clarao(boca, 0);
             Efeitos.Som(Efeitos.Tiros[(int)arma], boca.position, volume, true, 150f * volume);   // tiro se ouve longe
@@ -959,17 +1067,24 @@ namespace ZombieCityCleaner.Player
         float _miraDoGolpe, _golpeEm = -10f;
         Transform _ombroE, _ombroD, _ombrosDoPeito;
 
-        void ApontarOGolpe(float mira)
+        void ApontarOGolpe(float mira, float vagar = 1f)
         {
             _miraDoGolpe = Mathf.Clamp(mira, -MiraDoGolpeMaxima, MiraDoGolpeMaxima);
             _golpeEm = Time.time;
+            _vagarDoGolpe = Mathf.Max(0.1f, vagar);
+            _peitoParado = false;
         }
+
+        // (06/12/2026) o Diagonal do machado acerta em 0,40 s: o peito segura mais (vezes 'vagar'); o Lateral e o Vertical não
+        // giram o peito (o clipe já põe o acerto à direita, onde a mira cai)
+        float _vagarDoGolpe = 1f;
+        bool _peitoParado;
 
         // no LateUpdate, depois do olhar: o peito de frente para a mira enquanto o golpe dura
         void PeitoParaOGolpe()
         {
-            float t = Time.time - _golpeEm;
-            if (t >= GolpeVolta || ossoPeito == null) return;
+            float t = (Time.time - _golpeEm) / _vagarDoGolpe;
+            if (_peitoParado || t >= GolpeVolta || ossoPeito == null) return;
             if (_ombrosDoPeito != ossoPeito)
             {
                 _ombrosDoPeito = ossoPeito;

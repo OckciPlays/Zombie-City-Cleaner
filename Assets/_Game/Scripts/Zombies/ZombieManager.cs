@@ -174,6 +174,7 @@ namespace ZombieCityCleaner.Zombies
             // a voz carregada agora (16/11/2026: ela não vem pré-carregada, e o primeiro gemido lia o mp3 do disco, 70 ms)
             if (vozDoZumbi != null && vozDoZumbi.loadState == AudioDataLoadState.Unloaded) vozDoZumbi.LoadAudioData();
             IncluirOsChefes();   // os chefes no fim da lista dos modelos (ZombieManager.Chefes.cs)
+            AoNascerOsMachados();   // os machados cravados nos zumbis (05/12/2026, ZombieManager.Machados.cs)
             PrepararCorpos();
             if (GetComponent<UI.BarraDoChefe>() == null) gameObject.AddComponent<UI.BarraDoChefe>();   // a barra do Brutamonte
             // (03/11/2026: a corrotina da partida anterior seguia rodando junto com a nova; agora só uma de cada)
@@ -219,11 +220,13 @@ namespace ZombieCityCleaner.Zombies
             EsquecerOLongDaFogueira();   // ZombieManager.LongNaFogueira.cs
             EsquecerOEnterrado();   // ZombieManager.Enterrado.cs
             EsquecerOsChefes();   // ZombieManager.Chefes.cs
+            AoSumirOsMachados();   // ZombieManager.Machados.cs (05/12/2026)
         }
 
         void Update()
         {
             if (!IsSpawned) return;
+            ConferirMachadosNosZumbis();   // (05/12/2026, Docs/30: o desenho dos machados cravados nos zumbis e nas cópias)
             if (IsServer)
             {
                 float agora = Time.time, dt = Time.deltaTime;
@@ -749,6 +752,7 @@ namespace ZombieCityCleaner.Zombies
 
         void Devolver(Zumbi z)
         {
+            SoltarMachadosNoChao(z);   // (05/12/2026: volta ao pool sem morrer: o machado cravado nele cai no chão)
             _ativos.Remove(z);
             _porId[z.Id] = null;
             _geracoes[z.Id]++;

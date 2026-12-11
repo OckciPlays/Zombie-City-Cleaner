@@ -145,6 +145,18 @@ namespace ZombieCityCleaner.UI
             m.ComecarODiaZero();
         }
 
+        /// <summary>
+        /// Pede ao anfitrião a troca do modo de jogo da partida (10/12/2026, a etapa 1 do Docs/32: a campanha e a sobrevivência),
+        /// também no jogo salvo.
+        /// </summary>
+        [Rpc(SendTo.Server)]
+        void TrocarOModoDeJogoEmLakewoodRpc(RpcParams parametros = default)
+        {
+            var m = MundoDeLakewood.Instancia;
+            if (!Aceita(parametros) || m == null) return;
+            Debug.Log("[Lakewood] F1: " + m.TrocarOModoDeJogo());
+        }
+
         /// <summary>O painel, à direita do menu (nada fora da cena do Lakewood). Devolve onde ele ficou.</summary>
         Rect PainelDeLakewood(float u, Rect menu)
         {
@@ -153,7 +165,7 @@ namespace ZombieCityCleaner.UI
             var lugares = LugaresDeLakewood();
             int linhasDeLugares = (lugares.Count + 1) / 2;
             // (458 + as 8 de onde você está e as 12 da régua, 26/11/2026)
-            var area = new Rect(menu.xMax + 8 * u, menu.y, 300 * u, (478 + 32 * linhasDeLugares) * u);
+            var area = new Rect(menu.xMax + 8 * u, menu.y, 300 * u, (542 + 32 * linhasDeLugares) * u);   // (10/12/2026: +32, o modo de jogo; +32, a tela das regiões)
             var antes = GUI.color;
             GUI.color = new Color(0.08f, 0.08f, 0.075f, 0.92f);
             GUI.DrawTexture(area, Texture2D.whiteTexture);
@@ -259,6 +271,22 @@ namespace ZombieCityCleaner.UI
             {
                 PularAFugaEmLakewoodRpc();
                 Avisar("A chegada ao bunker: 5 anos depois.");
+            }
+            y += 32 * u;
+            // o modo de jogo (10/12/2026, a etapa 1 do Docs/32): a campanha ou a sobrevivência, na partida e no jogo salvo
+            GUI.enabled = mundo != null && mundo.IsSpawned;
+            bool naSobrevivencia = mundo != null && mundo.NaSobrevivencia;
+            if (GUI.Button(new Rect(x, y, w, 26 * u), naSobrevivencia ? "Modo: sobrevivência (ir para a campanha)" : "Modo: campanha (ir para a sobrevivência)", _botao))
+            {
+                TrocarOModoDeJogoEmLakewoodRpc();
+                Avisar(naSobrevivencia ? "A campanha: de volta ao bunker, com o Gus." : "A sobrevivência: sem o Dia 0, a fuga e as missões.");
+            }
+            y += 32 * u;
+            // (10/12/2026, a etapa 2 do Docs/32) a tela das regiões, para testar o sorteio do lugar de nascer (só este jogador)
+            if (GUI.Button(new Rect(x, y, w, 26 * u), "A tela das regiões (onde nascer)", _botao))
+            {
+                Player.TelaDoLugarDeNascer.AbrirNoComeco();
+                Avisar("Escolha a região: você vai para um lugar sorteado nela.");
             }
             GUI.enabled = true;
             return area;

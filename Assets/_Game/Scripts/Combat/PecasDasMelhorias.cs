@@ -208,7 +208,8 @@ namespace ZombieCityCleaner.Combat
             if (pa != null && pa.pecas != null)
                 foreach (var p in pa.pecas)
                 {
-                    if (p == null || p.name != $"P_{modelo}_carregador") continue;
+                    // (08/12/2026: e o pente novo na mão esquerda, da recarga nova, MontagemDasArmas.Recarga.cs)
+                    if (p == null || (p.name != $"P_{modelo}_carregador" && p.name != $"P_{modelo}_pente2")) continue;
                     var rc = p.GetComponent<Renderer>();
                     Aplicar(p.transform, arma, b, d.tpCarregador[arma], true, p.layer, rc != null ? rc.sharedMaterial : null, rc);
                     if (rc != null) rc.forceRenderingOff = Melhorias.CarregadorLongo(b);

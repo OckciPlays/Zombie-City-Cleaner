@@ -62,7 +62,11 @@ namespace ZombieCityCleaner.Player
         public float Abertura()
         {
             var d = Dados;
-            bool semAMira = d.fovLuneta > 0f ? !NaLuneta : d.dispersaoSemLuneta > 0f && !rede.Mirando.Value;
+            // (05/12/2026, a revisão) desde a luneta só no clique, segurar o direito não abre mais a luneta: o rifle de sucata com
+            // a luneta de cano, segurando, mira pela mira de ferro (como sem ela), e não espalha como de quadril. Só a sniper (a
+            // luneta de fábrica) atira "sem a mira" fora da luneta
+            bool lunetaDeFabrica = Armas.Dados(Atual).fovLuneta > 0f;
+            bool semAMira = lunetaDeFabrica ? !NaLuneta : d.dispersaoSemLuneta > 0f && !rede.Mirando.Value;
             bool mirando = d.fovLuneta > 0f ? NaLuneta : rede.Mirando.Value;
             float mira = Melhorias.FatorDaMira(MelhoriasNaMao, mirando, semAMira);
             return (semAMira ? d.dispersaoSemLuneta : d.dispersao * mira) + (rede.Velocidade > 3f ? d.dispersaoAndando * mira * 2f : 0f)

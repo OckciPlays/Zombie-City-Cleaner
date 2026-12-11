@@ -221,7 +221,15 @@ namespace ZombieCityCleaner.Fauna
             _altitudeAlvo = Random.Range(12f, 24f);
             _fugaAte = agora + Random.Range(9f, 16f);
             _temPouso = false;
-            Tocar(Especie == Especie.Pato ? SomDoBicho.Grasnado : SomDoBicho.Ganso);
+            // (02/12/2026, a pedido: "o som dos urubus é o mesmo som dos gansos") cada ave com o seu: o urubu e o peru
+            // decolavam grasnando como o ganso
+            switch (Especie)
+            {
+                case Especie.Pato: Tocar(SomDoBicho.Grasnado); break;
+                case Especie.Ganso: Tocar(SomDoBicho.Ganso); break;
+                case Especie.Urubu: Tocar(SomDoBicho.Urubu); break;
+                case Especie.Peru: Tocar(SomDoBicho.GluGlu); break;
+            }
             Vector3 longe = Plano(transform.position - _perigo);
             if (longe.sqrMagnitude < 0.01f) longe = transform.forward;
             longe = Quaternion.Euler(0f, Random.Range(-30f, 30f), 0f) * longe.normalized;

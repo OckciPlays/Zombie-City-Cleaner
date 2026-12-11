@@ -53,6 +53,28 @@ namespace ZombieCityCleaner.Player
         string _linha, _porQueTreme, _porQueManca;
         Color _corDaLinha;
         readonly GUIContent _conteudo = new GUIContent();
+        readonly GUIContent _palavra = new GUIContent();
+        float _topoDoTexto = float.MaxValue;
+
+        /// <summary>
+        /// (05/12/2026, os textos sobrepostos) A silhueta está na tela (o rodapé do motorista, no meio, desvia dela e dos
+        /// porquês em cima dela: <see cref="PassageiroDoCarro"/>).
+        /// </summary>
+        public bool NaTela => _alfa > 0.01f && _vida != null && _vida.IsSpawned && !_vida.Caido.Value;
+
+        /// <summary>O lugar da silhueta na tela: à direita do monitor cardíaco, sem chegar na barra de atalhos.</summary>
+        public static Rect AreaDaSilhueta(float u)
+        {
+            float inicioDosAtalhos = Screen.width / 2f - 176f * u;
+            float x = Mathf.Min(232f * u, inicioDosAtalhos - 64f * u);
+            return new Rect(x, Screen.height - 136f * u, CaixaW * u, CaixaH * u);
+        }
+
+        /// <summary>
+        /// Até onde sobem os textos em cima da silhueta (os porquês: "MANCANDO: ...", "MIRA TREMENDO: ..."), que vão da silhueta
+        /// até o começo da barra de atalhos; sem eles, o alto da silhueta. Do último desenho.
+        /// </summary>
+        public float TopoDoTexto => Mathf.Min(_topoDoTexto, AreaDaSilhueta(Screen.height / 720f).y);
 
         void Awake()
         {
@@ -98,8 +120,8 @@ namespace ZombieCityCleaner.Player
             if (_alfa <= 0.01f) return;
             // à direita das barras (a vida vai até 220u), sem chegar na barra de atalhos (que começa em largura/2 - 168u)
             float inicioDosAtalhos = Screen.width / 2f - 176f * u;
-            float x = Mathf.Min(232f * u, inicioDosAtalhos - 64f * u);
-            var area = new Rect(x, Screen.height - 136f * u, CaixaW * u, CaixaH * u);
+            var area = AreaDaSilhueta(u);
+            float x = area.x;
             float brilho = 0f;
             if (Time.time < _piscaAte)
             {
@@ -121,6 +143,7 @@ namespace ZombieCityCleaner.Player
             // (a linha dos porquês começa no alto da silhueta; a do pior estado, quando não cabe embaixo dela, também vai para
             // lá, e os porquês sobem acima dela)
             float yPorQue = area.y - 2f * u;
+            float topo = area.y;
             if (!string.IsNullOrEmpty(_linha))
             {
                 // a letra de 12 (a do HUD); se não couber antes da barra de atalhos (a tela 5:4), a de 10
@@ -144,6 +167,7 @@ namespace ZombieCityCleaner.Player
                     yLinha = yPorQue - alto;
                     yPorQue = yLinha - 1f * u;
                 }
+                topo = Mathf.Min(topo, yLinha);
                 // a sombra do texto, para ler em cima de qualquer chão
                 estilo.normal.textColor = new Color(0f, 0f, 0f, 0.7f * _alfa);
                 GUI.Label(new Rect(x + 1f, yLinha + 1f, largura, alto), _conteudo, estilo);
@@ -157,15 +181,22 @@ namespace ZombieCityCleaner.Player
                 float larguraDoPorQue = Mathf.Max(60f * u, inicioDosAtalhos - 4f * u - x);
                 var estiloDoPorQue = EstilosDoHud.Rotulo(Mathf.RoundToInt(11 * u), FontStyle.Bold);
                 if (_porQueManca != null) yPorQue = LinhaDoPorQue(_porQueManca, x, yPorQue, larguraDoPorQue, estiloDoPorQue, u);
-                if (_porQueTreme != null) LinhaDoPorQue(_porQueTreme, x, yPorQue, larguraDoPorQue, estiloDoPorQue, u);
+                if (_porQueTreme != null) yPorQue = LinhaDoPorQue(_porQueTreme, x, yPorQue, larguraDoPorQue, estiloDoPorQue, u);
+                topo = Mathf.Min(topo, yPorQue);
             }
+            _topoDoTexto = topo;
         }
 
         // uma linha do "por quê" (com a sombra), terminando em baixo; devolve o y de cima dela, para a próxima
         float LinhaDoPorQue(string texto, float x, float embaixo, float largura, GUIStyle estilo, float u)
         {
             _conteudo.text = texto;
-            float h = Mathf.Max(14f * u, estilo.CalcHeight(_conteudo, largura));
+            // (05/12/2026) numa coluna estreita (a tela 4:3: uns 68u até a barra de atalhos), a palavra mais longa não cabia e
+            // quebrava no meio ("MANCAND" / "O:"); a letra desce até a maior palavra caber (só quando a frase não cabe inteira)
+            if (estilo.CalcSize(_conteudo).x > largura)
+                for (int letra = 10; letra >= 8 && MaiorPalavra(texto, estilo) > largura; letra--)
+                    estilo = EstilosDoHud.Rotulo(Mathf.RoundToInt(letra * u), FontStyle.Bold);
+            float h =Mathf.Max(14f * u, estilo.CalcHeight(_conteudo, largura));
             float y = embaixo - h;
             estilo.normal.textColor = new Color(0f, 0f, 0f, 0.7f * _alfa);
             GUI.Label(new Rect(x + 1f, y + 1f, largura, h), _conteudo, estilo);
@@ -174,6 +205,24 @@ namespace ZombieCityCleaner.Player
             estilo.normal.textColor = cor;
             GUI.Label(new Rect(x, y, largura, h), _conteudo, estilo);
             return y - 1f * u;
+        }
+
+        // a largura da palavra mais longa do texto, na letra do estilo (só roda quando a frase não cabe numa linha)
+        float MaiorPalavra(string texto, GUIStyle estilo)
+        {
+            float maior = 0f;
+            int comeco = 0;
+            for (int i = 0; i <= texto.Length; i++)
+            {
+                if (i < texto.Length && texto[i] != ' ') continue;
+                if (i > comeco)
+                {
+                    _palavra.text = texto.Substring(comeco, i - comeco);
+                    maior = Mathf.Max(maior, estilo.CalcSize(_palavra).x);
+                }
+                comeco = i + 1;
+            }
+            return maior;
         }
 
         /// <summary>

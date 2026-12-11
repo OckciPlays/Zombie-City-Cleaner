@@ -116,6 +116,9 @@ namespace ZombieCityCleaner.Sobreviventes
             // você vende
             GUI.Label(new Rect(x0 + meio + 10 * u, topo, meio - 30 * u, 22 * u), "VOCÊ VENDE", _titulo);
             var meus = new List<ItemNaMochila>();
+            // (05/12/2026, Docs/29) o pneu das mãos também se vende (o Id 0: ele não está na mochila)
+            if (inv.CarregandoPneu && PrecosDosSobreviventes.Compra(categoria, Item.Pneu))
+                meus.Add(new ItemNaMochila { id = 0, item = Item.Pneu, qtd = (ushort)inv.EstadoDoPneuNasMaos });
             foreach (var it in inv.Mochila) if (PrecosDosSobreviventes.Compra(categoria, it.item)) meus.Add(it);
             var vistaB = new Rect(x0 + meio + 10 * u, topo + 28 * u, meio - 30 * u, alto - 28 * u);
             _rolarB = GUI.BeginScrollView(vistaB, _rolarB, new Rect(0, 0, vistaB.width - 18 * u, Mathf.Max(meus.Count * linha, vistaB.height - 4)));

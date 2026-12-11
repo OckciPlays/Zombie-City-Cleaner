@@ -193,68 +193,171 @@ namespace ZombieCityCleaner.Fauna
         /// <summary>Os urubus chegam a um resto depois deste tempo (s): o cheiro e a vista do alto demoram.</summary>
         const float UrubusDemoram = 25f;
 
-        /// <summary>O resto do grupo de urubus ainda está lá? (o corpo do zumbi ainda não sumiu; a carcaça, nem carneada nem podre)</summary>
+        // (02/12/2026, a pedido: "estão spawnando muito, muito. excessivo. Quando limpamos uma horda em uma cidade, vem um
+        // rebanho por cadáver, podemos mudar o comportamento para tipo, um rebanho para uma horda inteira, ai cada animal
+        // ficaria em um corpo, ou dividiria o mesmo") antes, a cada volta do povoamento (2,5 s), 35% de chance de um bando de
+        // 3 a 6 para cada corpo sem urubus a 20 m: numa horda limpa, um bando atrás do outro. Agora:
+        // - um bando só para todos os corpos e carcaças a até RaioDaHorda m (até RestosPorBando), cada urubu num corpo (com
+        //   mais urubus que corpos, dividem); os corpos novos da mesma horda entram no bando que já está lá;
+        // - de 3 a 7 urubus por bando, mais quanto mais corpos;
+        // - no máximo BandosDeUrubus bandos e UrubusNoMundo urubus no mundo, e um bando novo a cada EntreBandos s.
+        const float RaioDaHorda = 60f, EntreBandos = 120f;
+        const int BandosDeUrubus = 2, UrubusNoMundo = 12, RestosPorBando = 16;
+        float _proximoBando;
+
+        /// <summary>O bando de urubus ainda tem o que comer? (um dos corpos ainda não sumiu, ou uma carcaça nem carneada nem podre)</summary>
         internal bool RestoValido(Grupo g)
         {
             if (!g.temResto) return false;
-            if (g.restoBicho != null) return g.restoBicho.Morto && !g.restoBicho.Carneado;
-            return RestosDosCorpos.Existe(g.resto, 3f);
+            for (int i = 0; i < g.restos.Count; i++) if (PratoValido(g, i)) return true;
+            return false;
         }
 
-        /// <summary>Um urubu comendo: a carcaça perde um pouco (o corpo do zumbi não muda).</summary>
-        internal void Bicar(Grupo g, float dt)
+        bool PratoValido(Grupo g, int i)
         {
-            if (g.restoBicho != null && g.restoBicho.Morto) g.restoBicho.Restante = Mathf.Max(0.25f, g.restoBicho.Restante - 0.0008f * Mathf.Max(0.3f, dt));
+            var c = g.carcacas[i];
+            if (c != null) return c.Morto && !c.Carneado;
+            return RestosDosCorpos.Existe(g.restos[i], 3f);
         }
 
-        // a cada volta do povoamento: um bando para um resto (perto de alguém, velho o bastante, sem urubus ainda)
+        /// <summary>O resto em que o urubu come: o dele; se ele sumiu, o próximo do bando que ainda está lá.</summary>
+        internal Vector3 PratoDo(Bicho b, Grupo g)
+        {
+            int n = g.restos.Count;
+            if (n == 0) return g.resto;
+            int de = ((b.PratoDoUrubu % n) + n) % n;
+            for (int k = 0; k < n; k++)
+            {
+                int i = (de + k) % n;
+                if (!PratoValido(g, i)) continue;
+                b.PratoDoUrubu = i;
+                return g.restos[i];
+            }
+            return g.resto;
+        }
+
+        /// <summary>Um urubu comendo: a carcaça dele perde um pouco (o corpo do zumbi não muda).</summary>
+        internal void Bicar(Grupo g, int prato, float dt)
+        {
+            if (prato < 0 || prato >= g.carcacas.Count) return;
+            var c = g.carcacas[prato];
+            if (c != null && c.Morto) c.Restante = Mathf.Max(0.25f, c.Restante - 0.0008f * Mathf.Max(0.3f, dt));
+        }
+
+        // a cada volta do povoamento: os corpos novos entram nos bandos que já estão lá; de tempos em tempos, um bando novo
+        // para a horda mais velha sem urubus (perto de alguém)
         void Urubus(float agora)
         {
-            if (Pessoas.Count == 0 || Random.value > 0.35f) return;
-            Vector3 lugar = default;
-            Bicho carcaca = null;
-            bool achou = false;
-            // os corpos dos zumbis que ficam (no anfitrião)
+            if (Pessoas.Count == 0) return;
+            int bandos = 0, urubus = 0;
+            foreach (var g in Grupos)
+            {
+                if (g.especie != Especie.Urubu || !g.temResto) continue;
+                bandos++;
+                urubus += g.membros.Count;
+                JuntarRestos(g, g.resto, agora, true);
+            }
+            if (agora < _proximoBando || bandos >= BandosDeUrubus || urubus > UrubusNoMundo - 3) return;
+            if (!AcharResto(agora, out var lugar, out var carcaca)) return;
+            var novo = NovoBando(lugar, carcaca, agora, true);
+            int n = Mathf.Min(Mathf.Clamp(Random.Range(2, 4) + novo.restos.Count / 2, 3, 7), UrubusNoMundo - urubus);
+            if (SoltarBando(novo, n, Random.Range(70f, 110f)) == 0) Grupos.Remove(novo);
+            else _proximoBando = agora + EntreBandos;
+        }
+
+        // o resto (um corpo de zumbi ou uma carcaça) velho o bastante, perto de alguém, fora das hordas que já têm urubus
+        bool AcharResto(float agora, out Vector3 lugar, out Bicho carcaca)
+        {
+            lugar = default;
+            carcaca = null;
             foreach (var r in RestosDosCorpos.Lista)
             {
-                if (agora - r.desde < UrubusDemoram || MaisPerto(r.pos) > 170f || TemUrubus(r.pos)) continue;
+                if (r.go == null || agora - r.desde < UrubusDemoram || MaisPerto(r.pos) > 170f || TemUrubus(r.pos)) continue;
                 lugar = r.pos;
-                achou = true;
-                break;
+                return true;
             }
-            // as carcaças dos bichos
-            if (!achou)
-                foreach (var b in _ativos)
-                {
-                    if (!b.Morto || b.Carneado || b.Dados.pontos < 15f || b.Especie == Especie.Urubu) continue;
-                    if ((HorasDoJogo - b.MorreuNaHora) * 60.0 < UrubusDemoram || MaisPerto(b.transform.position) > 170f || TemUrubus(b.transform.position)) continue;
-                    lugar = b.transform.position;
-                    carcaca = b;
-                    achou = true;
-                    break;
-                }
-            if (!achou) return;
-            // o bando chega de longe, alto
-            Vector3 de = lugar + Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward * Random.Range(70f, 110f);
-            int n = Random.Range(3, 7);
-            var g = new Grupo { especie = Especie.Urubu, pasto = lugar, temResto = true, resto = lugar, restoBicho = carcaca };
+            foreach (var b in _ativos)
+            {
+                if (!CarcacaParaUrubu(b)) continue;
+                if ((HorasDoJogo - b.MorreuNaHora) * 60.0 < UrubusDemoram || MaisPerto(b.transform.position) > 170f || TemUrubus(b.transform.position)) continue;
+                lugar = b.transform.position;
+                carcaca = b;
+                return true;
+            }
+            return false;
+        }
+
+        static bool CarcacaParaUrubu(Bicho b) => b.Morto && !b.Carneado && b.Dados.pontos >= 15f && b.Especie != Especie.Urubu;
+
+        // o bando da horda: o primeiro resto e todos os outros a até RaioDaHorda dele; o meio é onde o bando roda alto
+        Grupo NovoBando(Vector3 lugar, Bicho carcaca, float agora, bool soOsVelhos)
+        {
+            var g = new Grupo { especie = Especie.Urubu, temResto = true };
+            AdicionarResto(g, lugar, carcaca);
+            JuntarRestos(g, lugar, agora, soOsVelhos);
+            Vector3 meio = Vector3.zero;
+            foreach (var r in g.restos) meio += r;
+            meio /= g.restos.Count;
+            g.resto = meio;
+            g.pasto = meio;
             Grupos.Add(g);
-            int nasceram = 0;
+            return g;
+        }
+
+        // os restos a até RaioDaHorda do ponto (os corpos dos zumbis e as carcaças); 'soOsVelhos': só os que já cheiram
+        void JuntarRestos(Grupo g, Vector3 em, float agora, bool soOsVelhos)
+        {
+            if (g.restos.Count >= RestosPorBando) return;
+            float r2 = RaioDaHorda * RaioDaHorda;
+            foreach (var r in RestosDosCorpos.Lista)
+            {
+                if (r.go == null || (r.pos - em).sqrMagnitude > r2) continue;
+                if (soOsVelhos && agora - r.desde < UrubusDemoram) continue;
+                AdicionarResto(g, r.pos, null);
+            }
+            foreach (var b in _ativos)
+            {
+                if (!CarcacaParaUrubu(b) || (b.transform.position - em).sqrMagnitude > r2) continue;
+                if (soOsVelhos && (HorasDoJogo - b.MorreuNaHora) * 60.0 < UrubusDemoram) continue;
+                AdicionarResto(g, b.transform.position, b);
+            }
+        }
+
+        static void AdicionarResto(Grupo g, Vector3 p, Bicho carcaca)
+        {
+            if (g.restos.Count >= RestosPorBando) return;
+            for (int i = 0; i < g.restos.Count; i++) if ((g.restos[i] - p).sqrMagnitude < 1.5f * 1.5f) return;   // o mesmo
+            g.restos.Add(p);
+            g.carcacas.Add(carcaca);
+        }
+
+        // o bando chega de longe, alto; cada um num corpo, espalhados pela lista (sobrando urubus, dividem)
+        int SoltarBando(Grupo g, int n, float longe)
+        {
+            Vector3 de = g.resto + Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward * longe;
+            int corpos = Mathf.Max(1, g.restos.Count), nasceram = 0;
             for (int i = 0; i < n; i++)
             {
                 var off = new Vector3(Random.Range(-6f, 6f), 0f, Random.Range(-6f, 6f));
                 var b = Nascer(Especie.Urubu, Variante.Adulto, de + off, Random.Range(0f, 360f), g);
                 if (b == null) continue;
                 b.LugarNoGrupo = off;
+                b.PratoDoUrubu = corpos >= n ? i * corpos / n : i % corpos;
                 b.PorNoAr(Random.Range(35f, 45f));
                 nasceram++;
             }
-            if (nasceram == 0) Grupos.Remove(g);
+            return nasceram;
         }
 
+        // um bando já cuida deste ponto? (perto do meio dele ou de um dos corpos dele)
         bool TemUrubus(Vector3 p)
         {
-            foreach (var g in Grupos) if (g.temResto && (g.resto - p).sqrMagnitude < 20f * 20f) return true;
+            foreach (var g in Grupos)
+            {
+                if (g.especie != Especie.Urubu || !g.temResto) continue;
+                if ((g.resto - p).sqrMagnitude < RaioDaHorda * RaioDaHorda) return true;
+                foreach (var r in g.restos) if ((r - p).sqrMagnitude < 20f * 20f) return true;
+            }
             return false;
         }
 
@@ -320,20 +423,11 @@ namespace ZombieCityCleaner.Fauna
                 if (d < m) { m = d; lugar = b.transform.position; carcaca = b; }
             }
             if (m > 200f) return "Nenhum corpo de zumbi nem carcaça a até 200 m (mate um zumbi ou um bicho antes).";
-            Vector3 de = lugar + Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward * 60f;
-            var g = new Grupo { especie = Especie.Urubu, pasto = lugar, temResto = true, resto = lugar, restoBicho = carcaca };
-            Grupos.Add(g);
-            int n = 0;
-            for (int i = 0; i < 5; i++)
-            {
-                var off = new Vector3(Random.Range(-6f, 6f), 0f, Random.Range(-6f, 6f));
-                var b = Nascer(Especie.Urubu, Variante.Adulto, de + off, Random.Range(0f, 360f), g);
-                if (b == null) continue;
-                b.LugarNoGrupo = off;
-                b.PorNoAr(35f);
-                n++;
-            }
-            return $"{n} urubus indo para {(carcaca != null ? "a carcaça" : "o corpo")} a {m:0} m (descem quando ninguém está a 30 m).";
+            // (02/12/2026) o bando da horda: todos os restos a até 60 m, sem esperar o cheiro
+            var g = NovoBando(lugar, carcaca, Time.time, false);
+            int n = SoltarBando(g, Mathf.Clamp(Random.Range(2, 4) + g.restos.Count / 2, 3, 7), 60f);
+            if (n == 0) { Grupos.Remove(g); return "Não deu para pôr os urubus."; }
+            return $"{n} urubus indo para {g.restos.Count} resto(s) a {m:0} m (descem quando ninguém está a 30 m).";
         }
     }
 }

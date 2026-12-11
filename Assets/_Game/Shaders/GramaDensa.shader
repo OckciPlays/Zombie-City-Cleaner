@@ -3,7 +3,7 @@
 // (Graphics.RenderMeshInstanced, pelo GramaDensa.cs) em volta do jogador.
 // - O vento é o do ArvoreRealista.shader (a cor do vértice: R o balanço pela altura, G a fase, B o tremor; o global
 //   _ZccVento) e a dobra com quem passa é a do Vegetacao.shader (_Dobra e os globais _ZccDobradores/_ZccDobradoresN:
-//   o pé e o raio de cada um; quem passa empurra o tufo para longe e para baixo, mais em cima).
+//   o pé e o raio de cada um; quem passa amassa o tufo, sem abrir em leque: a conta do Dobrar, de 06/12/2026).
 // - _Some (x, y): o tufo encolhe para o pé entre x e y metros da câmera, em vez de sumir de uma vez no fim do alcance;
 //   _Aparece (x, y): o tufo cresce do pé entre x e y metros (o anel de longe, que começa dentro do de perto).
 // - _Desbota (x, y): de x a y metros da câmera o tufo vai para a cor média do chão (_CorDoChao, a textura de grama do
@@ -81,22 +81,48 @@ Shader "ZombieCityCleaner/GramaDensa"
             return float2(frac(sin(dot(pe, float2(12.9898, 78.233))) * 43758.5453), frac(sin(dot(pe, float2(39.3467, 11.135))) * 24634.6345));
         }
 
-        // quem passa empurra o tufo para longe e para baixo, mais em cima (o Vegetacao.shader)
+        // quem passa amassa a planta: ela abaixa e deita um pouco para longe do pé, sem nunca crescer (06/12/2026, à
+        // noite, a mesma conta do PlantaRasteira.shader, que explica cada parte; o Pedro: "na grama também"). Antes cada
+        // vértice ia até 0,5 m para longe do pé, qualquer que fosse o tamanho da planta (ela se abria num leque), e os
+        // pontos do rastro somavam (pulsava). Agora vale o ponto que mais empurra, com o peso caindo até a borda do raio
+        // (e com o raio, no ponto velho do rastro), com o teste de altura pelo pé da planta (a taboa e o milho abaixam
+        // juntos); a direção é a média pesada (sem virar 180° com o pé embaixo da folha); o vértice abaixa até 55% da
+        // altura (no máximo 0,35 m), deita só 0,08 vez a altura, não se afasta do eixo da planta mais que 15% (ou 3 cm) e
+        // nunca fica mais longe do pé dela do que estava. Conferido em
+        // Trabalho-Claude/vegetacao/pisada/igual_ao_shader.py.
         float3 Dobrar(float3 p, float3 pe)
         {
             if (_Dobra <= 0.0) return p;
-            float h = saturate((p.y - pe.y) * 1.6);
+            float3 v = p - pe;
+            float altura = v.y;
+            if (altura <= 0.0) return p;
             int n = (int)_ZccDobradoresN;
+            float forte = 0.0, pesos = 0.0;
+            float2 soma = float2(0.0, 0.0);
             [loop] for (int i = 0; i < n; i++)
             {
                 float4 b = _ZccDobradores[i];
                 float2 longe = p.xz - b.xz;
                 float d = length(longe);
-                float empurra = saturate(1.0 - d / b.w) * saturate(2.5 - abs(p.y - b.y)) * _Dobra * h;
-                p.xz += longe / max(d, 0.001) * empurra * 0.5;
-                p.y -= empurra * 0.35;
+                float w = saturate((b.w - d) / max(0.4, b.w)) * saturate(2.5 - abs(pe.y - b.y));
+                forte = max(forte, w);
+                soma += longe / max(d, 0.2) * w;
+                pesos += w;
             }
-            return p;
+            if (forte <= 0.0) return p;
+            float k = forte * forte * (3.0 - 2.0 * forte) * _Dobra;
+            float2 lado = soma / max(pesos, 1e-4);
+            float comprimento = length(v);
+            float raio0 = length(v.xz);
+            v.xz += lado * (altura * 0.08 * k);
+            // e a folha só se afasta do eixo da planta 15% (ou 3 cm) do que estava: a taboa e a espiga, altas e finas,
+            // não se abrem em leque
+            float raio1 = length(v.xz), raioMax = max(raio0 * 1.15, 0.03);
+            if (raio1 > raioMax) v.xz *= raioMax / raio1;
+            v.y = altura - min(altura * 0.55 * k, 0.35);
+            float agora = length(v);
+            if (agora > comprimento) v *= comprimento / agora;
+            return pe + v;
         }
 
         // o vértice no mundo: encolhido no fim do alcance, com o vento e com quem passa

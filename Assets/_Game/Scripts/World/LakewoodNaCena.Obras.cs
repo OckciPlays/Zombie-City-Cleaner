@@ -412,6 +412,21 @@ namespace ZombieCityCleaner.World
         }
 
         // a colisão, as caixas, os pisos, a caixa de dentro, o eco e os carros parados (a última etapa)
+        int _loteDaFamilia = -1;
+
+        /// <summary>O lote é o da casa da família (o <see cref="LoteDaFamilia"/>, achado uma vez).</summary>
+        bool EhACasaDaFamilia(ChaoDeLakewood.LoteNoChao lote)
+        {
+            if (lote == null) return false;
+            if (_loteDaFamilia < 0)
+            {
+                var f = LoteDaFamilia();
+                if (f == null) return false;
+                _loteDaFamilia = f.Indice;
+            }
+            return lote.Indice == _loteDaFamilia;
+        }
+
         void PorOResto(ObraNaCena o, GameObject go, ObraPronta p, MalhasDasCasas.CasaPronta c)
         {
             // a colisão cozida em outra thread
@@ -474,8 +489,12 @@ namespace ZombieCityCleaner.World
                 p.Escuros = null;
                 go.AddComponent<AndaresDoPredio>().Ligar(planta, escuros, material);
             }
-            // os carros parados na garagem ou na vaga (sete em cada dez casas)
-            if (carrosParados != null && carrosParados.Length > 0 && p.Carros.Count > 0)
+            // (02/12/2026) depois dos 5 anos, a loja que era a de pesca no Dia 0 tem o caiaque destruído (LakewoodNaCena.Caiaque.cs)
+            if (!_antes) CaiaqueDestruido(go, o.Lote, o.Plano);
+            // os carros parados na garagem ou na vaga (sete em cada dez casas; na casa da família, nenhum: 02/12/2026, o Pedro,
+            // "ele está atrapalhando guardar os itens e guardar a caminhonete também")
+            // (10/12/2026, a etapa 3 do Docs/32) nem na garagem do cupê da sobrevivência (LakewoodNaCena.VeiculosDoMapa.cs)
+            if (carrosParados != null && carrosParados.Length > 0 && p.Carros.Count > 0 && !EhACasaDaFamilia(o.Lote) && o.Lote.Indice != LoteDoCupe)
             {
                 var rnd = new System.Random(c.Semente * 31 + 7);
                 var material = NaEpoca(materialDaUsina != null ? materialDaUsina : materialDaCidade);

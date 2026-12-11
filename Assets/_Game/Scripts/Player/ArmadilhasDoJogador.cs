@@ -96,9 +96,9 @@ namespace ZombieCityCleaner.Player
         public const float VidaNaPorta = 150f, VidaNaJanela = 100f, VidaDaBarricada = 100f;
         /// <summary>O nível 2 da Barricada de tábuas: a vida a mais (fração) e o conserto (a fração da vida máxima que volta).</summary>
         public const float ReforcoDoNivel2 = 0.5f, Conserto = 0.35f;
-        /// <summary>O que o conserto gasta (com a ferramenta na mochila).</summary>
+        /// <summary>O que o conserto gasta (a ferramenta não é pedida desde 25/11/2026).</summary>
         public const int MadeiraDoConserto = 1, PregosDoConserto = 2;
-        /// <summary>Quanto tempo se segura (s): o E para pregar e para desmontar; o clique para consertar.</summary>
+        /// <summary>Quanto tempo se segura o E (s): pregar, desmontar e consertar (04/12/2026: o conserto era no clique).</summary>
         public const float SegundosDePregar = 3f, SegundosDeDesmontar = 2f, SegundosDeConsertar = 2.5f;
         /// <summary>O barulho do martelo (pregar e consertar): os zumbis até esta distância (m) vêm ver.</summary>
         public const float BarulhoDoMartelo = 15f;

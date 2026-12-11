@@ -238,6 +238,13 @@ namespace ZombieCityCleaner.Player
         {
             if (rede == null || !rede.IsSpawned || !rede.IsOwner || MenuOnline.Bot) return;
             var teclado = Keyboard.current;
+            // (05/12/2026, Docs/30) com o machado preso na madeira, a mochila não abre (as mãos estão no cabo)
+            if (!Aberta && arma != null && arma.MachadoPreso && teclado != null && !MenuOnline.Aberto && GUIUtility.keyboardControl == 0
+                && (teclado.tabKey.wasPressedThisFrame || teclado.hKey.wasPressedThisFrame || teclado.kKey.wasPressedThisFrame || teclado.pKey.wasPressedThisFrame))
+            {
+                InventarioJogador.AvisoLocal("O machado está preso na madeira: clique para puxar (ou G para largar o cabo)");
+                return;
+            }
             if (teclado != null && teclado.tabKey.wasPressedThisFrame && !MenuOnline.Aberto)
             {
                 // sentado no caiaque (07/11/2026), o TAB abre com o compartimento dele ao lado
@@ -451,7 +458,13 @@ namespace ZombieCityCleaner.Player
                         // pela vestida, quando cabe); o menu diz isso
                         string rotulo = !Itens.EhMochila(daEstanteDoMenu.item) ? "Pegar (para a mochila)"
                             : inventario.MochilaVestida.Value != Item.Nada ? "Vestir (trocar pela sua mochila)" : "Vestir";
-                        Opcao(rotulo, () => Estantes?.Pegar(estante, idDaEstante, -1, -1, false));
+                        // (05/12/2026, a revisão do Docs/29) o pneu vai para as mãos; com outro nelas, a linha fica apagada
+                        if (daEstanteDoMenu.item == Item.Pneu)
+                        {
+                            if (inventario.CarregandoPneu) Opcao("Você já carrega um pneu nas mãos", null);
+                            else Opcao("Pegar (para as mãos)", () => Estantes?.Pegar(estante, idDaEstante, -1, -1, false));
+                        }
+                        else Opcao(rotulo, () => Estantes?.Pegar(estante, idDaEstante, -1, -1, false));
                     }
                     else if (AtalhoEm(m, out int atalhoDoMenu) && inventario.Achar(inventario.Atalho(atalhoDoMenu), out var noAtalho))
                     {
@@ -947,7 +960,9 @@ namespace ZombieCityCleaner.Player
                 // juntar duas pilhas do mesmo item (as caixas, do mesmo calibre)
                 Ret(ro, inventario.PodeJuntar(caixa.id, outra.id) ? new Color(0.35f, 0.85f, 0.35f, 0.4f) : new Color(0.9f, 0.25f, 0.2f, 0.35f));
             }
-            else if (_arrastando && EstanteApertada(out var daEstante) && CelulaDoArrasto(mouse, daEstante.item, _girado, out int ex, out int ey))
+            // (a revisão) o pneu da estante não ocupa a grade (vai para as mãos): sem o retângulo, que com os bolsos saía da grade
+            else if (_arrastando && EstanteApertada(out var daEstante) && daEstante.item != Item.Pneu
+                && CelulaDoArrasto(mouse, daEstante.item, _girado, out int ex, out int ey))
             {
                 // um item da estante vindo para a mochila
                 Ret(RetanguloNaGrade(ex, ey, InventarioJogador.TamanhoNaGrade(daEstante.item, _girado)),

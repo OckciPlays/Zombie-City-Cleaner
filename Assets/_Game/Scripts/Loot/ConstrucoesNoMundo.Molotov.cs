@@ -53,14 +53,24 @@ namespace ZombieCityCleaner.Loot
             }
         }
 
-        /// <summary>A dica da fogueira portátil na mira.</summary>
-        public string DicaDaPortatil(Construcao c, ArmaJogador quem)
+        /// <summary>
+        /// A linha da fogueira portátil na lista do E (04/12/2026, a etapa 2 do Docs/28; antes, a dica dela numa linha só):
+        /// recolher (com a lenha que sobrou no texto) ou, acesa e com a tocha apagada na mão, reacender a tocha. É o pedido de
+        /// sempre ao anfitrião; a lenha, sentar e a chuva são outras linhas (a <see cref="ConstrucaoNaMira"/>).
+        /// </summary>
+        internal void OpcaoDaPortatil(Construcao c, ConstrucaoNaMira dono, ArmaJogador quem, List<OpcaoDoE> lista)
         {
             bool acesa = Acesa(c);
-            if (acesa && quem.Inventario != null && quem.Inventario.TochaDaMaoApagada) return "[E] Reacender a tocha no fogo";
-            if (!acesa) return "Fogueira portátil apagada   ·   [E] Recolher (sobra a corda)";
-            float resta = Mathf.Max(0f, c.valor - Agora);
-            return $"Fogueira portátil ({Mathf.CeilToInt(resta / 60f)} min)" + (ChuvaEm(c.pos) ? "   ·   a chuva está apagando" : "") + "   ·   [E] Recolher (volta o kit)";
+            string texto;
+            if (acesa && quem.Inventario != null && quem.Inventario.TochaDaMaoApagada) texto = "Reacender a tocha no fogo";
+            else if (!acesa) texto = "Recolher a fogueira portátil apagada (sobra a corda)";
+            else
+            {
+                int min = Mathf.CeilToInt(Mathf.Max(0f, c.valor - Agora) / 60f);
+                texto = dono.Guardado(ConstrucaoNaMira.VagaPrincipal, min)
+                        ?? dono.Guardar(ConstrucaoNaMira.VagaPrincipal, min, $"Recolher a fogueira portátil (volta o kit com {min} min de lenha)");
+            }
+            lista.Add(new OpcaoDoE { texto = texto, dono = dono, id = ConstrucaoNaMira.OpcaoUsar });
         }
 
         /// <summary>O dono da construção (a chave do personagem; 0, nenhuma): a Muralha de fogo dele vale na fogueira.</summary>

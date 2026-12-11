@@ -68,14 +68,17 @@ namespace ZombieCityCleaner.Player
 
         // ------------------------------------------------------------------ o HUD
 
-        /// <summary>Os símbolos no canto de baixo à direita (só no jogo, sem a mochila aberta).</summary>
-        public static void NoHud(VidaJogador v, float u)
+        /// <summary>
+        /// Os símbolos no canto de baixo à direita (só no jogo, sem a mochila aberta). 'baixo': onde começam, de baixo para cima
+        /// (sem ele, em cima da arma); no veículo, também em cima do velocímetro e dos avisos do carro (05/12/2026).
+        /// </summary>
+        public static void NoHud(VidaJogador v, float u, float? baixoDeFora = null)
         {
             var lista = Atuais(v);
             if (lista.Count == 0) return;
             float lado = LadoNoHud * u, vao = VaoNoHud * u;
             // em cima da arma e dos avisos dela (que sobem até ~122u do fundo), da direita para a esquerda
-            float direita = Screen.width - 20f * u, baixo = Screen.height - 132f * u;
+            float direita = Screen.width - 20f * u, baixo = Mathf.Min(Screen.height - 132f * u, baixoDeFora ?? float.MaxValue);
             Vector2 mouse = Event.current.mousePosition;
             EstadosDoJogador.Estado? sob = null;
             Rect rSob = default;

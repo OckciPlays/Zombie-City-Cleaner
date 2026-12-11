@@ -104,9 +104,12 @@ namespace ZombieCityCleaner.Zombies
         /// <summary>Um chefe agora (no anfitrião), virado para <paramref name="yaw"/>; com alvo, já vai atrás dele.</summary>
         /// <summary>
         /// Os chefes não nascem sozinhos no Dia 0 nem na fuga (27/11/2026, a pedido: "spawnou um blindado no D0"): eles são
-        /// fusões de Ocos de anos depois. O menu do desenvolvedor ainda põe um onde quiser.
+        /// fusões de Ocos de anos depois. Desde 02/12/2026 ("spawnou simplesmente um boss (o long) ... os outros bosses
+        /// também"), vale para todos os especiais que nascem sozinhos: o Long (ZombieManager.Especiais.cs), o Brutamonte
+        /// enterrado (ZombieManager.Enterrado.cs) e o Long da fogueira (ZombieManager.LongNaFogueira.cs). Os da fuga, postos
+        /// pela cena (LakewoodNaCena.Fuga.cs, pelo NascerEspecial), e o menu do desenvolvedor continuam.
         /// </summary>
-        static bool SemChefesAgora
+        internal static bool SemChefesAgora
         {
             get
             {
@@ -489,6 +492,7 @@ namespace ZombieCityCleaner.Zombies
                 var parte = PartesDoCorpo.SortearParte(pesos, j.transform, ponto);
                 var lesao = PartesDoCorpo.EhMembro(parte) && Random.value < chanceDeFratura ? Lesao.Fratura : Lesao.Nenhuma;
                 j.Vida.Dano(dano, ponto, causa ?? $"Morto por {chefe.NomeDoChefe}.", tipo, parte, lesao);
+                if (j.Inventario != null) j.Inventario.DerrubarPneu(de);   // (05/12/2026, Docs/29: o golpe do chefe derruba o pneu)
                 if (empurrao.sqrMagnitude > 0.01f || tremor > 0f) j.EmpurraoDoBicho(empurrao, tremor);
             }
             else alvo.LevarGolpe(dano, de);

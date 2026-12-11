@@ -67,7 +67,8 @@ namespace ZombieCityCleaner.Player
 
         static Clipe ClipeDa(Item i) => i switch
         {
-            Item.Machado or Item.Tocha => Machadada,
+            Item.Machado => JogadorRede.MachadoNovoNoCorpo ? null : Machadada,   // (06/12/2026: com os golpes novos, nada por cima)
+            Item.Tocha => Machadada,
             Item.Faca => Estocada,
             Item.Lanca => Baioneta,
             Item.Bastao => Clava,

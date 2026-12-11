@@ -33,6 +33,8 @@ namespace ZombieCityCleaner.Mundo
             "guarda florestal" => "Guarda florestal",
             "motel" => "Motel",
             "cabana" => "Cabana",
+            "oficina" => "Oficina mecânica",
+            "sitio" => "Sítio",
             _ => "Especial",
         };
 
@@ -48,6 +50,8 @@ namespace ZombieCityCleaner.Mundo
                 "guarda florestal" => GuardaFlorestal(r),
                 "motel" => Motel(r),
                 "cabana" => Cabana(r),
+                "oficina" => Oficina(r),
+                "sitio" => Sitio(r),
                 _ => null,
             };
             if (d == null) return null;
@@ -229,6 +233,8 @@ namespace ZombieCityCleaner.Mundo
         // comprida e o banheiro no fundo
         public const int QuartosDoMotel = 8;
         const float LarguraDoQuarto = 4.1f, LarguraDaRecepcao = 4.8f;
+        /// <summary>A largura da recepção do motel (a máquina de gelo fica logo depois dela; a chave da Fat Boy em cima).</summary>
+        public const float LarguraDaRecepcaoDoMotel = LarguraDaRecepcao;
 
         static Desenho Motel(System.Random r)
         {
@@ -294,6 +300,74 @@ namespace ZombieCityCleaner.Mundo
             return new Desenho { Planta = p, Medidas = m, Recuo = 1.8f };
         }
 
+        // (10/12/2026, a etapa 3 do Docs/32-Os-Dois-Modos-e-o-Mapa.md) a oficina mecânica da Woodcreek: o galpão com os dois
+        // portões abertos (o da esquerda com a rampa de conserto da moto, o da direita com o elevador de carro), o escritório
+        // na frente, o depósito das peças (o saque) e o banheiro no fundo. As medidas do galpão são as dos bombeiros.
+        public const float GalpaoDaOficina = 2.5f;
+        /// <summary>A moto cross em cima da rampa (nas coordenadas da planta: x, o topo da rampa, z) e a chave na bancada.</summary>
+        public static readonly Vector3 MotoNaOficina = new Vector3(-8.5f + 2.75f, 0.15f + 0.32f, -0.8f),
+                                       ChaveNaOficina = new Vector3(-8.5f + 4.3f, 0.15f + 0.93f, 7f - 0.65f);
+
+        static Desenho Oficina(System.Random r)
+        {
+            var m = Medidas.DoJogo;
+            m.altura = 4.4f;
+            var p = new Planta { W = 17f, D = 14f };
+            float x0 = p.X0, x1 = p.X1, z0 = p.Z0, z1 = p.Z1, xg = GalpaoDaOficina;
+            var galpao = p.Comodo("garagem", 0, x0, z0, xg, z1);
+            var esc = p.Comodo("escritorio", 0, xg, z0, x1, -2.6f);
+            var dep = p.Comodo("deposito", 0, xg, -2.6f, x1, 3.6f);
+            var ban = p.Comodo("banheiro", 0, xg, 3.6f, x1, z1);
+            Pintar(galpao, "Concreto", "Concreto");
+            Pintar(esc, "ParedeInterna", "ConcretoClaro");
+            Pintar(dep, "Concreto", "Concreto");
+            Pintar(ban, "Azulejo", "Azulejo");
+            float xe = (xg + x1) / 2;
+            p.xPortaFrente = xe;
+            p.Fora(esc, 0, xe);
+            Vao(p, galpao, 0, x0 + 2.75f, 4.2f);
+            Vao(p, galpao, 0, x0 + 8.25f, 4.2f);
+            p.Fora(galpao, 2, x0 + 1.2f);
+            p.Porta(galpao, esc, -4.8f);
+            p.Porta(galpao, dep, 1.6f);
+            p.Porta(esc, dep, xe);
+            p.Porta(dep, ban, xe);
+            p.cor = Um(r, "ParedeAzul", "ParedeBege"); p.escura = p.cor == "ParedeAzul" ? "ParedeAzulEscura" : "ParedeBegeEscura";
+            p.telhado = "TelhadoEscuro"; p.telhadoEscuro = "Telhado";
+            p.corDaPorta = "PersianaVerde";
+            p.cumeeiraNoX = true;
+            p.janelas = new[] { 3, 1 };
+            return new Desenho { Planta = p, Medidas = m, Recuo = 7f };
+        }
+
+        // o sítio da beira da West Shore Highway (até as fazendas existirem, a etapa 9 do Docs/32): o celeiro de madeira com o
+        // portão largo aberto (a perua dentro) e o depósito ao lado
+        /// <summary>A perua no celeiro (nas coordenadas da planta: x, o piso, z; de frente para o portão) e a chave na bancada.</summary>
+        public static readonly Vector3 PeruaNoSitio = new Vector3(-1.6f, 0.15f, 0.4f),
+                                       ChaveNoSitio = new Vector3(-4.0f, 0.15f + 0.93f, 4.5f - 0.6f);
+
+        static Desenho Sitio(System.Random r)
+        {
+            var m = Medidas.DoJogo;
+            m.altura = 3.9f;
+            var p = new Planta { W = 10f, D = 9f };
+            float x0 = p.X0, x1 = p.X1, z0 = p.Z0, z1 = p.Z1, xd = 1.8f;
+            var celeiro = p.Comodo("garagem", 0, x0, z0, xd, z1);
+            var dep = p.Comodo("deposito", 0, xd, z0, x1, z1);
+            Pintar(celeiro, "MadeiraVelha", "Concreto");
+            Pintar(dep, "MadeiraVelha", "Concreto");
+            p.xPortaFrente = (xd + x1) / 2;
+            p.Fora(dep, 0, p.xPortaFrente);
+            Vao(p, celeiro, 0, (x0 + xd) / 2, 3.8f);
+            p.Porta(celeiro, dep, 2.5f);
+            p.cor = "CarroVinho"; p.escura = "TroncoEscuro";
+            p.telhado = "Telhado"; p.telhadoEscuro = "TelhadoEscuro";
+            p.corDaPorta = "Madeira";
+            p.cumeeiraNoX = false;
+            p.janelas = new[] { 1, 1 };
+            return new Desenho { Planta = p, Medidas = m, Recuo = 8f };
+        }
+
         // ------------------------------------------------------------ o que vai por cima
 
         /// <summary>O que o kit das casas não faz, por cima da casa montada (nas coordenadas da planta, sem espelhar).</summary>
@@ -306,6 +380,8 @@ namespace ZombieCityCleaner.Mundo
                 case "bombeiros": ExtrasDosBombeiros(c); break;
                 case "guarda florestal": ExtrasDaGuarda(c); break;
                 case "motel": ExtrasDoMotel(c); break;
+                case "oficina": ExtrasDaOficina(c); break;
+                case "sitio": ExtrasDoSitio(c); break;
             }
         }
 
@@ -546,6 +622,110 @@ namespace ZombieCityCleaner.Mundo
             // a máquina de gelo na varanda, ao lado da recepção
             c.Caixa(new Vector3(x0 + LarguraDaRecepcao + 0.3f, y + 0.75f, z0 - 0.6f), new Vector3(0.8f, 1.5f, 0.7f), "CarroBranco", colide: true);
             c.Letreiro("ICE", new Vector3(x0 + LarguraDaRecepcao + 0.3f, y + 1.2f, z0 - 0.96f), Vector3.right, Vector3.back, 0.16f, "CarroAzul", plano: true, sai: 0.002f);
+        }
+
+        // uma pilha de pneus deitados (o meio do de baixo no chão)
+        static void Pneus(Casa c, Vector3 pe, int quantos)
+        {
+            for (int i = 0; i < quantos; i++)
+            {
+                c.Cilindro(pe + Vector3.up * (i * 0.22f), 0.34f, 0.34f, 0.21f, 10, "Pneu");
+                c.Cilindro(pe + Vector3.up * (i * 0.22f + 0.005f), 0.2f, 0.2f, 0.215f, 8, "Ferrugem");
+            }
+            c.Caixa(pe + Vector3.up * (quantos * 0.11f), new Vector3(0.62f, quantos * 0.22f, 0.62f), "Pneu", colide: true, visual: false);
+        }
+
+        // um tambor de óleo em pé
+        static void Tambor(Casa c, Vector3 pe, string cor)
+        {
+            c.Cilindro(pe, 0.29f, 0.29f, 0.88f, 10, cor);
+            c.Caixa(pe + Vector3.up * 0.44f, new Vector3(0.56f, 0.88f, 0.56f), cor, colide: true, visual: false);
+        }
+
+        // uma bancada de madeira encostada na parede de z1, de xa a xb, com as ferramentas em cima
+        static void Bancada(Casa c, float xa, float xb, float zFundo, System.Random r)
+        {
+            float y = Chao(c), meio = (xa + xb) / 2, comp = xb - xa, z = zFundo - 0.35f;
+            c.Caixa(new Vector3(meio, y + 0.88f, z), new Vector3(comp, 0.06f, 0.7f), "Madeira");
+            c.Caixa(new Vector3(meio, y + 0.3f, z), new Vector3(comp - 0.1f, 0.04f, 0.6f), "MadeiraVelha");
+            foreach (float px in new[] { xa + 0.06f, xb - 0.06f })
+                foreach (float pz in new[] { z - 0.29f, z + 0.29f })
+                    c.Caixa(new Vector3(px, y + 0.43f, pz), new Vector3(0.06f, 0.86f, 0.06f), "MadeiraVelha");
+            c.Caixa(new Vector3(meio, y + 0.45f, z), new Vector3(comp, 0.9f, 0.7f), "Madeira", colide: true, visual: false);
+            // o painel das ferramentas na parede, as ferramentas e a morsa
+            c.Caixa(new Vector3(meio, y + 1.55f, zFundo - 0.02f), new Vector3(Mathf.Min(comp, 2.4f), 0.9f, 0.03f), "MadeiraVelha");
+            for (int i = 0; i < 6; i++)
+                c.Caixa(new Vector3(meio - 0.9f + i * 0.36f, y + 1.5f + (float)r.NextDouble() * 0.2f, zFundo - 0.05f), new Vector3(0.05f, 0.35f, 0.03f), "Metal");
+            c.Caixa(new Vector3(xb - 0.35f, y + 0.98f, z - 0.12f), new Vector3(0.18f, 0.14f, 0.22f), "Ferrugem");
+            c.Caixa(new Vector3(xa + 0.5f, y + 1.03f, z), new Vector3(0.5f, 0.24f, 0.24f), "PlacaVermelha");
+            c.Cilindro(new Vector3(xa + 0.95f, y + 0.91f, z + 0.1f), 0.07f, 0.07f, 0.24f, 8, "PlacaAmarela");
+        }
+
+        static void ExtrasDaOficina(Casa c)
+        {
+            var p = c.p;
+            var r = new System.Random(p.semente + 41);
+            float y = Chao(c), e = c.m.esp / 2, x0 = p.X0, z0 = p.Z0, z1 = p.Z1, xg = GalpaoDaOficina;
+            float xa = x0 + 2.75f, xb = x0 + 8.25f;
+            // a rampa de conserto da moto (no portão da esquerda): o estrado 32 cm acima do piso, com a subida para o portão
+            float topo = MotoNaOficina.y - y, z0r = -2.0f, z1r = 0.4f;
+            c.Caixa(new Vector3(xa, y + topo / 2, (z0r + z1r) / 2), new Vector3(0.9f, topo, z1r - z0r), "CarroVinho", colide: true);
+            c.Caixa(new Vector3(xa, y + topo + 0.005f, (z0r + z1r) / 2), new Vector3(0.7f, 0.01f, z1r - z0r - 0.1f), "Grade");
+            float sobe = 1.3f, ang = Mathf.Atan2(topo, sobe) * Mathf.Rad2Deg, lado = Mathf.Sqrt(sobe * sobe + topo * topo);
+            var M = Matrix4x4.TRS(new Vector3(xa, y + topo / 2 - 0.02f, z0r - sobe / 2), Quaternion.Euler(-ang, 0f, 0f), Vector3.one);
+            c.CaixaM(M, new Vector3(0.9f, 0.05f, lado), "Grade", colide: true);
+            c.Caixa(new Vector3(xa, y + 0.06f, z1r - 0.25f), new Vector3(0.95f, 0.12f, 0.3f), "Metal");
+            // o elevador de carro no portão da direita (as colunas e os braços), sem carro
+            foreach (float dx in new[] { -1.65f, 1.65f })
+            {
+                c.Caixa(new Vector3(xb + dx, y + 1.6f, 0.6f), new Vector3(0.32f, 3.2f, 0.32f), "CarroAzul", colide: true);
+                c.Caixa(new Vector3(xb + dx * 0.72f, y + 0.18f, 0.6f), new Vector3(0.9f, 0.06f, 0.14f), "Metal");
+            }
+            c.Caixa(new Vector3(xb, y + 3.25f, 0.6f), new Vector3(3.6f, 0.14f, 0.2f), "CarroAzul");
+            // as manchas de óleo, as faixas do chão e o macaco jacaré
+            c.Caixa(new Vector3(xb + 0.3f, y + 0.004f, -0.4f), new Vector3(1.1f, 0.006f, 1.6f), "Oleo");
+            c.Caixa(new Vector3(xa - 0.2f, y + 0.004f, -3.6f), new Vector3(0.7f, 0.006f, 0.9f), "Oleo");
+            foreach (float xv in new[] { xa, xb })
+                foreach (float dx in new[] { -2.05f, 2.05f })
+                    c.Caixa(new Vector3(xv + dx, y + 0.004f, (z0 + z1) / 2 - 1f), new Vector3(0.1f, 0.006f, p.D - 4f), "Faixa");
+            c.Caixa(new Vector3(xb - 1.0f, y + 0.12f, -4.2f), new Vector3(0.35f, 0.18f, 1.1f), "PlacaVermelha", colide: true);
+            // a bancada no fundo (a chave da moto em cima), os pneus, os tambores e o compressor
+            Bancada(c, x0 + 2.2f, xg - 0.5f - 0.9f, z1 - e, r);
+            Pneus(c, new Vector3(x0 + e + 0.45f, y, 3.2f), 5);
+            Pneus(c, new Vector3(x0 + e + 0.45f, y, 4.0f), 3);
+            Pneus(c, new Vector3(x0 + e + 0.45f, y, 2.4f), 4);
+            Tambor(c, new Vector3(xg - e - 0.4f, y, 5.9f), "CarroAzul");
+            Tambor(c, new Vector3(xg - e - 0.4f, y, 5.25f), "Ferrugem");
+            c.Caixa(new Vector3(xg - e - 0.45f, y + 0.45f, -0.9f), new Vector3(0.6f, 0.9f, 0.5f), "PlacaVermelha", colide: true);
+            // o pátio de concreto na frente dos portões e o nome em cima deles
+            c.Laje(x0 - 0.5f, xg + 0.4f, z0 - 6.5f, z0 - e, 0.04f, 0.25f, "Concreto");
+            c.Letreiro("WOODCREEK AUTO REPAIR", new Vector3(x0 + 5.5f, y + c.m.altura - 0.4f, z0 - e - 0.01f), Vector3.right, Vector3.back, 0.32f, "PlacaAmarela", sai: 0.03f, grossura: 0.02f);
+            c.Letreiro("OFFICE", new Vector3((xg + p.X1) / 2, y + c.m.alturaPortaFrente + 0.15f, z0 - e - 0.01f), Vector3.right, Vector3.back, 0.16f, "PlacaBranca", sai: 0.02f);
+        }
+
+        static void ExtrasDoSitio(Casa c)
+        {
+            var p = c.p;
+            var r = new System.Random(p.semente + 43);
+            float y = Chao(c), e = c.m.esp / 2, x0 = p.X0, x1 = p.X1, z0 = p.Z0, z1 = p.Z1;
+            // a bancada no fundo do celeiro (a chave da perua em cima), os tambores e a palha
+            Bancada(c, x0 + e + 0.1f, x0 + e + 3.4f, z1 - e, r);
+            Tambor(c, new Vector3(1.8f - e - 0.4f, y, -3.3f), "Ferrugem");
+            Tambor(c, new Vector3(1.8f - e - 0.4f, y, -2.65f), "PlacaVermelha");
+            c.Caixa(new Vector3(-1.6f, y + 0.004f, 0.6f), new Vector3(1.3f, 0.006f, 2.0f), "Oleo");
+            // os fardos de feno do lado de fora, a cerca do curral atrás e a caixa d'água do gado
+            for (int i = 0; i < 6; i++)
+            {
+                float fx = x1 + 1.4f + (i % 3) * 0.05f, fz = -2.4f + (i % 3) * 1.15f, fy = (i / 3) * 0.5f;
+                c.Caixa(new Vector3(fx, fy + 0.25f, fz), new Vector3(0.55f, 0.5f, 1.1f), "GramaSeca", colide: true);
+            }
+            for (int i = 0; i <= 6; i++)
+                c.Caixa(new Vector3(x0 - 0.5f + i * 2f, 0.6f, z1 + 6f), new Vector3(0.14f, 1.2f, 0.14f), "MadeiraVelha", colide: true);
+            foreach (float h in new[] { 0.45f, 0.95f })
+                c.Caixa(new Vector3(x0 + 5.5f, h, z1 + 6f), new Vector3(12.2f, 0.1f, 0.05f), "MadeiraVelha");
+            c.Caixa(new Vector3(x0 + 5.5f, 0.6f, z1 + 6f), new Vector3(12.2f, 1.2f, 0.12f), "MadeiraVelha", colide: true, visual: false);
+            c.Caixa(new Vector3(x1 + 2.5f, 0.3f, z1 + 3f), new Vector3(2.2f, 0.6f, 0.8f), "Metal", colide: true);
+            c.Letreiro("FARM", new Vector3(p.xPortaFrente, y + c.m.alturaPortaFrente + 0.2f, z0 - e - 0.01f), Vector3.right, Vector3.back, 0.2f, "PlacaBranca", sai: 0.02f);
         }
     }
 }

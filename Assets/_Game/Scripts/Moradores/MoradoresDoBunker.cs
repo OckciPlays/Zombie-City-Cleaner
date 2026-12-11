@@ -885,9 +885,10 @@ namespace ZombieCityCleaner.Moradores
         /// <summary>
         /// O corpo dele está lá fora, no pátio (o Capitão sempre; o Gus durante o tutorial): aqui dentro, ele nunca ganha corpo e
         /// só segue a rotina no papel (25/11/2026, a revisão: sem tomar os lugares dos outros, sem ligar a TV diante de um sofá
-        /// vazio e sem entrar na sinuca).
+        /// vazio e sem entrar na sinuca). (10/12/2026, a etapa 2 do Docs/32) Na sobrevivência, ninguém ganha corpo: o bunker está
+        /// trancado e os moradores não nascem.
         /// </summary>
-        static bool ForaDoBunker(Morador m) => EhOCapitao(m.ficha) || (EhOGus(m.ficha) && GusNoPatio);
+        static bool ForaDoBunker(Morador m) => EhOCapitao(m.ficha) || (EhOGus(m.ficha) && GusNoPatio) || MundoDeLakewood.Sobrevivencia;
 
         // (25/11/2026, a revisão) a ida para o pátio e a volta (o Gus, no começo e no fim do tutorial; o Capitão, só a ida).
         // Na ida, o lugar de agora fica livre para os outros na hora, e não só quando a atividade acabar (num save de antes, o

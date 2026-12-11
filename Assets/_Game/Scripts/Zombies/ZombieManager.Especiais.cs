@@ -89,7 +89,7 @@ namespace ZombieCityCleaner.Zombies
         /// <summary>A cada quadro, no anfitrião: o Long e o Brutamonte aparecem (e o Brutamonte volta para a terra).</summary>
         void EspeciaisNoServidor(float agora)
         {
-            if (QuantosJogadores == 0 || Povoando) return;
+            if (QuantosJogadores == 0 || Povoando || SemChefesAgora) return;   // (no Dia 0 e na fuga, nenhum: ZombieManager.Chefes.cs)
             // o Brutamonte: um por mundo
             Zumbi bruto = null;
             int longs = 0;

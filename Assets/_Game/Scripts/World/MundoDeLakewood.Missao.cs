@@ -57,6 +57,11 @@ namespace ZombieCityCleaner.World
             if (f == FaseDaCampanha.OBunker && !_comOBunker.Value) _comOBunker.Value = true;
             int p = f == FaseDaCampanha.Livre || f == FaseDaCampanha.Nenhuma ? 0 : Mathf.Max(0, CampanhaDeLakewood.PrimeiraPronta(f));
             if (_fase.Value == (byte)f && _passo.Value == p) return;
+            // (10/12/2026, a etapa 2 do Docs/32, a pedido do Pedro: "depois que terminarmos as missões do modo campanha, a gente
+            // vai ser solto no mapa para explorar e viver o modo sobrevivência") a última missão feita: o aviso para todos
+            var antes = (FaseDaCampanha)_fase.Value;
+            if (f == FaseDaCampanha.Livre && antes != FaseDaCampanha.Livre && antes != FaseDaCampanha.Nenhuma)
+                AvisoRpc("As missões acabaram por enquanto: o condado é de vocês. Agora é sobreviver.", RpcTarget.ClientsAndHost);
             _fase.Value = (byte)f;
             _passo.Value = (byte)p;
             Numeros(0, 0, 0);
@@ -119,6 +124,12 @@ namespace ZombieCityCleaner.World
         public void RestaurarACampanha(int fase, int passo, bool primeiraMissao, bool comDiaZero = false, bool comOBunker = false)
         {
             if (!IsServer) return;
+            // (10/12/2026, o Docs/32) na sobrevivência não há campanha: a fase fica na Nenhuma (antes, ela ia para o bunker)
+            if (NaSobrevivencia)
+            {
+                Debug.Log("[Campanha] Do save: a sobrevivência, sem a campanha.");
+                return;
+            }
             // (25/11/2026, o save do Dia 0) o save do Dia 0 ou da fuga já voltou no spawn, na fase e na submissão dele
             // (TalvezComecarODiaZero): aqui, só a marca do bunker (o tutorial do Gus ainda vem depois da fuga, a menos que um
             // Dia 0 do F1 tenha sido salvo num mundo que já passou por ele)

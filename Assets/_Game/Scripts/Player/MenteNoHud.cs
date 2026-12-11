@@ -64,6 +64,7 @@ namespace ZombieCityCleaner.Player
         public static Color CorDa(float mente) => Faixa(mente) switch { 0 => Calmo, 1 => Abalado, 2 => Apavorado, _ => Colapso };
 
         TelaDoInventario _tela;
+        PassageiroDoCarro _passageiro;
 
         void Awake()
         {
@@ -118,8 +119,12 @@ namespace ZombieCityCleaner.Player
             var medidor = EstadosNoHud.AreaDoMedidor(0, u);
             if (EstadosNoHud.MouseSolto && medidor.Contains(Event.current.mousePosition))
                 EstadosNoHud.Dica(medidor, $"Mente: {Mathf.RoundToInt(mente)}%", string.IsNullOrEmpty(_linha) ? "Calma." : _linha, u);
-            // os símbolos dos estados, no canto de baixo à direita (com a mochila aberta, eles vão para a aba CORPO)
-            EstadosNoHud.NoHud(_vida, u);
+            // os símbolos dos estados, no canto de baixo à direita (com a mochila aberta, eles vão para a aba CORPO). (05/12/2026, os
+            // textos sobrepostos) no veículo, em cima do velocímetro e dos avisos do carro: com quatro avisos ou mais, eles se
+            // cruzavam com os símbolos
+            if (_passageiro == null) _passageiro = GetComponent<PassageiroDoCarro>();
+            float? baixo = _passageiro != null ? _passageiro.TopoDoCanto(u) - 10f * u : (float?)null;
+            EstadosNoHud.NoHud(_vida, u, baixo);
         }
 
         // a linha do porquê (refeita só quando o motivo ou a faixa mudam); desde 12/11/2026 só a dica do cérebro, sem desenhar

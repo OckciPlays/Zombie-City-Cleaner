@@ -21,6 +21,7 @@ namespace ZombieCityCleaner.Player
         GUIStyle _estilo;
         float _u;
         Texture2D _losango;
+        readonly GUIContent _medida = new GUIContent();
 
         void Awake() => _rede = GetComponent<JogadorRede>();
 
@@ -62,8 +63,14 @@ namespace ZombieCityCleaner.Player
                 GUI.color = new Color(cor.r, cor.g, cor.b, 0.85f * a);
                 GUI.DrawTexture(new Rect(x - lado / 2f, y - lado / 2f, lado, lado), _losango);
                 GUI.color = antes;
+                // (05/12/2026, a geladeira do Pedro) o nome e a distância somem por baixo da lista do E (fica o losango)
+                string nome = $"{Itens.Nome(s.item)} · {d:0} m";
+                _medida.text = nome;
+                float largura = _estilo.CalcSize(_medida).x;
+                var lista = ArmaJogador.AreaDaListaDoEAgora;
+                if (lista.width > 0f && lista.Overlaps(new Rect(x - largura / 2f, y + 8 * u, largura, 18 * u))) continue;
                 _estilo.normal.textColor = new Color(cor.r, cor.g, cor.b, a);
-                GUI.Label(new Rect(x - 80 * u, y + 8 * u, 160 * u, 18 * u), $"{Itens.Nome(s.item)} · {d:0} m", _estilo);
+                GUI.Label(new Rect(x - 80 * u, y + 8 * u, 160 * u, 18 * u), nome, _estilo);
             }
         }
 

@@ -276,8 +276,16 @@ namespace ZombieCityCleaner.World
             PorAConversaNoCapitao();
             PorAConversaNoGus();        // (25/11/2026, a etapa 6: o tutorial do Gus, LakewoodNaCena.Tutorial.cs)
             SegurarNoTutorial(m);
+            NascimentosDoModo(m);   // (10/12/2026, a etapa 2 do Docs/32: na sobrevivência, na frente do portão trancado)
             var rede = NetworkManager.Singleton;
             if (rede == null || !rede.IsServer || _antes || _palco != null) return;
+            // (10/12/2026, a etapa 2 do Docs/32) a sobrevivência: sem o Capitão, o Gus, a caminhonete e o ataque; o bunker
+            // trancado, e quem chega sem um lugar escolhe a região (LakewoodNaCena.Sobrevivencia.cs)
+            if (m.NaSobrevivencia)
+            {
+                AcompanharASobrevivencia(m);
+                return;
+            }
             // o Capitão fica no pátio do bunker em toda a época de depois (ele é o Peter Ziquinatti da comunidade)
             PorOCapitao();
             CapitaoNaCaminhonete();

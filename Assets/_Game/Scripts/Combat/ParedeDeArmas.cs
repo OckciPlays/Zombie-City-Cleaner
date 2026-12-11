@@ -118,7 +118,7 @@ namespace ZombieCityCleaner.Combat
             var inventario = cliente.PlayerObject.GetComponent<InventarioJogador>();
             if (inventario == null || Vector3.Distance(cliente.PlayerObject.transform.position, vagas[indice].transform.position) > distanciaMaxima) return;
             var naVaga = Ler(_conteudo.Value, indice);
-            var naMao = inventario.NaMao;
+            var naMao = inventario.NaMaoParaUsar;   // (com o pneu nas mãos, a arma está guardada: 05/12/2026, Docs/29)
             if (naVaga == null)
             {
                 // guardar: só a arma desta vaga

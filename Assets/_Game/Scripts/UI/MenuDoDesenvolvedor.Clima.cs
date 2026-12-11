@@ -27,10 +27,10 @@ namespace ZombieCityCleaner.UI
         bool _abaDoClima;
         static readonly GUIContent _conteudoDoClima = new GUIContent();
 
-        static readonly string[] NomesDasAbas = { "Zumbis", "Clima", "Gente", "Corpo", "Habil.", "Fauna", "Bunker", "Chefes" };
+        static readonly string[] NomesDasAbas = { "Zumbis", "Clima", "Gente", "Corpo", "Habil.", "Fauna", "Bunker", "Chefes", "Refúgio" };
 
         /// <summary>A faixa das abas acima do painel do canto (o <see cref="AbasDoCanto"/>), para a Area pegar os cliques nela.</summary>
-        static float AlturaDasAbas(float u) => 38 * u;   // (duas fileiras de 4, 26/11/2026; era uma de 24)
+        static float AlturaDasAbas(float u) => 57 * u;   // (duas fileiras de 4, 26/11/2026; era uma de 24) (10/12/2026: 3 fileiras, a 9ª aba)
 
         // a letra das abas (07/11/2026: com as seis, "Habil." e "Bunker", cada aba fica com uns 38 px no painel de 250, e
         // a letra dos botões, de 13, não cabia; 12/11/2026: com as sete, a "Fauna" da develop e o "Bunker", uns 32 px, e a
@@ -55,7 +55,7 @@ namespace ZombieCityCleaner.UI
             }
             float vao = 4 * u, h = 18 * u, entreAsFileiras = 1 * u, y = painel.y - AlturaDasAbas(u);
             float w = (painel.width - vao * (AbasPorFileira - 1)) / AbasPorFileira;
-            int ativa = _abaDosChefes ? 7 : _abaDoBunker ? 6 : _abaDaFauna ? 5 : _abaDasHabilidades ? 4 : _abaDoCorpo ? 3 : _abaDosSobreviventes ? 2 : _abaDoClima ? 1 : 0;
+            int ativa = _abaDoRefugio ? 8 : _abaDosChefes ? 7 : _abaDoBunker ? 6 : _abaDaFauna ? 5 : _abaDasHabilidades ? 4 : _abaDoCorpo ? 3 : _abaDosSobreviventes ? 2 : _abaDoClima ? 1 : 0;
             var antes = GUI.color;
             for (int i = 0; i < NomesDasAbas.Length; i++)
             {
@@ -77,6 +77,7 @@ namespace ZombieCityCleaner.UI
             _abaDaFauna = qual == 5;   // (12/11/2026: MenuDoDesenvolvedor.Fauna.cs)
             _abaDoBunker = qual == 6;
             _abaDosChefes = qual == 7;        // (15/11/2026: MenuDoDesenvolvedor.Chefes.cs)         // (06/11/2026: MenuDoDesenvolvedor.Bunker.cs, os moradores; a 6 desde a Fauna)
+            _abaDoRefugio = qual == 8;        // (10/12/2026, a Parte B do Docs/32: MenuDoDesenvolvedor.Refugio.cs)
         }
 
         Rect PainelDoClima(float u, Rect aoLado)

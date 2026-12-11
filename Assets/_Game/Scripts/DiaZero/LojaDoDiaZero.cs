@@ -28,6 +28,21 @@ namespace ZombieCityCleaner.DiaZero
         public readonly List<(Vector3 ponto, float giro)> Atendentes = new List<(Vector3, float)>();
         /// <summary>O corredor do salão (no mundo), em laço: o faxineiro e quem compra (só no mercado).</summary>
         public Vector3[] Corredor { get; private set; } = new Vector3[0];
+        /// <summary>
+        /// Os lugares dos clientes (02/12/2026, a etapa 2 do Docs/27; no mundo, montados com a loja): na frente de cada fileira
+        /// (o pé, o giro de quem olha para ela e a altura dela), o lado de quem paga em cada caixa, a porta (fora e dentro) e
+        /// as calçadas dos dois lados; na lanchonete, os assentos (o pé de quem senta, o giro, se é banco, a altura da mesa);
+        /// no showroom, a frente de cada conjunto.
+        /// </summary>
+        public readonly List<(Vector3 pe, float giro, float altura)> PontosDeCompra = new List<(Vector3, float, float)>();
+        public readonly List<(Vector3 pe, float giro)> PontosDoCaixa = new List<(Vector3, float)>();
+        public readonly List<(Vector3 pe, float giro, bool banco, float mesa)> Assentos = new List<(Vector3, float, bool, float)>();
+        public readonly List<(Vector3 pe, float giro)> PontosDeOlhar = new List<(Vector3, float)>();
+        public Vector3 PortaFora { get; private set; }
+        public Vector3 PortaDentro { get; private set; }
+        public Vector3 CalcadaEsquerda { get; private set; }
+        public Vector3 CalcadaDireita { get; private set; }
+
         /// <summary>Quantos produtos (e roupas) ficaram à mostra, e quantos da tabela não acharam lugar.</summary>
         public int Mostrados { get; private set; }
         public int SemLugar { get; private set; }
@@ -135,7 +150,18 @@ namespace ZombieCityCleaner.DiaZero
                     giro = direita ? 270f : 90f;
                 }
                 Atendentes.Add((W(L(ponto)), Yaw(G(giro))));
+                // (02/12/2026) quem paga: do outro lado do balcão, virado para o atendente
+                var cliente = tipo == LojaDoDia.Mercado ? new Vector3(r.xMax + 0.55f, piso, r.center.y)
+                            : r.width > r.height ? new Vector3(r.center.x, piso, r.yMin - 0.55f)
+                            : new Vector3(r.center.x > xp ? r.xMin - 0.5f : r.xMax + 0.5f, piso, r.center.y);
+                float giroCliente = tipo == LojaDoDia.Mercado ? 270f : r.width > r.height ? 0f : (r.center.x > xp ? 90f : 270f);
+                PontosDoCaixa.Add((W(L(cliente)), Yaw(G(giroCliente))));
             }
+            // (02/12/2026) a porta da frente (fora e dentro) e as calçadas dos dois lados dela
+            PortaFora = W(L(new Vector3(xp, piso, p.Z0 - 1.6f)));
+            PortaDentro = W(L(new Vector3(xp, piso, p.Z0 + 1.6f)));
+            CalcadaEsquerda = W(L(new Vector3(xp - 6f, piso, p.Z0 - 2.6f)));
+            CalcadaDireita = W(L(new Vector3(xp + 6f, piso, p.Z0 - 2.6f)));
             if (detalhes.vis.Triangulos > 0)
             {
                 var go = new GameObject("Registradoras") { hideFlags = HideFlags.DontSave };
@@ -215,11 +241,25 @@ namespace ZombieCityCleaner.DiaZero
                 };
             }
 
+            // (02/12/2026) a frente de cada fileira, para os clientes (o pé no chão, 55 cm na frente, virado para ela)
+            PontosDeCompra.Clear();
+            foreach (var f in fileiras)
+            {
+                var giroM = G(f.movel.giro);
+                var local = L(f.movel.centro) + giroM * f.meio;
+                var fwd = transform.rotation * (giroM * Quaternion.LookRotation(f.frente, Vector3.up)) * Vector3.forward;
+                fwd.y = 0f;
+                if (fwd.sqrMagnitude < 0.01f) continue;
+                fwd.Normalize();
+                var pe = W(new Vector3(local.x, L(f.movel.centro).y, local.z)) + fwd * 0.55f;
+                PontosDeCompra.Add((pe, Mathf.Atan2(-fwd.x, -fwd.z) * Mathf.Rad2Deg, f.meio.y));
+            }
             if (tipo == LojaDoDia.Roupas)
             {
                 Roupas(rua, fileiras, L, G);
                 Mochilas(rua, p, pontos, L, G);
             }
+            else if (tipo == LojaDoDia.Brinquedos) Brinquedos(fileiras, L, G, p.semente);   // (02/12/2026: só vitrine)
             else Produtos(fileiras, L, G);
             Luzes(p, L);
         }
@@ -354,6 +394,17 @@ namespace ZombieCityCleaner.DiaZero
             return go.transform;
         }
 
+        // (05/12/2026, a revisão da etapa 2 do Docs/28) o grupo do E de cada móvel: a primeira coisa à venda nele (as fileiras
+        // de uma prateleira têm uma bolinha só, como as gavetas de um armário). A chave é o centro do móvel na loja
+        readonly Dictionary<Vector3, Object> _gruposDosMoveis = new Dictionary<Vector3, Object>();
+        Object GrupoDoMovel(Fileira f, System.Func<Vector3, Vector3> L, Object este)
+        {
+            var k = L(f.movel.centro);
+            if (_gruposDosMoveis.TryGetValue(k, out var g) && g != null) return g;
+            _gruposDosMoveis[k] = este;
+            return este;
+        }
+
         // a fileira no lugar dela: o objeto da fileira (o meio dela, virado como o móvel)
         Transform Lugar(Fileira f, System.Func<Vector3, Vector3> L, System.Func<float, Quaternion> G, string nome)
         {
@@ -479,6 +530,7 @@ namespace ZombieCityCleaner.DiaZero
             var pp = t.gameObject.AddComponent<ProdutoNaPrateleira>();
             pp.loja = this;
             pp.indice = indice;
+            pp.movel = GrupoDoMovel(f, L, pp);
             Etiqueta(t, f, produto, min, max);
             return true;
         }
@@ -519,6 +571,47 @@ namespace ZombieCityCleaner.DiaZero
             return _cartao;
         }
 
+        // ------------------------------------------------------------------ os brinquedos
+
+        static readonly string[] CoresDosBrinquedos = { "PlacaVermelha", "PlacaAmarela", "PlacaVerde", "CarroAzul", "Laranja", "PapelRosa", "PlasticoAzul" };
+
+        // a loja de brinquedos (02/12/2026, a etapa 1 do Docs/27: "só ambiente"): as prateleiras cheias de caixas coloridas,
+        // cada uma com a janelinha branca na frente, numa malha só. Nada é vendido
+        void Brinquedos(List<Fileira> fileiras, System.Func<Vector3, Vector3> L, System.Func<float, Quaternion> G, int semente)
+        {
+            var o = new Obra(semente + 13, Medidas.DoJogo);
+            var rnd = new System.Random(semente + 13);
+            foreach (var f in fileiras)
+            {
+                var giro = G(f.movel.giro);
+                var m = Matrix4x4.TRS(L(f.movel.centro) + giro * f.meio, giro * Quaternion.LookRotation(f.frente, Vector3.up), Vector3.one);
+                float x = -f.largura / 2f;
+                while (true)
+                {
+                    float w = 0.16f + (float)rnd.NextDouble() * 0.16f, h = 0.18f + (float)rnd.NextDouble() * 0.2f, d = 0.16f + (float)rnd.NextDouble() * 0.08f;
+                    if (x + w > f.largura / 2f) break;
+                    var c = new Vector3(x + w / 2f, h / 2f + 0.005f, 0f);
+                    o.CaixaM(m * Matrix4x4.Translate(c), new Vector3(w, h, d), CoresDosBrinquedos[rnd.Next(CoresDosBrinquedos.Length)]);
+                    o.CaixaM(m * Matrix4x4.Translate(c + new Vector3(0f, h * 0.08f, d / 2f + 0.002f)), new Vector3(w * 0.62f, h * 0.5f, 0.004f), "PlacaBranca");
+                    x += w + 0.02f;
+                }
+            }
+            if (o.vis.Triangulos > 0)
+            {
+                var go = new GameObject("Brinquedos") { hideFlags = HideFlags.DontSave };
+                go.transform.SetParent(transform, false);
+                var malha = o.vis.ParaMesh("Brinquedos");
+                malha.hideFlags = HideFlags.DontSave;
+                go.AddComponent<MeshFilter>().sharedMesh = malha;
+                go.AddComponent<MeshRenderer>().sharedMaterial = _rua.material;
+                go.AddComponent<ApagarAsMalhas>();
+            }
+            MalhaDeObra.Devolver(o.vis);
+            MalhaDeObra.Devolver(o.col);
+            Mostrados = 0;
+            SemLugar = 0;
+        }
+
         // ------------------------------------------------------------------ as roupas
 
         // a loja de roupas: as roupas à venda nas prateleiras, várias por fileira (as mochilas ficam na mesa delas, Mochilas)
@@ -557,6 +650,8 @@ namespace ZombieCityCleaner.DiaZero
                     r.loja = this;
                     r.lugar = lugar;
                     r.valor = valor;
+                    r.movel = GrupoDoMovel(f, L, r);
+                    r.fileira = t;
                     mostradas++;
                 }
             }

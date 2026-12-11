@@ -12,8 +12,8 @@
 //   nunca some.
 // - _Cima (0 a 1): a normal vira para cima (a grama e o capim recebem a luz como o chão; com a normal das folhas finas,
 //   de lado, eles saíam quase pretos). Também por espécie, no mesmo bloco.
-// - _Dobra (0 a 1; Parte M9d, como o Grass.shader do Guardiões): quem passa empurra a planta para longe e para baixo,
-//   mais em cima (pela altura do vértice sobre o pé). Quem passa é global (_ZccDobradores: xyz o pé, w o raio; os
+// - _Dobra (0 a 1; Parte M9d, como o Grass.shader do Guardiões): quem passa amassa a planta (abaixa e deita um pouco
+//   para longe, sem abrir em leque nem pulsar: o Dobrar de 06/12/2026). Quem passa é global (_ZccDobradores: xyz o pé, w o raio; os
 //   primeiros _ZccDobradoresN valem), posto pelo FlorestaDoMundo: os jogadores, com o rastro, e os carros. Por espécie
 //   (a grama e o capim inteiros, os arbustos pouco, as árvores nada), no mesmo bloco.
 // Iluminação: a PBR da URP (UniversalFragmentPBR), como o shader do chão: o sol e as sombras, as luzes (Forward+), o SSAO
@@ -55,22 +55,48 @@ Shader "ZombieCityCleaner/Vegetacao"
         float4 _ZccDobradores[24];
         float _ZccDobradoresN;
 
-        // quem passa empurra a planta para longe e para baixo, mais em cima
+        // quem passa amassa a planta: ela abaixa e deita um pouco para longe do pé, sem nunca crescer (06/12/2026, à
+        // noite, a mesma conta do PlantaRasteira.shader, que explica cada parte; o Pedro: "na grama também"). Antes cada
+        // vértice ia até 0,5 m para longe do pé, qualquer que fosse o tamanho da planta (ela se abria num leque), e os
+        // pontos do rastro somavam (pulsava). Agora vale o ponto que mais empurra, com o peso caindo até a borda do raio
+        // (e com o raio, no ponto velho do rastro), com o teste de altura pelo pé da planta (a taboa e o milho abaixam
+        // juntos); a direção é a média pesada (sem virar 180° com o pé embaixo da folha); o vértice abaixa até 55% da
+        // altura (no máximo 0,35 m), deita só 0,08 vez a altura, não se afasta do eixo da planta mais que 15% (ou 3 cm) e
+        // nunca fica mais longe do pé dela do que estava. Conferido em
+        // Trabalho-Claude/vegetacao/pisada/igual_ao_shader.py.
         float3 Dobrar(float3 p, float3 pe)
         {
             if (_Dobra <= 0.0) return p;
-            float h = saturate((p.y - pe.y) * 1.6);
+            float3 v = p - pe;
+            float altura = v.y;
+            if (altura <= 0.0) return p;
             int n = (int)_ZccDobradoresN;
+            float forte = 0.0, pesos = 0.0;
+            float2 soma = float2(0.0, 0.0);
             [loop] for (int i = 0; i < n; i++)
             {
                 float4 b = _ZccDobradores[i];
                 float2 longe = p.xz - b.xz;
                 float d = length(longe);
-                float empurra = saturate(1.0 - d / b.w) * saturate(2.5 - abs(p.y - b.y)) * _Dobra * h;
-                p.xz += longe / max(d, 0.001) * empurra * 0.5;
-                p.y -= empurra * 0.35;
+                float w = saturate((b.w - d) / max(0.4, b.w)) * saturate(2.5 - abs(pe.y - b.y));
+                forte = max(forte, w);
+                soma += longe / max(d, 0.2) * w;
+                pesos += w;
             }
-            return p;
+            if (forte <= 0.0) return p;
+            float k = forte * forte * (3.0 - 2.0 * forte) * _Dobra;
+            float2 lado = soma / max(pesos, 1e-4);
+            float comprimento = length(v);
+            float raio0 = length(v.xz);
+            v.xz += lado * (altura * 0.08 * k);
+            // e a folha só se afasta do eixo da planta 15% (ou 3 cm) do que estava: a taboa e a espiga, altas e finas,
+            // não se abrem em leque
+            float raio1 = length(v.xz), raioMax = max(raio0 * 1.15, 0.03);
+            if (raio1 > raioMax) v.xz *= raioMax / raio1;
+            v.y = altura - min(altura * 0.55 * k, 0.35);
+            float agora = length(v);
+            if (agora > comprimento) v *= comprimento / agora;
+            return pe + v;
         }
 
         // o vértice no mundo, encolhido no fim do alcance, com o vento e com quem passa

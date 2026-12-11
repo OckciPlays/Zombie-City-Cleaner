@@ -356,14 +356,19 @@ namespace ZombieCityCleaner.Mundo
             return cel;
         }
 
-        // quem dobra a grama: o pé do jogador (a raiz da câmera) e o rastro dele (um ponto a cada 0,2 s, o raio
+        // quem dobra a grama: o pé do jogador (a raiz da câmera) e o rastro dele (um ponto a cada rastro / 4, o raio
         // diminuindo até o fim do rastro), nas globais do shader. No jogo, o FlorestaDoMundo faz isso.
+        // (06/12/2026, à noite: as moitas da mata do teste pulsavam com o jogador parado em cima.) Agora igual ao
+        // FlorestaDoMundo: um ponto a cada rastro / 4 (com um a cada 0,2 s e o rastro de 1,2 s, o mais velho era trocado
+        // aos 0,8 s, ainda com um terço do raio, e as folhas voltavam num pulo), e o raio de cada ponto crescendo nos
+        // primeiros 0,2 m longe do pé (parado, os 4 pontos caíam no mesmo lugar, com raios diferentes que mudavam a cada
+        // 0,2 s: o pulsar; e pular os pontos a menos de 0,2 m fazia o ponto entrar de uma vez, e a folha saltava).
         void Dobradores(Camera cam)
         {
             if (!Application.isPlaying) return;
             var pe = cam.transform.root.position;
             float agora = Time.time;
-            if (agora - _ultimoPonto > 0.2f)
+            if (agora - _ultimoPonto >= rastro / PontosDoRastro)
             {
                 _pontos[_proximoPonto] = pe;
                 _quando[_proximoPonto] = agora;
@@ -377,7 +382,11 @@ namespace ZombieCityCleaner.Mundo
                 float idade = agora - _quando[k];
                 if (_quando[k] <= 0f || idade >= rastro) continue;
                 var q = _pontos[k];
-                _dobradores[n++] = new Vector4(q.x, q.y, q.z, raioDoJogador * (1f - idade / rastro));
+                // o raio também cresce nos primeiros 0,2 m longe do pé (o ponto entra aos poucos, sem a folha saltar); o
+                // que está em cima do pé (parado) não ocupa lugar
+                float raio = raioDoJogador * (1f - idade / rastro) * Mathf.Clamp01(Vector3.Distance(q, pe) / 0.2f);
+                if (raio < 0.01f) continue;
+                _dobradores[n++] = new Vector4(q.x, q.y, q.z, raio);
             }
             Shader.SetGlobalVectorArray(DobradoresId, _dobradores);
             Shader.SetGlobalFloat(QuantosDobradoresId, n);

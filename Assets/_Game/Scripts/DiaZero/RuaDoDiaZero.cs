@@ -8,7 +8,12 @@ using ZombieCityCleaner.World;
 namespace ZombieCityCleaner.DiaZero
 {
     /// <summary>O que um NPC do Dia 0 faz (a pedido: "regando planta, cortando grama, acenando, conversando").</summary>
-    public enum Rotina : byte { Regar, CortarGrama, Conversar, Passear, Correr, Atendente, Faxineiro, Comprar, Sentado }
+    /// <summary>
+    /// O que o NPC do Dia 0 faz. Desde 02/12/2026 (a etapa 2 do Docs/27), o cliente das lojas da Woodcreek (entra, para nas
+    /// prateleiras e no caixa, sai com a sacola) e quem come sentado na lanchonete: os dois com o controlador dos moradores
+    /// (<see cref="ClientesDasLojas"/>).
+    /// </summary>
+    public enum Rotina : byte { Regar, CortarGrama, Conversar, Passear, Correr, Atendente, Faxineiro, Comprar, Sentado, Cliente, Comendo }
 
     /// <summary>Onde um NPC do Dia 0 fica e o que ele faz (montado pela rua; os NPCs leem).</summary>
     public sealed class LugarDeNpc
@@ -26,6 +31,17 @@ namespace ZombieCityCleaner.DiaZero
         public int par = -1;
         /// <summary>A loja dele (os atendentes, o faxineiro e quem compra).</summary>
         public LojaDoDiaZero loja;
+        /// <summary>
+        /// (02/12/2026, os clientes) quanto ele fica parado em cada ponto do caminho (s; 0: passa direto), o que toca parado (o
+        /// estado do controlador: o "Estante_Meio"…; null: em pé) e para onde olha parado (zero: o rumo de antes).
+        /// </summary>
+        public float[] paradas;
+        public string[] acoes;
+        public Vector3[] olhares;
+        /// <summary>Do ponto deste índice em diante (o caixa), a sacola na mão; -1: sem sacola.</summary>
+        public int sacolaDesde = -1;
+        /// <summary>Quem fica no lugar: o estado parado dele (o "Sentado_Cadeira", o "Comer"; null: em pé).</summary>
+        public string pose;
     }
 
     /// <summary>

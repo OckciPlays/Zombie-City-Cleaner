@@ -31,11 +31,14 @@ namespace ZombieCityCleaner.World
         // (16/11/2026, OrigemDeLakewood: tudo aqui fala no mundo do jogo; o Lakewood converte os pontos e as plantas)
         static ChaoDeLakewood Chao => Dados == null && LakewoodNaCena.Instancia != null ? LakewoodNaCena.Instancia.ChaoNoMapa : null;
 
-        /// <summary>O mundo da cena tem árvores (o sorteado com a floresta, ou o Lakewood).</summary>
-        public static bool Tem => Dados?.Floresta != null || Chao != null;
+        // (06/12/2026) as árvores do teste da cena do E, sem o mapa (LakewoodNaCena.Teste.cs): os blocos plantados à mão
+        static LakewoodNaCena Teste => Dados == null && LakewoodNaCena.DasArvores != null && LakewoodNaCena.DasArvores.SoAsArvores ? LakewoodNaCena.DasArvores : null;
 
-        /// <summary>No Lakewood (os pinheiros do chão dele).</summary>
-        public static bool NoLakewood => Chao != null;
+        /// <summary>O mundo da cena tem árvores (o sorteado com a floresta, o Lakewood, ou as árvores do teste).</summary>
+        public static bool Tem => Dados?.Floresta != null || Chao != null || Teste != null;
+
+        /// <summary>No Lakewood (os pinheiros do chão dele, ou os do teste, que são os mesmos).</summary>
+        public static bool NoLakewood => Chao != null || Teste != null;
 
         /// <summary>O bloco de 64 m do ponto (do mundo).</summary>
         public static Vector2Int BlocoDe(float x, float z)
@@ -57,6 +60,12 @@ namespace ZombieCityCleaner.World
             if (d?.Floresta != null)
             {
                 d.Floresta.DoBloco(bx, bz, saida);
+                return;
+            }
+            var teste = Teste;
+            if (teste != null)
+            {
+                teste.PlantasDoTeste(bx, bz, saida);
                 return;
             }
             var chao = Chao;

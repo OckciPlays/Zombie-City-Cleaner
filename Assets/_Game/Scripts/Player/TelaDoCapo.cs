@@ -66,13 +66,23 @@ namespace ZombieCityCleaner.Player
 
         void Awake() => _arma = GetComponent<ArmaJogador>();
 
-        void OnEnable() => MenuOnline.FecharTelas += Fechar;
+        // (05/12/2026, a revisão) com o capô aberto, a barra das armas sai da tela e leva junto o aviso dela: os avisos do
+        // inventário (a recusa do anfitrião ao pôr a peça, o "Jogo salvo.") vêm para o rodapé daqui, como na mochila
+        void OnEnable()
+        {
+            MenuOnline.FecharTelas += Fechar;
+            if (inventario != null) inventario.Feito += Avisar;
+        }
 
         void OnDisable()
         {
             MenuOnline.FecharTelas -= Fechar;
+            if (inventario != null) inventario.Feito -= Avisar;
             Terminar();
         }
+
+        /// <summary>O andamento da cabeça entrando no capô (0 no olho, 1 no motor), suavizado como o caminho da câmera.</summary>
+        public float Progresso => _capo != null ? Mathf.SmoothStep(0f, 1f, _k) : 0f;
 
         /// <summary>Leva a cabeça para dentro deste capô.</summary>
         public void Abrir(ICapo capo)
@@ -122,10 +132,15 @@ namespace ZombieCityCleaner.Player
             if (rede != null && rede.cameraMundo != null)
             {
                 var cam = rede.cameraMundo;
-                cam.transform.localPosition = Vector3.zero;
-                cam.transform.localRotation = Quaternion.identity;
                 cam.fieldOfView = _fovAntes;
-                if (rede.cameraBracos != null) rede.cameraBracos.enabled = _arma == null || !_arma.NaLuneta;
+                // (05/12/2026, a revisão) na terceira pessoa (a pé, sempre), a câmera dela já está atrás do ombro neste quadro: nada
+                // de pôr a câmera na cabeça nem de ligar os braços (um quadro de primeira pessoa com a arma na mão)
+                if (!rede.EmTerceiraPessoa)
+                {
+                    cam.transform.localPosition = Vector3.zero;
+                    cam.transform.localRotation = Quaternion.identity;
+                    if (rede.cameraBracos != null) rede.cameraBracos.enabled = _arma == null || !_arma.NaLuneta;
+                }
             }
             MenuOnline.Tela(this, false);
             if (!(capo is Object o) || o != null) capo.Olhando(false);
@@ -179,9 +194,12 @@ namespace ZombieCityCleaner.Player
             }
             var olhar = _cofre.olhar;
             var alvo = olhar.rotation * Quaternion.Euler(-m.y * seguirMouse.y, m.x * seguirMouse.x, 0f);
-            // do olho até em cima do motor, num arco (a cabeça sobe um pouco no meio do caminho, por cima da lataria)
-            var de = olho != null ? olho.position : cam.transform.position;
-            var deGiro = olho != null ? olho.rotation : cam.transform.rotation;
+            // do olho até em cima do motor, num arco (a cabeça sobe um pouco no meio do caminho, por cima da lataria). (05/12/2026,
+            // a revisão) na terceira pessoa (a pé, sempre), de onde a câmera dela está neste quadro, atrás do ombro: antes ela
+            // pulava para dentro da cabeça e saía de lá, com o corpo escondido
+            bool terceira = rede.EmTerceiraPessoa;
+            var de = terceira || olho == null ? cam.transform.position : olho.position;
+            var deGiro = terceira || olho == null ? cam.transform.rotation : olho.rotation;
             var pos = Vector3.Lerp(de, olhar.position, s) + Vector3.up * (Mathf.Sin(s * Mathf.PI) * 0.12f);
             cam.transform.SetPositionAndRotation(pos, Quaternion.Slerp(deGiro, alvo, s));
             cam.fieldOfView = Mathf.Lerp(_fovAntes, campoDeVisao, s);

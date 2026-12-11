@@ -31,6 +31,25 @@ namespace ZombieCityCleaner.World
 
         public static bool Cortada(long chave) => _cortadas.Contains(chave);
 
+        // (05/12/2026, Docs/30-O-Machado-na-Madeira.md) a altura do toco de cada árvore cortada no Lakewood: a do corte do
+        // machado (a árvore se parte ali); a lista vem do MundoDeLakewood
+        static Dictionary<long, float> _alturasDosTocos = new Dictionary<long, float>();
+
+        /// <summary>O toco de uma árvore cortada sem a altura do corte (um save de antes de 05/12/2026), do pé (m).</summary>
+        public const float TocoSemAltura = 0.6f;
+
+        /// <summary>A altura do toco da árvore cortada, do pé (m): a do corte; sem ela, <see cref="TocoSemAltura"/>; 0, sem toco (a roída pelo castor tem o dela).</summary>
+        public static float AlturaDoToco(long chave) => _alturasDosTocos.TryGetValue(chave, out float h) ? h : TocoSemAltura;
+
+        /// <summary>As alturas dos tocos (a lista da rede mudou, ou chegou): os tocos já postos acertam a altura.</summary>
+        public static void DefinirTocos(IEnumerable<TocoDaArvore> tocos)
+        {
+            var novo = new Dictionary<long, float>();
+            if (tocos != null) foreach (var t in tocos) novo[t.chave] = t.altura;
+            _alturasDosTocos = novo;
+            LakewoodNaCena.DasArvores?.AcertarTocos();
+        }
+
         /// <summary>Há alguma árvore cortada no mundo (para pular as contas quando não há).</summary>
         public static bool TemCortadas => _cortadas.Count > 0;
 
@@ -40,7 +59,7 @@ namespace ZombieCityCleaner.World
             var novas = new HashSet<long>(chaves);
             _cortadas = novas;
             // (12/11/2026) o Lakewood: os pinheiros cortados viram toco (LakewoodNaCena.Arvores.cs)
-            LakewoodNaCena.Instancia?.AplicarCortadas();
+            LakewoodNaCena.DasArvores?.AplicarCortadas();
             var f = Instancia;
             if (f == null) return;
             foreach (var b in f._blocos.Values) f.AplicarCortadas(b);

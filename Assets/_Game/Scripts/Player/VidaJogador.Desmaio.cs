@@ -41,6 +41,8 @@ namespace ZombieCityCleaner.Player
             if (!IsServer || !IsSpawned || Caido.Value || Desmaiado.Value || !CorpoAnda) return;
             _acordaEm = Time.time + Mathf.Clamp(segundos, DesmaioMinimo, DesmaioMaximo);
             Desmaiado.Value = true;
+            // (05/12/2026, Docs/29) desmaiando, o pneu das mãos sai rolando para a frente
+            if (_inventario != null) _inventario.DerrubarPneu(transform.position - transform.forward);
         }
 
         /// <summary>Só no anfitrião: acorda (o tempo passou, ou um amigo acordou).</summary>

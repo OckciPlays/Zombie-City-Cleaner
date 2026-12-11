@@ -81,6 +81,7 @@ namespace ZombieCityCleaner.Player
         {
             if (Tocando || _rede == null || _inv == null || !_rede.IsOwner || receita < 0 || receita >= Receitas.Todas.Length) return false;
             if (ModoVideo.Ligado || MenuOnline.Cinema || (_rede.Passageiro != null && _rede.Passageiro.NoCarro)) return false;
+            if (_inv.CarregandoPneu) return false;   // (com o pneu nas mãos, o craft sai na hora, sem a animação: 05/12/2026, Docs/29)
             var vida = GetComponent<VidaJogador>();
             if (vida != null && (vida.Vida.Value <= 0f || vida.Caido.Value)) return false;
             if (!Lugar(Receitas.Todas[receita], out var centro, out float giro, out bool naMesa)) return false;

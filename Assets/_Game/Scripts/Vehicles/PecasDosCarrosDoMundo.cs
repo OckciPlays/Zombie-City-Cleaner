@@ -205,6 +205,30 @@ namespace ZombieCityCleaner.Vehicles
             Som(2, carro, roda);
         }
 
+        /// <summary>
+        /// Em cada máquina (10/12/2026, Docs/32, a etapa 4): os quebrados do mundo mudaram de lugar; o que sobrou em cada
+        /// carro não mexido sai de novo da semente (o quebrado novo com o macaco erguido e a roda sem pneu).
+        /// </summary>
+        public void EsquecerOsPadroes() => _padroes.Clear();
+
+        /// <summary>Alguém já mexeu neste carro (ele está na lista da rede).</summary>
+        public bool Mexido(int carro)
+        {
+            for (int i = 0; i < _mexidos.Count; i++)
+                if (_mexidos[i].id == carro) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// No anfitrião (10/12/2026): o carro fica como está agora, mesmo que deixe de ser quebrado (o macaco erguido e a roda
+        /// sem pneu continuam lá, depois que o quebrado muda de lugar).
+        /// </summary>
+        public void Fixar(int carro)
+        {
+            if (!IsServer || !IsSpawned || Mexido(carro)) return;
+            Gravar(Estado(carro));
+        }
+
         /// <summary>No anfitrião (o F1): o carro volta ao que a semente deu (sai da lista dos mexidos).</summary>
         public void Esquecer(int carro)
         {

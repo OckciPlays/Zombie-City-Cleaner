@@ -5,7 +5,12 @@ using ZombieCityCleaner.Player;
 namespace ZombieCityCleaner.DiaZero
 {
     /// <summary>As lojas da rua do Dia 0 (01/11/2026, a pedido).</summary>
-    public enum LojaDoDia : byte { Mercado, Farmacia, Armas, Ferragens, Roupas, Posto }
+    /// <summary>
+    /// O tipo de loja do Dia 0. Desde 02/12/2026 (a etapa 1 do Docs/27-O-D0-Cheio-e-o-Drey-Rey.md), as lojas comuns da Woodcreek
+    /// também são a pesca, os móveis (só vitrine), o camping, os eletrônicos, a lanchonete e os brinquedos (só vitrine). Os
+    /// novos vão no fim (o número vai pela rede no pedido do caixa).
+    /// </summary>
+    public enum LojaDoDia : byte { Mercado, Farmacia, Armas, Ferragens, Roupas, Posto, Pesca, Moveis, Camping, Eletronicos, Lanchonete, Brinquedos }
 
     /// <summary>Um produto à venda: o item, o preço em dólares e o desgaste dele (o galão vazio é 100; o cheio, 0).</summary>
     public readonly struct Produto
@@ -42,6 +47,11 @@ namespace ZombieCityCleaner.DiaZero
         /// submetralhadora $2.000, a espingarda $2.500, o rifle $4.000 e a sniper $5.000.
         /// </summary>
         public const int PrecoDaPistola = 1000, PrecoDaSubmetralhadora = 2000, PrecoDaEspingarda = 2500, PrecoDoRifle = 4000, PrecoDaSniper = 5000;
+        /// <summary>O caiaque da loja de pesca (02/12/2026, o Pedro: "o caiaque por uns 5000"): só fica marcado no personagem.</summary>
+        public const int PrecoDoCaiaque = 5000;
+
+        /// <summary>A loja só de vitrine (nada à venda): os móveis e os brinquedos.</summary>
+        public static bool SoVitrine(LojaDoDia l) => l == LojaDoDia.Moveis || l == LojaDoDia.Brinquedos;
 
         public static string Nome(LojaDoDia l) => l switch
         {
@@ -52,6 +62,12 @@ namespace ZombieCityCleaner.DiaZero
             LojaDoDia.Armas => "Loja de armas",
             LojaDoDia.Ferragens => "Ferragens e autopeças",
             LojaDoDia.Roupas => "Loja de roupas",
+            LojaDoDia.Pesca => "Loja de pesca",
+            LojaDoDia.Moveis => "Loja de móveis",
+            LojaDoDia.Camping => "Loja de camping",
+            LojaDoDia.Eletronicos => "Loja de eletrônicos",
+            LojaDoDia.Lanchonete => "Lanchonete",
+            LojaDoDia.Brinquedos => "Loja de brinquedos",
             _ => "Loja do posto",
         };
 
@@ -63,6 +79,12 @@ namespace ZombieCityCleaner.DiaZero
             LojaDoDia.Armas => "CAÇA E FERRAGENS",
             LojaDoDia.Ferragens => "FERRAGENS",
             LojaDoDia.Roupas => "ROUPAS",
+            LojaDoDia.Pesca => "PESCA",
+            LojaDoDia.Moveis => "MÓVEIS",
+            LojaDoDia.Camping => "CAMPING",
+            LojaDoDia.Eletronicos => "ELETRÔNICOS",
+            LojaDoDia.Lanchonete => "LANCHONETE",
+            LojaDoDia.Brinquedos => "BRINQUEDOS",
             _ => "CONVENIÊNCIA",
         };
 
@@ -129,6 +151,32 @@ namespace ZombieCityCleaner.DiaZero
                 new Produto(Item.Galao, 32, 0, "galão com 10 L de gasolina"), new Produto(Item.Galao, 15, 100, "galão de gasolina (vazio)"),
                 new Produto(Item.Agua, 2), new Produto(Item.RefrigeranteLata, 1), new Produto(Item.Energetico, 3), new Produto(Item.Salgadinho, 3),
                 new Produto(Item.Chocolate, 2), new Produto(Item.BarraDeEnergia, 2), new Produto(Item.Pilhas, 8), new Produto(Item.Lanterna, 25),
+            },
+            // as lojas novas (02/12/2026, a etapa 1 do Docs/27): a pesca (o caiaque é à parte, na vitrine: CaiaqueNaVitrine), o
+            // camping, os eletrônicos e a lanchonete (os lanches novos). Os móveis e os brinquedos são só vitrine
+            [LojaDoDia.Pesca] = new[]
+            {
+                new Produto(Item.VaraDePesca, 35), new Produto(Item.Isca, 5), new Produto(Item.Ovas, 6), new Produto(Item.GarrafaTermica, 20),
+                new Produto(Item.Faca, 40), new Produto(Item.Corda, 12), new Produto(Item.Lanterna, 25), new Produto(Item.Pilhas, 8),
+                new Produto(Item.Agua, 2), new Produto(Item.Energetico, 3), new Produto(Item.BarraDeEnergia, 2),
+            },
+            [LojaDoDia.Camping] = new[]
+            {
+                new Produto(Item.Lampiao, 40), new Produto(Item.Corda, 12), new Produto(Item.GarrafaTermica, 20), new Produto(Item.Lanterna, 25),
+                new Produto(Item.Pilhas, 8), new Produto(Item.MochilaPequena, 30), new Produto(Item.MochilaMedia, 60), new Produto(Item.MochilaGrande, 100),
+                new Produto(Item.Faca, 40), new Produto(Item.Machado, 45), new Produto(Item.FitaAdesiva, 6), new Produto(Item.Agua, 2),
+                new Produto(Item.BarraDeEnergia, 2), new Produto(Item.Sopa, 3),
+            },
+            [LojaDoDia.Eletronicos] = new[]
+            {
+                new Produto(Item.Pilhas, 8), new Produto(Item.Lanterna, 25), new Produto(Item.Fios, 6), new Produto(Item.FitaAdesiva, 6),
+                new Produto(Item.Ferramenta, 25),
+            },
+            [LojaDoDia.Lanchonete] = new[]
+            {
+                new Produto(Item.Hamburguer, 8), new Produto(Item.CachorroQuente, 6), new Produto(Item.RefrigeranteLata, 1),
+                new Produto(Item.RefrigeranteGarrafa, 3), new Produto(Item.Suco, 4), new Produto(Item.Agua, 2), new Produto(Item.Leite, 4),
+                new Produto(Item.Salgadinho, 3), new Produto(Item.Chocolate, 2),
             },
         };
 

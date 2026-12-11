@@ -190,7 +190,9 @@ namespace ZombieCityCleaner.Player
                 _pitch = Mathf.LerpAngle(_pitch, rede.Pitch.Value, 1f - Mathf.Exp(-atraso * Time.deltaTime));
                 olho = transform.TransformPoint(0f, AlturaDoOlho, 0f);
                 // sentado, ele olha também para os lados (o giro do banco)
-                olhar = transform.rotation * Quaternion.Euler(_pitch, noCarro || rede.SentadoNoChao.Value ? rede.GiroSentado.Value : 0f, 0f);
+                // (08/12/2026) e também no golpe na madeira, quando o corpo gira e a cabeça fica (MovimentoPrimeiraPessoa.GirarNoGolpe):
+                // de pé, fora disso, o GiroSentado fica em 0
+                olhar = transform.rotation * Quaternion.Euler(_pitch, rede.GiroSentado.Value, 0f);
             }
             Vector3 frente = olhar * Vector3.forward;
 

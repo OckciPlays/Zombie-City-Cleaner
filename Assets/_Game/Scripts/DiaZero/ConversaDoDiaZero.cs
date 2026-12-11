@@ -60,6 +60,12 @@ namespace ZombieCityCleaner.DiaZero
                         LojaDoDia.Armas => "da loja de armas",
                         LojaDoDia.Ferragens => "da loja de ferragens",
                         LojaDoDia.Roupas => "da loja de roupas",
+                        LojaDoDia.Pesca => "da loja de pesca",
+                        LojaDoDia.Moveis => "da loja de móveis",
+                        LojaDoDia.Camping => "da loja de camping",
+                        LojaDoDia.Eletronicos => "da loja de eletrônicos",
+                        LojaDoDia.Lanchonete => "da lanchonete",
+                        LojaDoDia.Brinquedos => "da loja de brinquedos",
                         _ => "do posto",
                     };
                     if (_loja != null && _loja.Tipo == LojaDoDia.Farmacia) return _papel = _mulher ? "a farmacêutica" : "o farmacêutico";
@@ -146,7 +152,19 @@ namespace ZombieCityCleaner.DiaZero
                     $"Tudo, graças a Deus. Só {(_mulher ? "preocupada" : "preocupado")} com as crianças.",
                     "Estou bem. Mas o vizinho da esquina está tossindo há dois dias.",
                     "Vou ficando. Comprei água e enlatados para um mês, por via das dúvidas."));
-            if (Atendente && _loja != null)
+            if (Atendente && _loja != null && PrecosDoDiaZero.SoVitrine(_loja.Tipo))
+            {
+                // (02/12/2026) as lojas só de vitrine: o estoque não veio
+                lista.Add(new Pergunta("O que vocês vendem aqui?",
+                    _loja.Tipo == LojaDoDia.Moveis
+                        ? "Móveis, mas hoje é só para olhar. O caminhão da fábrica não passou da barreira da polícia."
+                        : "Brinquedos, mas ninguém está comprando brinquedo hoje. Todo mundo foi para o mercado.",
+                    "Hoje não estou vendendo nada. Pode olhar à vontade, mas o caixa está fechado."));
+                lista.Add(new Pergunta("Por que não fechou a loja?",
+                    "O dono mandou abrir. Diz que é só uma gripe e que amanhã tudo volta ao normal.",
+                    "Para onde eu iria? Pelo menos aqui tem ar-condicionado."));
+            }
+            else if (Atendente && _loja != null)
             {
                 var nomes = PrecosDoDiaZero.Produtos(_loja.Tipo).Select(p => p.Nome).Distinct().Take(6).ToList();
                 string lista2 = nomes.Count == 0 ? "um pouco de tudo" : string.Join(", ", nomes.Take(nomes.Count - 1)) + (nomes.Count > 1 ? " e " : "") + nomes.Last();
@@ -157,6 +175,14 @@ namespace ZombieCityCleaner.DiaZero
                     lista.Add(new Pergunta("Por que as armas estão tão caras?",
                         "Desde o anúncio do governo, todo mundo quer uma. A pistola sai pelas economias de uma vida; as longas, só para quem tem bala na agulha.",
                         "Oferta e procura, amigo. E eu não vendo para qualquer um. Munição, sim: essa ainda dá."));
+                else if (_loja.Tipo == LojaDoDia.Pesca)
+                    lista.Add(new Pergunta("O caiaque está à venda?",
+                        $"Está, por {PrecosDoDiaZero.Dinheiro(PrecosDoDiaZero.PrecoDoCaiaque)}. Caro, eu sei. Mas é o melhor do lago: não vira nem com tempestade.",
+                        "Está. Se a coisa piorar, o lago é o lugar mais seguro da região. Ninguém anda na água."));
+                else if (_loja.Tipo == LojaDoDia.Lanchonete)
+                    lista.Add(new Pergunta("O que tem de bom hoje?",
+                        "O hambúrguer da casa e o cachorro-quente. Leva para viagem: ninguém está comendo aqui dentro hoje.",
+                        "O de sempre. Mas a chapa vai fechar mais cedo: o fornecedor não veio."));
                 else if (_loja.Tipo == LojaDoDia.Farmacia)
                     lista.Add(new Pergunta("O que é bom ter em casa?",
                         "Bandagem, gaze e álcool para os cortes; o kit médico, se der. E o antibiótico, mas só dois por pessoa.",
@@ -202,6 +228,12 @@ namespace ZombieCityCleaner.DiaZero
 
         static string ComArtigo(LojaDoDia t) => t switch
         {
+            LojaDoDia.Pesca => "a loja de pesca",
+            LojaDoDia.Moveis => "a loja de móveis",
+            LojaDoDia.Camping => "a loja de camping",
+            LojaDoDia.Eletronicos => "a loja de eletrônicos",
+            LojaDoDia.Lanchonete => "a lanchonete",
+            LojaDoDia.Brinquedos => "a loja de brinquedos",
             LojaDoDia.Mercado => "o mercado",
             LojaDoDia.Farmacia => "a farmácia",
             LojaDoDia.Armas => "a loja de armas",

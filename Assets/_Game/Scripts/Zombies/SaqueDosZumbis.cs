@@ -104,8 +104,12 @@ namespace ZombieCityCleaner.Zombies
         /// <summary>No anfitrião: o zumbi morreu; o corpo vira o recipiente com o que ele levava.</summary>
         public static void AoMorrer(Zumbi z)
         {
+            if (z == null) return;
+            // (05/12/2026, Docs/30: "Vivo, e ele leva") os machados cravados nele caem no chão, do lado do corpo: o item no chão
+            // fica e vai no save (o corpo é um recipiente que some em 10 min, tem teto e não vai no save)
+            ZombieManager.Instancia?.SoltarMachadosNoChao(z, true);
             var mochilas = MochilasNoChao.Instancia;
-            if (z == null || mochilas == null || !mochilas.IsServer || !mochilas.IsSpawned || Video.ModoVideo.Ligado) return;
+            if (mochilas == null || !mochilas.IsServer || !mochilas.IsSpawned || Video.ModoVideo.Ligado) return;
             // só perto de alguém (os zumbis que os sobreviventes matam longe não gastam o teto de recipientes)
             if (!AlguemPerto(z.transform.position)) return;
             var zm = ZombieManager.Instancia;

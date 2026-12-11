@@ -233,3 +233,7 @@ AvatarMask:
     m_Weight: 0
   - m_Path: PrincipalBloco_Rig/root/hips/thigh.R/shin.R/foot.R/toe.R
     m_Weight: 0
+  - m_Path: PrincipalBloco_Rig/root/hips/spine/chest/shoulder.R/upper_arm.R/forearm.R/hand.R/arma
+    m_Weight: 1
+  - m_Path: PrincipalBloco_Rig/root/hips/spine/chest/shoulder.L/upper_arm.L/forearm.L/hand.L/pente2
+    m_Weight: 1

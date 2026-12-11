@@ -582,7 +582,8 @@ namespace ZombieCityCleaner.Player
             AguaDaPesca.Acompanhar();   // (o dia do tornado, para o Guardião)
             if (_fase == Fase.Parado) return;
             // trocou de item, saiu de perto ou caiu: a linha volta
-            if (_arma == null || _arma.NaMao != Item.VaraDePesca || !_arma.isActiveAndEnabled
+            // (e o pneu nas mãos: a vara está guardada; a segunda revisão de 05/12/2026, Docs/29)
+            if (_arma == null || _arma.NaMao != Item.VaraDePesca || _arma.MaosOcupadas || !_arma.isActiveAndEnabled
                 || (_rede.Vida != null && _rede.Vida.Caido.Value)
                 || (_fase != Fase.Carregando && new Vector2(transform.position.x - _pontoDaBoia.x, transform.position.z - _pontoDaBoia.z).magnitude > AlcanceDoLance + 8f))
             {
@@ -868,7 +869,7 @@ namespace ZombieCityCleaner.Player
         /// </summary>
         void DesenharAIsca()
         {
-            if (_arma == null || _arma.NaMao != Item.VaraDePesca || _inventario == null) return;
+            if (_arma == null || _arma.NaMao != Item.VaraDePesca || _arma.MaosOcupadas || _inventario == null) return;   // (com o pneu, a vara está guardada)
             if (_tela == null) _tela = GetComponent<TelaDoInventario>();
             if (_tela != null && _tela.Aberta) return;
             var tex = _inventario.IconeDe(IscasDaPesca.ItemDa(_isca));

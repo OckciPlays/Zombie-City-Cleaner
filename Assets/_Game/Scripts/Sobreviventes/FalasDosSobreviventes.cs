@@ -13,7 +13,9 @@ namespace ZombieCityCleaner.Sobreviventes
         // (28/11/2026, o ataque dos rebeldes: LakewoodNaCena.Ataque.cs) o Capitão avisando, e os rebeldes chegando
         SaoEles, Rebeldes,
         // (29/11/2026) o NPC do bunker (o Capitão, o Gus, os moradores) apanhando de um jogador: não perde vida, pede para parar
-        Apanhou }
+        Apanhou,
+        // (10/12/2026, a Parte B do Docs/32) os acampamentos da mata e o refúgio
+        Acampamento, Socorro, Agradecido, Partindo, SouEu, CuidadoComAMira }
 
     /// <summary>
     /// As falas dos sobreviventes (02/11/2026, a pedido: "por hora sem voz, mas textos seria interessante com algum som
@@ -55,6 +57,13 @@ namespace ZombieCityCleaner.Sobreviventes
             [Frase.Rebeldes] = new[] { "É a caminhonete! Pega eles!", "Ninguém sai daqui vivo!", "O Cris quer essa caminhonete!", "Cerca a rua! Não deixa sair!" },
             // (29/11/2026, a pedido: "falando para parar ou melhor não fazer isso")
             [Frase.Apanhou] = new[] { "Ai! Para com isso!", "Ei! Melhor não fazer isso.", "Para! Tá maluco?", "De novo não! Para!", "Isso dói, sabia? Para!" },
+            // (10/12/2026, a Parte B do Docs/32) os acampamentos da mata e o refúgio
+            [Frase.Acampamento] = new[] { "Devagar aí. Aqui é nosso.", "Chega com calma, a gente não quer briga.", "Quem vem lá?" },
+            [Frase.Socorro] = new[] { "Eles estão vindo! Ajuda aqui!", "Zumbis no mato! Todo mundo junto!", "Não deixa chegar na fogueira!" },
+            [Frase.Agradecido] = new[] { "Deus te pague.", "Você salvou a gente.", "Nunca vou esquecer isso." },
+            [Frase.Partindo] = new[] { "Te vejo no refúgio.", "Junto minhas coisas e vou.", "Já estou indo." },
+            [Frase.SouEu] = new[] { "Ei! Sou eu, do refúgio!", "Olha a mira! Sou dos seus!", "Para! Somos do mesmo lado!" },
+            [Frase.CuidadoComAMira] = new[] { "Ei! Cuidado com a mira!", "Opa! Olha para onde atira!", "Quase me acertou! Calma aí!" },
         };
 
         struct Fala

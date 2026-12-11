@@ -97,6 +97,14 @@ namespace ZombieCityCleaner.DiaZero
             MenuOnline.FecharTelas += _tela.Fechar;
         }
 
+        /// <summary>(10/12/2026, a Parte B) A resposta que veio do anfitrião: troca a fala e refaz as perguntas (com a conversa aberta).</summary>
+        public static void Responder(string fala)
+        {
+            if (_tela == null || !_tela._aberta || _tela._quem == null || string.IsNullOrEmpty(fala)) return;
+            _tela._fala = fala;
+            _tela._perguntas = _tela._quem.Perguntas() ?? new List<Pergunta>();
+        }
+
         void Fechar()
         {
             if (!_aberta) return;

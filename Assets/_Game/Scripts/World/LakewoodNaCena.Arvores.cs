@@ -54,9 +54,92 @@ namespace ZombieCityCleaner.World
         static bool CortadaNoBloco(Bloco b, int k) =>
             FlorestaDoMundo.TemCortadas && FlorestaDoMundo.Cortada(FlorestaDoMundo.Chave(b.Chave.x, b.Chave.y, k));
 
-        // o toco no lugar do pinheiro cortado (o mesmo para todos: um tronco baixo, com o corte claro em cima)
-        void PorOToco(Bloco b, PlantaDaFloresta pl)
+        // (05/12/2026) cada toco posto, pela chave da árvore, com a altura com que foi feito: a altura vem pela rede numa lista
+        // à parte (MundoDeLakewood.Arvores.cs), que pode chegar depois da cortada; aí o AcertarTocos refaz
+        readonly Dictionary<long, TocoPosto> _tocoDaChave = new Dictionary<long, TocoPosto>();
+
+        class TocoPosto
         {
+            public GameObject go;
+            public float altura;
+            public PlantaDaFloresta pl;
+        }
+
+        // a malha do pinheiro em pé de cada espécie (a do LOD0), o material e a pose dela dentro do prefab
+        class FonteDoPinheiro
+        {
+            public Mesh malha;
+            public Material material;
+            public Matrix4x4 pose;
+        }
+        readonly Dictionary<int, FonteDoPinheiro> _fontes = new Dictionary<int, FonteDoPinheiro>();
+
+        FonteDoPinheiro FonteDe(int especie)
+        {
+            if (_fontes.TryGetValue(especie, out var f)) return f;
+            _fontes[especie] = null;
+            var prefab = pinheiros != null && especie >= 0 && especie < pinheiros.Length ? pinheiros[especie] : null;
+            if (prefab == null) return null;
+            var lod = prefab.GetComponent<LODGroup>();
+            Renderer r0 = null;
+            if (lod != null && lod.lodCount > 0)
+                foreach (var r in lod.GetLODs()[0].renderers) if (r != null) { r0 = r; break; }
+            if (r0 == null) r0 = prefab.GetComponentInChildren<MeshRenderer>();
+            var mf = r0 != null ? r0.GetComponent<MeshFilter>() : null;
+            if (mf == null || mf.sharedMesh == null || !mf.sharedMesh.isReadable || r0.sharedMaterial == null) return null;
+            var pose = prefab.transform.worldToLocalMatrix * r0.transform.localToWorldMatrix;
+            // (o corte é no y da malha: ela precisa estar em pé dentro do prefab)
+            if (Vector3.Dot(pose.MultiplyVector(Vector3.up).normalized, Vector3.up) < 0.99f) return null;
+            f = new FonteDoPinheiro { malha = mf.sharedMesh, material = r0.sharedMaterial, pose = pose };
+            _fontes[especie] = f;
+            return f;
+        }
+
+        // o toco no lugar do pinheiro cortado (05/12/2026, Docs/30: a árvore se parte no corte do machado): a parte de baixo do
+        // próprio pinheiro, cortada na altura do entalhe de abate, com a madeira dos anéis em cima (World/CorteNoPinheiro.cs);
+        // sem a malha, o toco de antes (um tronco baixo, com o corte claro em cima)
+        void PorOToco(Bloco b, PlantaDaFloresta pl, long chave)
+        {
+            float altura = FlorestaDoMundo.AlturaDoToco(chave);
+            var go = new GameObject("Toco");
+            go.transform.SetParent(_paiDosPinheiros, false);
+            go.transform.SetLocalPositionAndRotation(pl.Posicao, Quaternion.Euler(0f, pl.Giro, 0f));   // (no mapa, embaixo da raiz)
+            MontarOToco(go, pl, altura);
+            if (!_tocos.TryGetValue(b.Chave, out var lista)) _tocos[b.Chave] = lista = new List<GameObject>();
+            lista.Add(go);
+            if (_tocoDaChave.TryGetValue(chave, out var antes) && antes.go != null && antes.go != go) Destroy(antes.go);
+            _tocoDaChave[chave] = new TocoPosto { go = go, altura = altura, pl = pl };
+        }
+
+        // a malha do toco (embaixo do objeto dele, que já está no pé): a altura 0 é a árvore roída pelo castor, sem o toco do
+        // machado (o roído é o da toca, Fauna/FaunaDoMundo.Castores.cs)
+        void MontarOToco(GameObject go, PlantaDaFloresta pl, float altura)
+        {
+            for (int i = go.transform.childCount - 1; i >= 0; i--) Destroy(go.transform.GetChild(i).gameObject);
+            go.transform.localScale = Vector3.one;
+            if (altura < 0.05f) return;
+            var malha = new GameObject("Malha");
+            malha.transform.SetParent(go.transform, false);
+            var mf = malha.AddComponent<MeshFilter>();
+            var mr = malha.AddComponent<MeshRenderer>();
+            mr.shadowCastingMode = ShadowCastingMode.On;
+            var f = FonteDe(IndiceDoPinheiro(pl.Especie));
+            float escala = Mathf.Max(0.05f, pl.Escala);
+            if (f != null)
+            {
+                go.transform.localScale = Vector3.one * escala;
+                malha.transform.SetLocalPositionAndRotation(f.pose.GetColumn(3).ToVector3(), f.pose.rotation);
+                malha.transform.localScale = f.pose.lossyScale;
+                // a altura do corte no espaço da malha (do pé, sem a escala da planta)
+                float h = f.pose.inverse.MultiplyPoint3x4(new Vector3(0f, altura / escala, 0f)).y;
+                var toco = CorteNoPinheiro.Toco(f.malha, h);
+                if (toco != null)
+                {
+                    mf.sharedMesh = toco;
+                    mr.sharedMaterials = new[] { f.material, CorteNoPinheiro.Tampa };
+                    return;
+                }
+            }
             if (_malhaDoToco == null) _malhaDoToco = MalhaDoToco();
             if (_materialDoToco == null)
             {
@@ -64,17 +147,35 @@ namespace ZombieCityCleaner.World
                 _materialDoToco.SetColor("_BaseColor", new Color(0.30f, 0.22f, 0.16f));
                 _materialDoToco.SetFloat("_Smoothness", 0.05f);
             }
-            var go = new GameObject("Toco");
-            go.transform.SetParent(_paiDosPinheiros, false);
             float r = ArvoresDoMundo.RaioDoTronco(pl);
-            go.transform.SetLocalPositionAndRotation(pl.Posicao, Quaternion.Euler(0f, pl.Giro, 0f));   // (no mapa, embaixo da raiz)
-            go.transform.localScale = new Vector3(r, 1f, r);
-            go.AddComponent<MeshFilter>().sharedMesh = _malhaDoToco;
-            var mr = go.AddComponent<MeshRenderer>();
+            malha.transform.localScale = new Vector3(r, Mathf.Max(0.4f, altura / 0.5f), r);
+            mf.sharedMesh = _malhaDoToco;
             mr.sharedMaterials = new[] { _materialDoToco, FlorestaDoMundo.MateriaisDoEntalhe()[0] };
-            mr.shadowCastingMode = ShadowCastingMode.On;
-            if (!_tocos.TryGetValue(b.Chave, out var lista)) _tocos[b.Chave] = lista = new List<GameObject>();
-            lista.Add(go);
+        }
+
+        /// <summary>
+        /// As alturas dos tocos mudaram (FlorestaDoMundo.DefinirTocos): os tocos postos com outra altura são refeitos (a lista
+        /// das alturas e a das cortadas chegam pela rede cada uma no seu tempo).
+        /// </summary>
+        internal void AcertarTocos()
+        {
+            List<long> sumiram = null;
+            foreach (var kv in _tocoDaChave)
+            {
+                var t = kv.Value;
+                // (a verificação de 05/12/2026: a árvore que não está mais cortada também; o Destroy do toco só vale no fim do
+                // quadro, e o toco era refeito com a altura padrão só para sumir)
+                if (t.go == null || !FlorestaDoMundo.Cortada(kv.Key))
+                {
+                    (sumiram ??= new List<long>()).Add(kv.Key);
+                    continue;
+                }
+                float altura = FlorestaDoMundo.AlturaDoToco(kv.Key);
+                if (Mathf.Abs(altura - t.altura) < 0.01f) continue;
+                t.altura = altura;
+                MontarOToco(t.go, t.pl, altura);
+            }
+            if (sumiram != null) foreach (var k in sumiram) _tocoDaChave.Remove(k);
         }
 
         void TirarOsTocos(Bloco b)
@@ -82,6 +183,7 @@ namespace ZombieCityCleaner.World
             if (!_tocos.TryGetValue(b.Chave, out var lista)) return;
             foreach (var go in lista) if (go != null) Destroy(go);
             _tocos.Remove(b.Chave);
+            // (os da chave ficam com o objeto destruído: saem no próximo AcertarTocos, ou quando o bloco os puser de novo)
         }
 
         // o toco de raio 1 (a escala faz o raio do tronco): 8 lados, de 0,15 m abaixo do chão a ~0,5 m, a casca escura em volta
@@ -168,13 +270,15 @@ namespace ZombieCityCleaner.World
             Efeitos.Som(Efeitos.SocoParede, pl.Posicao + Vector3.up, 1f, true, 45f);
         }
 
-        // os entalhes do machado em cada pinheiro, em cada máquina: um por lado (e a altura do corte de cada um, a do primeiro
-        // golpe daquele lado)
+        // os entalhes do machado em cada pinheiro, em cada máquina: até 4 (05/12/2026: cada um no ângulo e na altura onde o
+        // fio entrou, que o anfitrião guarda e manda a cada golpe; antes, um por lado, de 90 em 90°)
         readonly Dictionary<long, GameObject[]> _entalhes = new Dictionary<long, GameObject[]>();
-        readonly Dictionary<long, float> _alturaDoEntalhe = new Dictionary<long, float>();
 
-        /// <summary>O entalhe de um lado (0 a 3) do pinheiro, com a fundura (0 a 1) e a altura do pé (m), a menos de 80 m.</summary>
-        public void MarcarEntalhe(long chave, int lado, float fundura, float altura)
+        /// <summary>
+        /// O entalhe 'indice' (0 a 3) do pinheiro, no lado 'graus' (como o atan2(x, z), a partir do norte), com a fundura (0 a 1)
+        /// e o fundo na altura do pé (m), a menos de 80 m.
+        /// </summary>
+        public void MarcarEntalhe(long chave, int indice, float graus, float fundura, float altura)
         {
             if (!ArvoresDoMundo.Planta(chave, out var pl) || !ArvoresDoMundo.EmPe(pl)) return;
             var cam = Camera.main;
@@ -185,49 +289,50 @@ namespace ZombieCityCleaner.World
                 marcas = new GameObject[4];
                 _entalhes[chave] = marcas;
             }
-            lado &= 3;
-            var go = marcas[lado];
-            long chaveDoLado = chave * 4 + lado;
-            if (!_alturaDoEntalhe.TryGetValue(chaveDoLado, out float alturaDoCorte)) _alturaDoEntalhe[chaveDoLado] = alturaDoCorte = altura;
+            indice &= 3;
+            var go = marcas[indice];
+            long chaveDoEntalhe = chave * 4 + indice;
             if (go == null)
             {
                 go = new GameObject("Entalhe");
                 go.transform.position = pl.Posicao;
                 go.AddComponent<MeshFilter>();
                 var r = go.AddComponent<MeshRenderer>();
-                // (18/11/2026) o corte em cunha de verdade (World/CorteNaMadeira.cs): a boca, a madeira de dentro e as lascas
-                r.sharedMaterials = CorteNaMadeira.Materiais(lado);
+                // (18/11/2026) o corte em cunha de verdade (World/CorteNaMadeira.cs): a boca, a madeira de dentro e as lascas;
+                // cada entalhe com o seu número no estêncil (de 0 a 3)
+                r.sharedMaterials = CorteNaMadeira.Materiais(indice);
                 r.shadowCastingMode = ShadowCastingMode.Off;
-                marcas[lado] = go;
+                marcas[indice] = go;
             }
             // o raio da casca de verdade na altura do corte (LakewoodNaCena.Casca.cs: o tronco de 7 lados do modelo); sem os
             // anéis, o da tabela (a cápsula é um pouco maior que a casca)
-            float raio = RaioDaCasca(pl, alturaDoCorte, lado * Mathf.PI * 0.5f);
-            if (raio <= 0.01f) raio = ArvoresDoMundo.RaioDoTronco(pl) * 0.8f;
+            float raio = RaioDaCasca(pl, altura, graus * Mathf.Deg2Rad);
+            // (10/12/2026: a trava, se a medida passar muito do tronco)
+            if (raio <= 0.01f || raio > ArvoresDoMundo.RaioDoTronco(pl) * 1.5f) raio = ArvoresDoMundo.RaioDoTronco(pl) * 0.8f;
             var planta = pl;
-            float alturaFixa = alturaDoCorte;
+            float alturaFixa = altura;
+            go.transform.position = pl.Posicao + CentroDaCasca(pl, altura);   // (10/12/2026: o centro do tronco nessa altura)
             var filtro = go.GetComponent<MeshFilter>();
             var velha = filtro.sharedMesh;
-            filtro.sharedMesh = CorteNaMadeira.Malha(lado, Mathf.Clamp01(fundura), alturaDoCorte, raio, (int)(chaveDoLado ^ (chaveDoLado >> 32)),
-                                                     ang => RaioDaCasca(planta, alturaFixa, ang));
+            filtro.sharedMesh = CorteNaMadeira.Malha(graus, Mathf.Clamp01(fundura), altura, raio, (int)(chaveDoEntalhe ^ (chaveDoEntalhe >> 32)),
+                                                     ang => RaioDaCasca(planta, alturaFixa, ang), (ang, y) => RaioDaCascaDoCorte(planta, y, ang, alturaFixa));
             if (velha != null) Destroy(velha);
         }
 
         /// <summary>Os entalhes do pinheiro somem (ele caiu).</summary>
         public void TirarEntalhes(long chave)
         {
-            for (int lado = 0; lado < 4; lado++) _alturaDoEntalhe.Remove(chave * 4 + lado);
             if (!_entalhes.TryGetValue(chave, out var marcas)) return;
             foreach (var go in marcas) ApagarEntalhe(go);
             _entalhes.Remove(chave);
         }
 
-        void LimparEntalhes()
+        /// <summary>Apaga todos os entalhes desenhados (o teto de 48 árvores, e o começo e o fim da partida).</summary>
+        internal void LimparEntalhes()
         {
             foreach (var marcas in _entalhes.Values)
                 foreach (var go in marcas) ApagarEntalhe(go);
             _entalhes.Clear();
-            _alturaDoEntalhe.Clear();
         }
 
         static void ApagarEntalhe(GameObject go)

@@ -17,7 +17,7 @@ namespace ZombieCityCleaner.Player
                 var j = GetComponent<JogadorRede>();
                 bool reforcada = A.BarricadaDe(j) >= 2, fortaleza = A.FortalezaDe(j);
                 Linha("Vida", $"a porta {A.VidaDaBarricadaDeTabuas(false, reforcada, nivel, fortaleza):0}, a janela {A.VidaDaBarricadaDeTabuas(true, reforcada, nivel, fortaleza):0}");
-                Linha("Pregar", $"mire uma porta ou uma janela de casa e segure E ({A.SegundosDePregar:0} s; o martelo chama os zumbis a {A.BarulhoDoMartelo:0} m)");
+                Linha("Pregar", $"mire uma porta ou uma janela de casa, escolha \"Barricar com as tábuas\" na lista do E e segure E ({A.SegundosDePregar:0} s; o martelo chama os zumbis a {A.BarulhoDoMartelo:0} m)");
                 return;
             }
             if (!Itens.EhArmadilha(it.item)) return;

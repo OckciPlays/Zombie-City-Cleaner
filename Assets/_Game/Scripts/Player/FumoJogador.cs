@@ -349,7 +349,9 @@ namespace ZombieCityCleaner.Player
         {
             if (!IsSpawned) return;
             float s = Mathf.Lerp(PapelNoFim, 1f, sobra.Value / 255f);
-            bool naMao = Itens.EhFumo(_rede != null ? _rede.NaMao : Item.Nada);
+            // (05/12/2026, a revisão do Docs/29) com a mão escondida (o pneu nas mãos, o volante, o nado), as peças somem, como
+            // o taco e a vara: antes, o maço e o isqueiro ficavam soltos no ar, perto da mão que segura o pneu
+            bool naMao = Itens.EhFumo(_rede != null ? _rede.NaMao : Item.Nada) && _rede != null && !_rede.NaMaoEscondida;
             bool dono = IsOwner;
             // o corpo: nos outros, sempre; no dono, só com o corpo à vista (a terceira pessoa). As peças só aparecem com o
             // maço na mão: os estados do corpo não escrevem o padrão, e os ossos do fumo ficavam onde a última ação deixou

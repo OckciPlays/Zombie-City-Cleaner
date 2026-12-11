@@ -33,6 +33,7 @@ Shader "ZombieCityCleaner/Roupas"
         _Ambiente("Ambiente do retrato", Range(0, 1)) = 0.42
         _Luz("Luz do retrato", Range(0, 2)) = 0.72
         _DirecaoDaLuz("Direção da luz do retrato (mundo)", Vector) = (0.45, 0.8, 0.55, 0)
+        [HideInInspector] _Desbotar("Desbotar (o dono, com a câmera encostada)", Range(0, 1)) = 0
     }
 
     SubShader
@@ -51,6 +52,7 @@ Shader "ZombieCityCleaner/Roupas"
             half _Ambiente;
             half _Luz;
             float4 _DirecaoDaLuz;
+            half _Desbotar;
         CBUFFER_END
 
         TEXTURE2D_ARRAY(_Cores);      SAMPLER(sampler_Cores);
@@ -67,6 +69,22 @@ Shader "ZombieCityCleaner/Roupas"
         void SemOVidro(half alfa)
         {
             clip(alfa - DIVISA_DO_VIDRO);
+        }
+
+        // (04/12/2026, a pedido do Pedro: "Corpo transparente de perto") o corpo do dono com a câmera de terceira pessoa
+        // encostada nele (dentro das casas): em vez de sumir de uma vez, um pontilhado na tela (o Bayer 4×4) tira uma parte
+        // dos pixels, mais quanto maior o _Desbotar (0: inteiro; posto por peça pelo JogadorRede.DesbotarCorpo). Na cor, na
+        // profundidade e nas normais; a sombra fica inteira.
+        void Desbotado(float4 positionCS)
+        {
+            UNITY_BRANCH
+            if (_Desbotar > 0.001)
+            {
+                uint2 p = (uint2)positionCS.xy & 3u;
+                // a matriz de Bayer 4x4 (0 a 15), linha por linha
+                static const float bayer[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
+                clip((bayer[p.y * 4u + p.x] + 0.5) / 16.0 - _Desbotar);
+            }
         }
         ENDHLSL
 
@@ -140,6 +158,7 @@ Shader "ZombieCityCleaner/Roupas"
             {
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
+                Desbotado(input.positionCS);
                 half3 base, m;
                 UNITY_BRANCH
                 if (input.uv.z < -0.5)
@@ -297,6 +316,7 @@ Shader "ZombieCityCleaner/Roupas"
             half Frag(Varyings input) : SV_Target
             {
                 SemOVidro(AlfaDaPeca(input.uv));
+                Desbotado(input.positionCS);
                 return input.positionCS.z;
             }
             ENDHLSL
@@ -352,6 +372,7 @@ Shader "ZombieCityCleaner/Roupas"
             )
             {
                 SemOVidro(AlfaDaPeca(input.uv));
+                Desbotado(input.positionCS);
             #if defined(_GBUFFER_NORMALS_OCT)
                 float2 oct = saturate(PackNormalOctQuadEncode(normalize(input.normalWS)) * 0.5 + 0.5);
                 outNormalWS = half4(PackFloat2To888(oct), 0.0);

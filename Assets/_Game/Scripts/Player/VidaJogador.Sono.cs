@@ -170,6 +170,13 @@ namespace ZombieCityCleaner.Player
         void Dormir(bool forcado, float minimo)
         {
             if (!IsServer || !IsSpawned || Caido.Value || !CorpoAnda) return;
+            // (05/12/2026, a revisão do Docs/29) o pneu nas mãos: a cama não deixa dormir com ele (o dono nem pede); no sono
+            // forçado (o apagão do cansaço, o terceiro calmante), ele cai rolando, como no desmaio
+            if (_inventario != null && _inventario.CarregandoPneu)
+            {
+                if (!forcado) return;
+                _inventario.DerrubarPneu(transform.position - transform.forward);
+            }
             if (Desmaiado.Value) Desmaiado.Value = false;
             _sonoForcado = forcado;
             _acordaDoForcado = _horasVividas + minimo;

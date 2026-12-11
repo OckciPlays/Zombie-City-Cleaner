@@ -70,6 +70,17 @@ namespace ZombieCityCleaner.Salvar
         public int[] protecao, desgasteDaProtecao;
         /// <summary>Já entrou num mundo (tem mochila e dinheiro): pula o Dia 0. Falso só no personagem que acabou de ser criado.</summary>
         public bool jogou;
+        /// <summary>
+        /// O caiaque comprado no Dia 0 (02/12/2026, a etapa 1 do Docs/27: "apenas estético"; quem não comprou ganha numa missão
+        /// futura). Num save de antes, falso.
+        /// </summary>
+        public bool caiaque;
+        /// <summary>
+        /// O modo de jogo do personagem (10/12/2026, o Docs/32, a pedido do Pedro: os personagens não passam de um modo para o
+        /// outro): o número do <see cref="ModoDeJogo"/>. O menu só mostra os do modo escolhido. 0, a campanha, num save de antes.
+        /// </summary>
+        public int modoDeJogo;
+        public ModoDeJogo Jogo => (ModoDeJogo)Mathf.Clamp(modoDeJogo, 0, 1);
         public string criadoEm, salvoEm;
         public string ultimoMundo;
 

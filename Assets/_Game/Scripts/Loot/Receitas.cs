@@ -208,6 +208,13 @@ namespace ZombieCityCleaner.Loot
             // a colher de pesca (28/11/2026, a etapa 3 da pesca; no fim, para os índices das outras não mudarem): na mesa, das
             // peças de metal (que ensinam a receita) e do fio
             R(Item.Colher, 2, true, Item.Nada, P(Item.PecasDeMetal), P(Item.Fios)),
+            // o refúgio (10/12/2026, a Parte B do Docs/32; no fim, para os índices das outras não mudarem): todas na mesa de oficina
+            R(Item.BancadaDeConserto, 1, true, Item.Nada, P(Item.Madeira, 4), P(Item.Sucata, 3), P(Item.Pregos, 6)),
+            R(Item.Deposito, 1, true, Item.Nada, P(Item.Madeira, 6), P(Item.Pregos, 8)),
+            R(Item.Horta, 1, true, Item.Nada, P(Item.Madeira, 4), P(Item.Pregos, 4), P(Item.Pano, 1)),   // (sem milho: o Milho é a lata)
+            R(Item.Enfermaria, 1, true, Item.Nada, P(Item.Madeira, 3), P(Item.Pano, 4), P(Item.Atadura, 2), P(Item.Corda, 1)),
+            R(Item.TorreDeVigia, 1, true, Item.Nada, P(Item.Toras, 4), P(Item.Madeira, 6), P(Item.Corda, 2), P(Item.Pregos, 10)),
+            R(Item.Gerador, 1, true, Item.Nada, P(Item.PecasDeMetal, 4), P(Item.Fios, 3), P(Item.Sucata, 5), P(Item.FitaAdesiva, 1)),
         };
 
         /// <summary>

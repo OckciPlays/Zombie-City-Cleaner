@@ -525,6 +525,37 @@ erros.
 
 O pulo para dentro e para fora e a queda da lata não foram vistos quadro a quadro nas fotos.
 
+## Um bando de urubus por horda (02/12/2026, a pedido)
+
+O pedido: "quando limpamos uma horda em uma cidade, vem um rebanho por cadáver ... um rebanho para uma horda inteira, aí
+cada animal ficaria em um corpo, ou dividiria o mesmo".
+
+- **Antes:** a cada 2,5 s, com 35% de chance, nascia um bando de 3 a 6 urubus para cada resto sem bando a 20 m. Uma horda
+  de 12 Ocos podia chamar 12 bandos.
+- **Agora** (`FaunaDoMundo.Noite.cs`, a seção dos urubus):
+  - **Um bando junta a horda inteira:** todos os restos e carcaças a 60 m do primeiro, até 16.
+  - **Cada urubu tem o seu prato** (`Bicho.PratoDoUrubu`, um índice em `Grupo.restos`), espalhados pelos corpos. Com
+    mais urubus que corpos, eles dividem. Se o prato some, o urubu vai para o próximo resto do bando.
+  - **Corpos novos entram no bando que já está ali:** um corpo que cai na área a cada passada não chama outro bando.
+  - **Os limites:** no máximo 2 bandos e 12 urubus no mundo, e um bando novo no mínimo 120 s depois do anterior.
+  - **O tamanho do bando:** de 3 a 7, mais com mais corpos.
+  - **A carcaça do bicho** só chama urubu se for de um bicho que vale 15 pontos ou mais, e nunca a de outro
+    urubu.
+- **O `Grupo`** (`Bicho.Mente.cs`) troca o `restoBicho` pelas listas `restos` e `carcacas`; o `resto` é o meio do
+  bando, onde ele roda alto.
+- **O som:** o urubu e o peru decolavam com o grasnado do ganso. Agora cada ave tem o seu (`Bicho.Decolar`), e a pasta
+  `Bichos/Urubu` voltou com sons novos (`Docs/22-Os-Sons.md`).
+- **O F1** ("Urubus no corpo mais perto") monta o bando do mesmo jeito, sem esperar os 25 s nem os limites.
+
+**O teste no Play (02/12/2026, `RoteiroDeTeste.Urubus.cs`, "urubus"; fotos em `Trabalho-Claude/urubus_teste/2`):**
+- **O cenário:** duas hordas de 12 Ocos, com 11 mortos em cada, a 110 m uma da outra; o jogador ficou no meio, a 55 m de cada.
+- **O que aconteceu:**
+  - O 1º bando chegou à horda A em 38 s: 6 urubus para 8 restos, cada um num corpo diferente.
+  - Os urubus rodaram alto (35 a 44 m), pousaram em uns 70 s e comeram, os 6 juntos.
+  - O 2º bando chegou à horda B em 158 s, 120 s depois do 1º: 6 urubus em 6 dos 11 restos, que desceram e comeram.
+  - No máximo houve 2 bandos e 12 urubus no mundo. Nenhum terceiro bando apareceu.
+- **Conferido também:** os sons carregaram (urubu 8, ganso 7, braçadas 4), e o log teve 0 erros.
+
 ## O que ficou para depois
 
 - O "derrubar" do urso é o empurrão com o tremor (o jogador não fica caído no chão: não há queda sem morrer no jogo).

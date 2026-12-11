@@ -39,6 +39,30 @@ namespace ZombieCityCleaner.Loot
         public static float RaioDoNivel(int nivel) => RaiosDoNucleo[Mathf.Clamp(nivel, 1, NivelMaximoDoNucleo)];
         public static float RaioDoNucleo(Construcao c) => RaioDoNivel(NivelDoNucleo(c));
 
+        /// <summary>
+        /// A base do jogador para renascer (10/12/2026, a etapa 2 do Docs/32: "quando morre e você não tem um lugar de spawn (que
+        /// seria a cama, ou a base)"): o último núcleo que ele montou; sem um dele, o de um amigo (a base do grupo). Ele volta a
+        /// 3,5 m do braseiro, de frente para o fogo.
+        /// </summary>
+        public static bool NucleoDe(ulong dono, out Pose pose)
+        {
+            pose = default;
+            var m = Instancia;
+            if (m == null || !m.IsSpawned) return false;
+            int achado = -1;
+            for (int i = m._lista.Count - 1; i >= 0; i--)
+            {
+                if (m._lista[i].tipo != Item.NucleoDaBase) continue;
+                if (m._lista[i].dono == dono) { achado = i; break; }
+                if (achado < 0) achado = i;
+            }
+            if (achado < 0) return false;
+            var c = m._lista[achado];
+            var rot = Quaternion.Euler(0f, c.giro, 0f);
+            pose = new Pose(c.pos + rot * new Vector3(0f, 0.05f, 3.5f), rot * Quaternion.Euler(0f, 180f, 0f));
+            return true;
+        }
+
         /// <summary>O que sobe o núcleo do nível 'atual' para o seguinte (Nada no máximo).</summary>
         public static (Item item, int qtd) ParaSubir(int atual) => atual switch
         {
@@ -50,7 +74,7 @@ namespace ZombieCityCleaner.Loot
         };
 
         /// <summary>O que só se monta dentro da área de um núcleo da base (o muro, o portão e a barricada).</summary>
-        public static bool PrecisaDoNucleo(Item tipo) => tipo == Item.Barricada || tipo == Item.MuroDeToras || tipo == Item.PortaoDeToras;
+        public static bool PrecisaDoNucleo(Item tipo) => tipo == Item.Barricada || tipo == Item.MuroDeToras || tipo == Item.PortaoDeToras || Itens.EhDoRefugio(tipo);
 
         static float NoPlano(Vector3 a, Vector3 b) => new Vector2(a.x - b.x, a.z - b.z).magnitude;
 
@@ -60,6 +84,7 @@ namespace ZombieCityCleaner.Loot
         /// </summary>
         public string PodeMontarAqui(Item tipo, Vector3 ponto)
         {
+            if (Itens.EhDoRefugio(tipo)) return PodeMontarDoRefugio(tipo, ponto);   // (10/12/2026, a Parte B: ConstrucoesNoMundo.Refugio.cs)
             if (tipo == Item.NucleoDaBase)
             {
                 foreach (var c in _lista)
@@ -367,11 +392,18 @@ namespace ZombieCityCleaner.Loot
             var c = _lista[k];
             // (e a mesa de ferramentas, 25/11/2026: o kit volta inteiro)
             bool mesa = c.tipo == Item.MesaDeFerramentas;
-            if ((!Itens.EhDaBase(c.tipo) && !mesa) || (inventario.transform.position - c.pos).sqrMagnitude > 4.5f * 4.5f) return;
+            if ((!Itens.EhDaBase(c.tipo) && !mesa && !Itens.EhDoRefugio(c.tipo)) || (inventario.transform.position - c.pos).sqrMagnitude > 4.5f * 4.5f) return;
+            if (Itens.EhDoRefugio(c.tipo) && !PodeDesmontarDoRefugio(c, inventario)) return;
+            // (10/12/2026, a Parte B) o núcleo do refúgio com gente morando não apaga
+            if (c.tipo == Item.NucleoDaBase && Sobreviventes.GanchosDoRefugio.TemMoradorNoNucleo != null && Sobreviventes.GanchosDoRefugio.TemMoradorNoNucleo(c.pos))
+            {
+                inventario.AvisarDono("Tem gente morando neste refúgio: dispense os moradores antes de apagar o núcleo");
+                return;
+            }
             _lista.RemoveAt(k);
             // muito quebrado (abaixo da metade), o muro e o portão viram uma tora
             // (e a mesa, desde que tem vida, 25/11/2026, a revisão: as 2 madeiras de quando ela quebra)
-            bool inteiro = c.tipo == Item.NucleoDaBase || (mesa ? c.valor / MaximoDe(c) * 100f >= MesaVoltaInteiraCom : c.valor >= MaximoDe(c) * 0.5f);
+            bool inteiro = c.tipo == Item.NucleoDaBase || Itens.EhDoRefugio(c.tipo) || (mesa ? c.valor / MaximoDe(c) * 100f >= MesaVoltaInteiraCom : c.valor >= MaximoDe(c) * 0.5f);
             if (inteiro) inventario.EntregarItem(c.tipo, 1);
             else if (mesa)
             {
@@ -395,36 +427,83 @@ namespace ZombieCityCleaner.Loot
 
         static int Porcento(Construcao c) => Mathf.CeilToInt(c.valor / MaximoDe(c) * 100f);
 
-        /// <summary>A dica do núcleo, do muro e do portão para o jogador local.</summary>
-        public static string DicaDaBase(Construcao c, ArmaJogador quem)
+        static string _nucleoNoMaximo;
+
+        /// <summary>
+        /// As opções do núcleo, do muro e do portão na lista do E (04/12/2026, a etapa 2 do Docs/28; antes, a dica deles numa
+        /// linha só, com o toque e o segurar juntos): o núcleo sobe de nível (ou diz o que falta) e, embaixo, desmonta segurando,
+        /// com o nível de agora por último; o portão abre e fecha e desmonta segurando; o muro só desmonta, segurando.
+        /// </summary>
+        internal static void OpcoesDaBase(Construcao c, ConstrucaoNaMira dono, ArmaJogador quem, List<OpcaoDoE> lista)
         {
             switch (c.tipo)
             {
                 case Item.NucleoDaBase:
                 {
                     int nivel = NivelDoNucleo(c);
-                    string s = $"Núcleo da base, nível {nivel} (área de {RaioDoNivel(nivel):0} m)";
-                    if (nivel >= NivelMaximoDoNucleo) s += "   ·   nível máximo";
+                    // o E: os troféus sobem o nível; sem eles (ou no máximo), o porquê (o anfitrião também avisa, como antes)
+                    if (nivel >= NivelMaximoDoNucleo)
+                    {
+                        _nucleoNoMaximo ??= $"Núcleo da base no nível máximo (área de {RaioDoNivel(NivelMaximoDoNucleo):0} m)";
+                        lista.Add(new OpcaoDoE { texto = _nucleoNoMaximo, pronto = true, dono = dono, id = ConstrucaoNaMira.OpcaoUsar });
+                    }
                     else
                     {
                         var (item, qtd) = ParaSubir(nivel);
                         int tem = quem != null && quem.Inventario != null ? quem.Inventario.Quantos(item) : 0;
-                        s += tem >= qtd ? $"   ·   [E] Subir para o nível {nivel + 1} ({Itens.ComNumero(item, qtd)})"
-                                        : $"   ·   nível {nivel + 1}: {Itens.ComNumero(item, qtd)} (você tem {tem})";
+                        bool pode = tem >= qtd;
+                        int chave = pode ? -nivel : nivel * 100000 + Mathf.Min(tem, 99999);
+                        lista.Add(new OpcaoDoE
+                        {
+                            texto = dono.Guardado(ConstrucaoNaMira.VagaPrincipal, chave)
+                                    ?? dono.Guardar(ConstrucaoNaMira.VagaPrincipal, chave, pode ? $"Subir para o nível {nivel + 1} ({Itens.ComNumero(item, qtd)})"
+                                                                                                 : $"Para o nível {nivel + 1}: {Itens.ComNumero(item, qtd)} (você tem {tem})"),
+                            pronto = !pode, dono = dono, id = ConstrucaoNaMira.OpcaoUsar,
+                        });
                     }
-                    return s + "   ·   [segure E] Desmontar";
+                    lista.Add(new OpcaoDoE { texto = "Desmontar o núcleo da base", segurar = SegundosDeDesmontarABase, dono = dono, id = ConstrucaoNaMira.OpcaoDesmontarABase });
+                    if (nivel < NivelMaximoDoNucleo)
+                        lista.Add(new OpcaoDoE
+                        {
+                            texto = dono.Guardado(ConstrucaoNaMira.VagaDoAviso, nivel)
+                                    ?? dono.Guardar(ConstrucaoNaMira.VagaDoAviso, nivel, $"Núcleo da base, nível {nivel} (área de {RaioDoNivel(nivel):0} m)"),
+                            pronto = true, dono = dono, id = ConstrucaoNaMira.Aviso,
+                        });
+                    // (10/12/2026, a Parte B) o núcleo do refúgio: os moradores e as vagas (com o recrutamento; ConstrucoesNoMundo.Refugio.cs)
+                    string refugio = TextoDoRefugio(c);
+                    if (refugio != null) lista.Add(new OpcaoDoE { texto = refugio, pronto = true, dono = dono, id = ConstrucaoNaMira.Aviso });
+                    break;
                 }
                 case Item.MuroDeToras:
-                    return $"Muro de toras ({Porcento(c)}%)   ·   [segure E] Desmontar";
+                {
+                    int p = Porcento(c);
+                    lista.Add(new OpcaoDoE
+                    {
+                        texto = dono.Guardado(ConstrucaoNaMira.VagaDoDesmontar, p) ?? dono.Guardar(ConstrucaoNaMira.VagaDoDesmontar, p, $"Desmontar o muro de toras ({p}%)"),
+                        segurar = SegundosDeDesmontarABase, dono = dono, id = ConstrucaoNaMira.OpcaoDesmontarABase,
+                    });
+                    break;
+                }
                 case Item.PortaoDeToras:
-                    return $"Portão de toras ({Porcento(c)}%)   ·   [E] {((c.extra & BitAberto) != 0 ? "Fechar" : "Abrir")}   ·   [segure E] Desmontar";
+                {
+                    // (abrir e fechar: a mesma opção, para a escolha não pular quando ele abre)
+                    lista.Add(new OpcaoDoE { texto = (c.extra & BitAberto) != 0 ? "Fechar o portão" : "Abrir o portão", dono = dono, id = ConstrucaoNaMira.OpcaoUsar });
+                    int p = Porcento(c);
+                    lista.Add(new OpcaoDoE
+                    {
+                        texto = dono.Guardado(ConstrucaoNaMira.VagaDoDesmontar, p) ?? dono.Guardar(ConstrucaoNaMira.VagaDoDesmontar, p, $"Desmontar o portão de toras ({p}%)"),
+                        segurar = SegundosDeDesmontarABase, dono = dono, id = ConstrucaoNaMira.OpcaoDesmontarABase,
+                    });
+                    break;
+                }
             }
-            return null;
         }
 
         public static string DesmontandoDaBase(Construcao? c) => c == null ? "Desmontando"
             : c.Value.tipo == Item.NucleoDaBase ? "Apagando o núcleo da base" : c.Value.tipo == Item.PortaoDeToras ? "Desmontando o portão"
-            : c.Value.tipo == Item.MesaDeFerramentas ? "Desmontando a mesa" : "Desmontando o muro";
+            : c.Value.tipo == Item.MesaDeFerramentas ? "Desmontando a mesa"
+            : Itens.EhDoRefugio(c.Value.tipo) ? DesmontandoDoRefugio(c.Value.tipo)   // (10/12/2026, a Parte B)
+            : "Desmontando o muro";
 
         // ------------------------------------------------------------------ encaixar (quem monta)
 

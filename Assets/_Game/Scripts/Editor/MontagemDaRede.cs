@@ -303,6 +303,8 @@ namespace ZombieCityCleaner.EditorTools
 
             // as armas novas (Blender/Armas) nas peças P_<arma>_*
             ArmasNovas.NoCorpo(corpo.transform);
+            // (08/12/2026) o pente novo na mão esquerda, para a recarga nova do rifle e da submetralhadora (com as malhas novas)
+            var pente2 = MontagemDasArmas.PorOPente2NoCorpo(corpo.transform, naMao, renderersArmas, out var mag);
 
             var c = corpo.AddComponent<CorpoDoPersonagem>();
             c.animador = anim;
@@ -313,6 +315,8 @@ namespace ZombieCityCleaner.EditorTools
             c.renderers = roupas.Concat(renderersArmas).ToArray();
             c.ossoPeito = Buscar(corpo.transform, "chest");
             c.ossoCabeca = Buscar(corpo.transform, "head");
+            c.pente2 = pente2;
+            c.mag = pente2 != null ? mag : null;
             c.naMao = naMao;
             c.bocas = bocas;
             c.controladores = Enumerable.Range(0, Armas.Quantas).Select(i => Carregar<RuntimeAnimatorController>(MontagemDasArmas.ControladorTPDoPersonagem(p, i))).ToArray();
@@ -385,11 +389,29 @@ namespace ZombieCityCleaner.EditorTools
         {
             if (!Itens.ModeloBranco(modelo)) throw new System.Exception($"Arma_{Itens.Modelos[modelo]} não está no corpo.");
             var a = new GameObject("Arma_" + Itens.Modelos[modelo]).transform;
-            a.SetParent(Buscar(corpo, "hand.R"), false);
-            var (lugar, giro) = PegadaNaMao(modelo);
-            a.localPosition = lugar;
-            a.localRotation = giro;
-            a.localScale = Vector3.one;
+            var mao = Buscar(corpo, "hand.R");
+            if (modelo == Itens.Modelo(Item.Machado) && MontagemDasArmas.ReposoDoOssoArma(out var lugar0, out var giro0, out var escala0))
+            {
+                // (06/12/2026, Docs/30) o machado em 3ª pessoa: preso no osso "arma" (filho do hand.R, com o nome que os clipes
+                // animam), que gira o machado dentro das mãos; a peça nele com a meia volta de sempre (MontagemDasArmas.Machado3P.cs)
+                var osso = new GameObject("arma").transform;
+                osso.SetParent(mao, false);
+                osso.localPosition = lugar0;
+                osso.localRotation = giro0;
+                osso.localScale = escala0;
+                a.SetParent(osso, false);
+                a.localPosition = Vector3.zero;
+                a.localRotation = MontagemDasArmas.GiroDaPecaNoOssoArma;
+                a.localScale = Vector3.one;
+            }
+            else
+            {
+                a.SetParent(mao, false);
+                var (lugar, giro) = PegadaNaMao(modelo);
+                a.localPosition = lugar;
+                a.localRotation = giro;
+                a.localScale = Vector3.one;
+            }
             var peca = new GameObject($"P_{Itens.Modelos[modelo]}_corpo");
             peca.transform.SetParent(a, false);
             peca.AddComponent<MeshFilter>().sharedMesh = Carregar<Mesh>(MontagemDasArmas.MalhaDo(modelo));

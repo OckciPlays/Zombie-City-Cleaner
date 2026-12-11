@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using ZombieCityCleaner.Combat;
 using ZombieCityCleaner.Player;
@@ -106,5 +107,88 @@ namespace ZombieCityCleaner.Vehicles
             int livre = LugarLivre();
             if (livre >= 0) carro.PedirEntrar(livre);
         }
+
+        // ------------------------------------------------------------------ a lista do E (04/12/2026, a etapa 2 do Docs/28)
+
+        // o anfitrião aceita quem está a até 3,5 m da porta do lugar pedido (Carro.EntrarRpc)
+        const float Alcance = 3.3f;
+
+        /// <summary>
+        /// Cada lugar livre do carro que dá para pedir daqui, na ordem dos bancos ("Dirigir", "Entrar no banco do passageiro",
+        /// "Entrar no banco de trás", "Subir na caçamba"); cada opção é da porta do lugar dela (a bolinha fica nela), e a escolha
+        /// começa na porta da mira.
+        /// </summary>
+        public override void Opcoes(ArmaJogador quem, List<OpcaoDoE> lista)
+        {
+            if (carro == null || !carro.IsSpawned || carro.Velocidade > Carro.VelocidadeParaEntrar || carro.portas == null) return;
+            var sentado = quem.GetComponent<PassageiroDoCarro>();
+            if (sentado != null && sentado.Sentado) return;
+            if (carro.MacacoNaRoda >= 0 || (quem.Inventario != null && quem.Inventario.CarregandoPneu))
+            {
+                // o porquê (sem a tecla), como antes
+                string d = Dica(quem);
+                if (d != null) lista.Add(new OpcaoDoE { texto = d, pronto = true, dono = this, id = -1 });
+                return;
+            }
+            Vector3 pes = quem.transform.position;
+            // a moto: o mesmo gatilho serve o piloto e a garupa
+            if (carro.moto)
+            {
+                int l = LugarLivre();
+                if (l >= 0) lista.Add(new OpcaoDoE { texto = l == 0 ? "Pilotar a moto" : "Subir na garupa", dono = this, id = l });
+                return;
+            }
+            int n = Mathf.Min(Carro.Lugares, Mathf.Min(carro.lugaresUsados, carro.portas.Length));
+            int livresAtras = 0;
+            for (int l = 2; l < n; l++)
+                if (!carro.NaCacamba(l) && !carro.Ocupado(l)) livresAtras++;
+            bool subir = false;
+            for (int l = 0; l < n; l++)
+            {
+                var porta = carro.portas[l];
+                if (porta == null) continue;
+                if (carro.NaCacamba(l))
+                {
+                    // a caçamba é uma opção só: pela subida mais perto, no lugar livre dela (o dela ou o do outro lado)
+                    if (subir) continue;
+                    subir = true;
+                    var s = SubidaMaisPerto(pes);
+                    int ls = s != null ? s.LugarLivre() : -1;
+                    if (ls < 0 || ls >= carro.portas.Length || carro.portas[ls] == null
+                        || Vector3.Distance(pes, carro.portas[ls].transform.position) > Alcance) continue;
+                    lista.Add(new OpcaoDoE { texto = "Subir na caçamba", dono = s, id = ls });
+                    continue;
+                }
+                if (carro.Ocupado(l) || Vector3.Distance(pes, porta.transform.position) > Alcance) continue;
+                string texto = l == 0 ? "Dirigir" : l == 1 ? "Entrar no banco do passageiro"
+                    : "Entrar no banco de trás" + (livresAtras > 1 ? (porta.lado < 0 ? ", à esquerda" : ", à direita") : "");
+                lista.Add(new OpcaoDoE { texto = texto, dono = porta, id = l });
+            }
+        }
+
+        // a subida da caçamba mais perto dos pés de quem pede (pelo gatilho dela: na caminhonete, o objeto das portas fica no
+        // meio do carro, e só o colisor está no lugar da porta)
+        PortaDoCarro SubidaMaisPerto(Vector3 pes)
+        {
+            PortaDoCarro achada = null;
+            float menor = float.MaxValue;
+            foreach (var p in carro.portas)
+            {
+                if (p == null || !p.cacamba) continue;
+                float d = (p.Ancora - pes).sqrMagnitude;
+                if (d < menor) { menor = d; achada = p; }
+            }
+            return achada;
+        }
+
+        /// <summary>O E no lugar 'id' (o anfitrião confere tudo de novo: livre, perto, parado).</summary>
+        public override void UsarOpcao(ArmaJogador quem, int id)
+        {
+            if (id < 0 || carro == null || !carro.IsSpawned || carro.MacacoNaRoda >= 0 || (quem.Inventario != null && quem.Inventario.CarregandoPneu)) return;
+            if (id < Mathf.Min(Carro.Lugares, carro.lugaresUsados) && !carro.Ocupado(id)) carro.PedirEntrar(id);
+        }
+
+        // as portas do carro são uma bolinha só (no meio delas); mirando, cada porta ganha a sua
+        public override Object Grupo => carro != null ? carro : this;
     }
 }

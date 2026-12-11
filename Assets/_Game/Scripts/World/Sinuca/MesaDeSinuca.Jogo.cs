@@ -78,7 +78,7 @@ namespace ZombieCityCleaner.World
             if (!_jogando && EuJogo && _armaQuePediu != null && Time.time - _pediuEm < 3f) Entrar(_armaQuePediu);
             if (!_jogando || _saindo) return;
             var inventario = _arma != null ? _arma.Inventario : null;
-            if (_rede == null || !_rede.IsSpawned || inventario == null || !Itens.EhTaco(inventario.NaMao) || !ComBolas || !EuJogo
+            if (_rede == null || !_rede.IsSpawned || inventario == null || !Itens.EhTaco(inventario.NaMaoParaUsar) || !ComBolas || !EuJogo
                 || (_telaDoInventario != null && _telaDoInventario.Aberta))
             {
                 Sair();
@@ -141,10 +141,15 @@ namespace ZombieCityCleaner.World
             var cam = _rede != null ? _rede.cameraMundo : null;
             if (cam != null)
             {
-                cam.transform.localPosition = Vector3.zero;
-                cam.transform.localRotation = Quaternion.identity;
                 cam.fieldOfView = _fovAntes;
-                if (_rede.cameraBracos != null) _rede.cameraBracos.enabled = _arma == null || !_arma.NaLuneta;
+                // (05/12/2026, a revisão) na terceira pessoa (a pé, sempre), a câmera dela já está atrás do ombro neste quadro:
+                // nada de pôr a câmera na cabeça nem de ligar os braços (um quadro de primeira pessoa com o taco na mão)
+                if (!_rede.EmTerceiraPessoa)
+                {
+                    cam.transform.localPosition = Vector3.zero;
+                    cam.transform.localRotation = Quaternion.identity;
+                    if (_rede.cameraBracos != null) _rede.cameraBracos.enabled = _arma == null || !_arma.NaLuneta;
+                }
             }
             MenuOnline.Tela(this, false);
             MenuOnline.FecharTelas -= Sair;
@@ -190,8 +195,11 @@ namespace ZombieCityCleaner.World
             float altura = Mathf.Max(meioZ / tanV, meioX / (tanV * Mathf.Max(0.5f, cam.aspect))) * 1.04f;
             var pos = centro + up * altura;
             var giro = Quaternion.LookRotation(-up, mesa.forward);
-            var de = olho != null ? olho.position : cam.transform.position;
-            var deGiro = olho != null ? olho.rotation : cam.transform.rotation;
+            // (05/12/2026, a revisão) na terceira pessoa (a pé, sempre), de onde a câmera dela está neste quadro, atrás do ombro:
+            // antes ela subia de dentro da cabeça (com o corpo à vista) e voltava para lá
+            bool terceira = _rede.EmTerceiraPessoa;
+            var de = terceira || olho == null ? cam.transform.position : olho.position;
+            var deGiro = terceira || olho == null ? cam.transform.rotation : olho.rotation;
             cam.transform.SetPositionAndRotation(Vector3.Lerp(de, pos, s), Quaternion.Slerp(deGiro, giro, s));
             cam.fieldOfView = Mathf.Lerp(_fovAntes, campoDeVisao, s);
             if (_rede.cameraBracos != null && _rede.cameraBracos.enabled) _rede.cameraBracos.enabled = false;

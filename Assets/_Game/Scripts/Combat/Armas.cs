@@ -48,6 +48,13 @@ namespace ZombieCityCleaner.Combat
         public bool cartuchoACartucho;
         /// <summary>Quando o carregador sai e quando o novo entra, desde o começo da recarga (s), para o som.</summary>
         public float carregadorSai, carregadorEntra;
+        /// <summary>
+        /// A duração do Reload dos braços em 1ª pessoa (s), quando a recarga é mais longa que ele (o rifle e a submetralhadora,
+        /// 08/12/2026): os braços tocam mais devagar para durar a recarga inteira. Zero: o mesmo tempo da recarga.
+        /// </summary>
+        public float recargaDosBracos;
+        /// <summary>Com <see cref="recargaDosBracos"/>: quando o pente sai e entra no Reload dos braços, na velocidade normal (s), para o som em 1ª pessoa.</summary>
+        public float carregadorSaiDosBracos, carregadorEntraDosBracos;
         public int chumbos = 1;
         /// <summary>Dano de cada tiro (as armas que não mudam com a distância), antes do multiplicador da parte do corpo.</summary>
         public float dano;
@@ -111,13 +118,18 @@ namespace ZombieCityCleaner.Combat
             new DadosDaArma
             {
                 nome = "rifle", nomeComArtigo = "o rifle", capacidade = 30, calibre = Calibre.Cinco56, intervalo = 0.1f, automatica = true,
-                tempoRecarga = 46 / 24f, carregadorSai = 11 / 24f, carregadorEntra = 36 / 24f, dano = 25f, dispersao = 0.5f,
+                // (08/12/2026) a recarga nova do corpo, no molde da "FPS AK-74m animations" de Cransh (CC BY 4.0, Docs/Creditos.md):
+                // 2,65 s, o pente sai aos 1,15 s e o novo entra aos 1,88 s (antes, 46/24, 11/24 e 36/24, o tempo dos braços)
+                tempoRecarga = 2.65f, carregadorSai = 1.15f, carregadorEntra = 1.88f, recargaDosBracos = 46 / 24f,
+                carregadorSaiDosBracos = 11 / 24f, carregadorEntraDosBracos = 36 / 24f, dano = 25f, dispersao = 0.5f,
                 dispersaoAndando = 1.8f, coiceGraus = 0.9f, alcance = 120f, boca = new Vector3(0f, 0.105f, 0.732f),
             },
             new DadosDaArma
             {
                 nome = "submetralhadora", nomeComArtigo = "a submetralhadora", capacidade = 25, calibre = Calibre.Nove, intervalo = 0.075f,
-                automatica = true, tempoRecarga = 40 / 24f, carregadorSai = 10 / 24f, carregadorEntra = 31 / 24f, dano = 18f,
+                // (08/12/2026) a recarga nova do corpo, como a do rifle (antes, 40/24, 10/24 e 31/24, o tempo dos braços)
+                automatica = true, tempoRecarga = 2.65f, carregadorSai = 1.15f, carregadorEntra = 1.88f, recargaDosBracos = 40 / 24f,
+                carregadorSaiDosBracos = 10 / 24f, carregadorEntraDosBracos = 31 / 24f, dano = 18f,
                 dispersao = 0.9f, dispersaoAndando = 1.6f, coiceGraus = 0.6f, alcance = 60f,
                 boca = new Vector3(0f, 0.105f, 0.291f),
             },

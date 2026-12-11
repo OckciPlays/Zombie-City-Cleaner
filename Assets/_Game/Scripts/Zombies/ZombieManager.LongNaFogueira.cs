@@ -34,7 +34,7 @@ namespace ZombieCityCleaner.Zombies
             if (agora < _proximoOlharDaFogueira) return;
             _proximoOlharDaFogueira = agora + 1f;
             AtualizarParados(agora);
-            if (EDia || QuantosJogadores == 0 || Povoando || Fogos.Count == 0) return;
+            if (EDia || QuantosJogadores == 0 || Povoando || Fogos.Count == 0 || SemChefesAgora) return;   // (no Dia 0 e na fuga, nenhum)
             var a = ajustes;
             for (int i = 0; i < Fogos.Count; i++)
             {

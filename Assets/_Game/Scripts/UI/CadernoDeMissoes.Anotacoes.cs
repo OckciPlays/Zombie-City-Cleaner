@@ -196,13 +196,25 @@ namespace ZombieCityCleaner.UI
             else if (m != null && m.IsSpawned && m.Fase == FaseDaCampanha.Livre)
             {
                 // (28/11/2026) depois do ataque, o aviso do Gus sobre os rebeldes do Cristian
-                foreach (var l in Quebrar("Nenhuma missão agora. A Woodcreek é nossa de novo, mas os rebeldes do Cristian andam por aí: explore com cuidado, junte o que faltar no bunker e volte inteiro.", largura, _linhaDaPagina))
+                // (10/12/2026, a etapa 2 do Docs/32) as missões acabaram: o grupo fica solto no condado, como na sobrevivência
+                foreach (var l in Quebrar("Nenhuma missão agora. A Woodcreek é nossa de novo, mas os rebeldes do Cristian andam por aí: explore com cuidado, junte o que faltar no bunker e volte inteiro. Daqui para a frente, o condado é de vocês: é sobreviver.", largura, _linhaDaPagina))
                 {
                     GUI.color = Tinta;
                     GUI.Label(new Rect(dir.x + margem, yd, largura, altura), l, _linhaDaPagina);
                     yd += altura;
                 }
             }
+            else if (m != null && m.IsSpawned && m.NaSobrevivencia)
+            {
+                // (10/12/2026, a etapa 2 do Docs/32) o Modo sobrevivência: sem missões
+                foreach (var l in Quebrar("Modo sobrevivência: nenhuma missão. O bunker da beira do lago está trancado por dentro, e ninguém responde. O refúgio de vocês é o que vocês construírem: monte o núcleo da base e uma cama. Sem cama e sem base, quem cai escolhe a região onde recomeçar. Quem vocês ajudarem pelo caminho pode vir morar com vocês.", largura, _linhaDaPagina))
+                {
+                    GUI.color = Tinta;
+                    GUI.Label(new Rect(dir.x + margem, yd, largura, altura), l, _linhaDaPagina);
+                    yd += altura;
+                }
+            }
+            LinhasDoRefugio(dir.x + margem, largura, altura, ref yd);   // (10/12/2026, a Parte B)
             if (feitas > 0)
             {
                 yd += altura;

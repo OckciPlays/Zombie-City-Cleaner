@@ -59,7 +59,7 @@ namespace ZombieCityCleaner.Player
         Fase _fase;
         float _tempo;
         Vector3 _deP;
-        Quaternion _deR, _cabecaAntes;
+        Quaternion _deR, _cabecaAntes = Quaternion.identity;
         Vector3 _saida;
         float _yawSaida;
         Carro _carroSaindo, _carroIgnorado;
@@ -76,11 +76,28 @@ namespace ZombieCityCleaner.Player
         Transform _cabeca, _camera;
         Vector3 _cabecaLocal;
         float _yaw, _pitch;
-        // a câmera de trás do carro (V): a mesma escolha da terceira pessoa a pé
+        /// <summary>
+        /// A câmera de trás nos veículos (o V, sentado), separada da vista a pé desde 05/12/2026 (a pedido do Pedro: a pé,
+        /// sempre a terceira pessoa; "quando entrarmos em veículos, carros e motos, o sistema de primeira pessoa pode estar
+        /// liberada, somente e exclusivamente aqui, pois aqui vamos precisar usar para dar partida no carro/moto"). False: a
+        /// primeira pessoa no banco (a chave e a ligação direta só funcionam nela). Começa cada Play na câmera de trás; a
+        /// escolha fica de um veículo para o outro. Descendo, a pé é sempre a terceira pessoa.
+        /// </summary>
+        public static bool CameraDeTrasNoVeiculo { get; set; } = true;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ZerarACamera() => CameraDeTrasNoVeiculo = true;   // (o domínio não recarrega entre um Play e outro)
+
+        // a câmera de trás do veículo (V); com a primeira pessoa a pé religada (CameraTerceiraPessoa.PrimeiraPessoaAPe), a
+        // mesma escolha da vista a pé, como antes de 05/12/2026
         static bool _terceira
         {
-            get => CameraTerceiraPessoa.Ligada;
-            set => CameraTerceiraPessoa.Ligada = value;
+            get => CameraTerceiraPessoa.PrimeiraPessoaAPe ? CameraTerceiraPessoa.Ligada : CameraDeTrasNoVeiculo;
+            set
+            {
+                if (CameraTerceiraPessoa.PrimeiraPessoaAPe) CameraTerceiraPessoa.Ligada = value;
+                else CameraDeTrasNoVeiculo = value;
+            }
         }
         float _yaw3, _pitch3 = 12f, _distancia3 = 6f, _mexeuNaCamera;
         string _aviso;
@@ -249,6 +266,17 @@ namespace ZombieCityCleaner.Player
             _yaw = 0f;
             _pitch = 6f;
             _yaw3 = 0f;
+            // (05/12/2026) com a câmera de trás (que agora vale já entrando), ela começa olhando para onde a terceira pessoa a
+            // pé olhava (entrando pela porta, de lado) e volta para trás sozinha quando o veículo anda
+            if (_terceira && _rede.EmTerceiraPessoa)
+            {
+                Vector3 f = _rede.cameraMundo.transform.forward, frente = Vector3.ProjectOnPlane(carro.transform.forward, Vector3.up);
+                if (frente.sqrMagnitude > 0.01f && new Vector2(f.x, f.z).sqrMagnitude > 0.01f)
+                {
+                    _yaw3 = Mathf.DeltaAngle(Quaternion.LookRotation(frente).eulerAngles.y, Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg);
+                    _mexeuNaCamera = Time.time;
+                }
+            }
             ZerarOGiro();
         }
 
@@ -311,14 +339,23 @@ namespace ZombieCityCleaner.Player
             if (_bracosDoPilotoEscondidos)
             {
                 _bracosDoPilotoEscondidos = false;
-                if (_rede.cameraBracos != null && !_rede.EmTerceiraPessoa) _rede.cameraBracos.enabled = true;
+                // (05/12/2026: pela vista a pé que vem, e não pela de agora, que no veículo é sempre "não é a terceira pessoa")
+                if (_rede.cameraBracos != null && !CameraTerceiraPessoa.Ligada) _rede.cameraBracos.enabled = true;
             }
             EncolherBracosDoCorpo(false);
             _cabeca.localPosition = _cabecaLocal;
-            _camera.localPosition = Vector3.zero;
-            _camera.localRotation = Quaternion.identity;
+            // (05/12/2026, a revisão) e o olhar de quando entrou (a primeira pessoa no veículo virava a cabeça para os lados; o
+            // primeiro quadro da terceira pessoa a pé saía com ele)
+            _cabeca.localRotation = _cabecaAntes;
             _rede.CorpoNoVeiculo(false);
-            CorpoVisivel(false);
+            // (05/12/2026) a pé é sempre a terceira pessoa: a câmera dela assume de onde esta estiver (no mesmo quadro ou no
+            // seguinte), sem um quadro com a câmera na cabeça e o corpo escondido. Com a primeira pessoa a pé religada, como antes
+            if (CameraTerceiraPessoa.PrimeiraPessoaAPe)
+            {
+                _camera.localPosition = Vector3.zero;
+                _camera.localRotation = Quaternion.identity;
+                CorpoVisivel(false);
+            }
             ZerarOGiro();
         }
 
@@ -370,6 +407,7 @@ namespace ZombieCityCleaner.Player
                 SentadoNoChao();   // (sentado no chão perto do fogo, 18/11/2026: PassageiroDoCarro.NoChao.cs)
                 PoseDoInstrumento();   // (tocando, 18/11/2026: PassageiroDoCarro.Instrumento.cs)
                 GolpeDoMixamoNoCorpo();   // (o teste do golpe do Mixamo, 19/11/2026: ArmaJogador.GolpeDoMixamo.cs)
+                PoseDoPneu();   // (o pneu nas mãos, 05/12/2026: PassageiroDoCarro.Pneu.cs; depois do golpe do F1, que mexe nos braços)
                 return;
             }
             float dt = Time.deltaTime;
@@ -408,7 +446,8 @@ namespace ZombieCityCleaner.Player
             _vigor.Passo(dt, false, false, false, true);
             BracosDoCorpoNaPrimeiraPessoa();
             Comandos();
-            if (_fase == Fase.Dentro && _terceira) CameraDeTras(dt);
+            // (05/12/2026) com a câmera de trás, entrando também (antes, a entrada era sempre um lampejo de primeira pessoa)
+            if (_terceira && (_fase == Fase.Dentro || _fase == Fase.Entrando)) CameraDeTras(dt, Carro, Lugar, _maosLivres, k);
             else Olhar(k);
             CuidarDasMaos();
         }
@@ -531,7 +570,10 @@ namespace ZombieCityCleaner.Player
                 Pose(c, _lugarSaindo);
                 if (!c.moto && !c.NaCacamba(_lugarSaindo)) CaberNoTeto(c);
             }
-            if (dono)
+            // (05/12/2026) com a câmera de trás, ele desce visto de fora, e a terceira pessoa a pé começa atrás do ombro (antes,
+            // a descida era sempre um lampejo de primeira pessoa)
+            if (dono && _terceira) CameraDeTras(dt, c, _lugarSaindo, false, 1f - s);
+            else if (dono)
             {
                 _camera.localPosition = Vector3.zero;
                 _camera.localRotation = Quaternion.identity;
@@ -889,14 +931,17 @@ namespace ZombieCityCleaner.Player
             // e para os lados (10/11/2026): o giro vai pela rede como o Pitch, só quando muda mais de 1 grau; os outros veem a
             // arma do garupa e dos passageiros (e a cabeça de quem está sentado) virando para onde ele olha
             if (_rede != null && _rede.IsOwner && _fase == Fase.Dentro && Mathf.Abs(_rede.GiroSentado.Value - _yaw) > 1f) _rede.GiroSentado.Value = _yaw;
+            if (_fase != Fase.Fora) MandarOOlhar(_yaw);
             Vector3 olho = _quadrilNaRaiz + OlhoDe(c, Carro != null ? Lugar : _lugarSaindo);
             if (comCorpo) olho = _rede.OlhoForaDoCorpo(olho);   // (o olho nunca atrás nem abaixo do pescoço)
             _cabeca.localPosition = Vector3.Lerp(_cabecaLocal, olho, k);
             _cabeca.localRotation = Quaternion.Slerp(_cabecaAntes, Quaternion.Euler(_pitch, _yaw, 0f), k);
         }
 
-        // a câmera atrás do carro: o mouse gira em volta dele; andando, ela volta sozinha para trás
-        void CameraDeTras(float dt)
+        // a câmera atrás do carro: o mouse gira em volta dele; andando, ela volta sozinha para trás. (05/12/2026) também
+        // entrando e saindo: o carro e o lugar vêm de fora (saindo, o Carro já é null), e as mãos livres só sentado; k = o
+        // quanto já sentou (saindo, o quanto ainda falta levantar)
+        void CameraDeTras(float dt, Carro carro, int lugar, bool maos, float k)
         {
             _rede.CorpoNoVeiculo(false);
             CorpoVisivel(true);
@@ -904,40 +949,62 @@ namespace ZombieCityCleaner.Player
             // mesma escolha da terceira pessoa a pé, e nela o olhar do corpo (o Pitch da rede) nunca mudava: ficava o do
             // momento de entrar (olhando para a porta, para baixo). O olhar da primeira pessoa volta quando ela volta
             // (com algo na mão, o olhar do corpo é o da mira: MirarPelaCameraDeTras)
-            if (!_maosLivres)
+            if (!maos)
             {
                 _pitch = 0f;
                 if (_rede.IsOwner && Mathf.Abs(_rede.Pitch.Value) > 0.5f) _rede.Pitch.Value = 0f;
                 ZerarOGiro();
             }
+            // (05/12/2026, a revisão) o pivô da cabeça (o pai da câmera, de onde sai a lanterna do dono) vai para o olho no banco
+            // e olha para a frente, ou para onde o corpo mira com algo na mão, como na primeira pessoa (Olhar): com a câmera de
+            // trás, que agora vale já entrando, ele ficava com o olhar de quem entrou (para a porta, para baixo), e a lanterna
+            // do dono apontava para o chão (os outros a viam reta, pelo Pitch). A câmera vai para o lugar dela no fim, no mundo
+            if (lugar >= 0 && carro.assentos != null && lugar < carro.assentos.Length)
+            {
+                _cabeca.localPosition = Vector3.Lerp(_cabecaLocal, _quadrilNaRaiz + OlhoDe(carro, lugar), k);
+                _cabeca.localRotation = Quaternion.Slerp(_cabecaAntes, Quaternion.Euler(maos ? _pitch : 0f, maos ? _yaw : 0f, 0f), k);
+            }
             Vector2 olhar = LerOlhar();
             if (olhar.sqrMagnitude > 0.0001f) _mexeuNaCamera = Time.time;
             _yaw3 += olhar.x;
             _pitch3 = Mathf.Clamp(_pitch3 - olhar.y, -5f, 50f);
-            if (Time.time - _mexeuNaCamera > 1.5f && Carro.Velocidade > 3f)
+            if (Time.time - _mexeuNaCamera > 1.5f && carro.Velocidade > 3f)
                 _yaw3 = Mathf.LerpAngle(_yaw3, 0f, 1f - Mathf.Exp(-2f * dt));
-            Vector3 frente = Vector3.ProjectOnPlane(Carro.transform.forward, Vector3.up);
-            float rumo = frente.sqrMagnitude > 0.01f ? Quaternion.LookRotation(frente).eulerAngles.y : Carro.transform.eulerAngles.y;
+            Vector3 frente = Vector3.ProjectOnPlane(carro.transform.forward, Vector3.up);
+            float rumo = frente.sqrMagnitude > 0.01f ? Quaternion.LookRotation(frente).eulerAngles.y : carro.transform.eulerAngles.y;
             var rot = Quaternion.Euler(_pitch3, rumo + _yaw3, 0f);
             // a moto é menor: a câmera fica mais perto e mais baixa
-            Vector3 pivo = Carro.transform.position + Vector3.up * (Carro.moto ? 1.3f : 1.4f);
-            float distancia = Carro.moto ? 4.2f : 6f;
+            Vector3 pivo = carro.transform.position + Vector3.up * (carro.moto ? 1.3f : 1.4f);
+            float distancia = carro.moto ? 4.2f : 6f;
             // com algo na mão (16/11/2026), a câmera vai para cima do ombro direito de quem senta, mais perto (como a
             // terceira pessoa a pé e as referências: GTA V, Days Gone): atrás do corpo, a mira do meio da tela ficava nas costas
-            _ombroDaCamera = Mathf.MoveTowards(_ombroDaCamera, _maosLivres ? 1f : 0f, dt / 0.3f);
-            if (_ombroDaCamera > 0f && Lugar >= 0 && Lugar < Carro.assentos.Length && Carro.assentos[Lugar] != null)
+            _ombroDaCamera = Mathf.MoveTowards(_ombroDaCamera, maos ? 1f : 0f, dt / 0.3f);
+            if (_ombroDaCamera > 0f && lugar >= 0 && lugar < carro.assentos.Length && carro.assentos[lugar] != null)
             {
-                float k = Mathf.SmoothStep(0f, 1f, _ombroDaCamera);
-                Vector3 ombro = Carro.assentos[Lugar].position + Vector3.up * 0.75f + rot * Vector3.right * 0.55f;
-                pivo = Vector3.Lerp(pivo, ombro, k);
-                distancia = Mathf.Lerp(distancia, 2.2f, k);
+                float ko = Mathf.SmoothStep(0f, 1f, _ombroDaCamera);
+                Vector3 ombro = carro.assentos[lugar].position + Vector3.up * 0.75f + rot * Vector3.right * 0.55f;
+                pivo = Vector3.Lerp(pivo, ombro, ko);
+                distancia = Mathf.Lerp(distancia, 2.2f, ko);
             }
             if (Physics.SphereCast(pivo, 0.25f, rot * Vector3.back, out var batida, distancia, MascaraDoCenario, QueryTriggerInteraction.Ignore))
                 distancia = Mathf.Max(0.8f, batida.distance - 0.1f);
             // aproxima na hora (para não atravessar a parede) e afasta devagar
             _distancia3 = distancia < _distancia3 ? distancia : Mathf.Lerp(_distancia3, distancia, 1f - Mathf.Exp(-3f * dt));
             _camera.SetPositionAndRotation(pivo + rot * Vector3.back * _distancia3, rot);
-            if (_maosLivres) MirarPelaCameraDeTras();
+            if (maos) MirarPelaCameraDeTras();
+            // (a segunda revisão) em relação ao banco, que é a base do anfitrião (o transform do jogador): o _yaw3 é medido da
+            // frente do carro, e os bancos da caçamba olham para trás (o olhar chegava invertido). Também entrando e saindo
+            var paraOnde = Quaternion.Inverse(transform.rotation) * _camera.forward;
+            MandarOOlhar(Mathf.Atan2(paraOnde.x, paraOnde.z) * Mathf.Rad2Deg);
+        }
+
+        // (05/12/2026, a revisão) para onde o dono olha no veículo vai para o anfitrião (JogadorRede.OlharNoVeiculo): o giro da
+        // câmera de trás não ia pela rede, e o carro dos rebeldes podia "alcançar" na frente de quem olhava para trás
+        void MandarOOlhar(float graus)
+        {
+            if (_rede == null || !_rede.IsOwner || !_rede.IsSpawned) return;
+            graus = Mathf.DeltaAngle(0f, graus);
+            if (Mathf.Abs(Mathf.DeltaAngle(_rede.OlharNoVeiculo.Value, graus)) > 5f) _rede.OlharNoVeiculo.Value = graus;
         }
 
         /// <summary>
@@ -1488,51 +1555,314 @@ namespace ZombieCityCleaner.Player
 
         // ------------------------------------------------------------------------------------------ na tela
 
+        // o HUD do veículo aparece (só no dono, sentado ou entrando, sem tela por cima)
+        bool HudNaTela => _rede != null && _rede.IsOwner && _fase != Fase.Fora && _fase != Fase.Saindo
+                          && !MenuOnline.Aberto && !MenuOnline.ComTela && Carro != null && !Video.GravacaoNoMundo.SemHud;
+
+        // (05/12/2026, os textos sobrepostos) o fundo do velocímetro, no canto de baixo à direita: o fundo da tela ou, com o piloto
+        // armado da moto (o único motorista com a arma à vista), logo acima da munição e dos avisos dela (os dois ficavam no
+        // mesmo lugar, um por cima do outro)
+        float FundoDoVelocimetro(float u)
+        {
+            float arma = _arma != null ? _arma.TopoDoHudDaArma(u) : Screen.height;
+            return Mathf.Min(Screen.height - 14f * u, arma - 4f * u);
+        }
+
+        // quantas linhas de aviso o motorista vê em cima do velocímetro (a mesma conta do OnGUI; as que piscam guardam o lugar)
+        int AvisosDoMotorista()
+        {
+            int n = 0;
+            if (Carro.FaroisLigados && Carro.Pecas.BateriaAcende) n++;
+            if (Carro.Fervendo || (Carro.MotorLigado && Carro.Temperatura > 0.85f)) n++;
+            if (Carro.Pecas.Estado(Vehicles.PecasDoMotor.Bateria) < 20) n++;
+            if (Carro.SemGasolina || Carro.NaReserva) n++;
+            if (Carro.RadiadorVazando) n++;
+            if (Carro.PneusMurchando != 0) n++;
+            if (Carro.Pneus.Ruins > 0) n++;
+            return n;
+        }
+
+        /// <summary>
+        /// (05/12/2026, os textos sobrepostos) até onde sobe, no canto de baixo à direita, o que o motorista vê (o velocímetro e os
+        /// avisos do carro); <see cref="Screen.height"/> sem nada. Os símbolos dos estados (<see cref="EstadosNoHud"/>) ficam em
+        /// cima disto: com quatro avisos ou mais, eles se cruzavam.
+        /// </summary>
+        public float TopoDoCanto(float u)
+        {
+            if (!HudNaTela || Lugar != 0) return Screen.height;
+            float fundo = FundoDoVelocimetro(u);
+            int n = AvisosDoMotorista();
+            float topo = fundo - 44f * u;
+            if (n > 0)
+            {
+                // a mesma conta do desenho (os avisos sobem de 20u em 20u, pulando o rodapé do meio quando ele chega neles)
+                float ly = fundo - 66f * u;
+                for (int i = 0; i < n; i++)
+                {
+                    ly = DesviarDoRodape(ly, u);
+                    if (i < n - 1) ly -= 20f * u;
+                }
+                topo = ly;
+            }
+            // (05/12/2026, a revisão) e em cima do rodapé do meio (a linha dos comandos, que chega perto do canto, e a dica da
+            // chave logo acima dela): com o aviso da barra, eles sobem até a fileira dos símbolos, e a ponta da linha cruzava o sexto
+            return Mathf.Min(topo, TopoDoRodape(u));
+        }
+
+        // ------------------------------------------------------------------ o rodapé do meio (05/12/2026, os textos sobrepostos)
+        //
+        // A linha dos comandos e, em cima dela, a dica da chave ficam no meio, em cima da barra das armas (e do aviso dela), numa
+        // faixa com a mesma margem dos dois lados (o texto fica centrado) que não pega o HUD da esquerda: os medidores da mente,
+        // da fome e da sede (até 170u), a silhueta do corpo ferido (CorpoNoHud) e os porquês em cima dela, que vão até a barra
+        // de atalhos. Não cabendo na letra de 14, a de 12; nem assim, a linha quebra nos "·", subindo. Arrumado uma vez por
+        // quadro: o desenho, o TopoDoCanto (os símbolos dos estados) e os avisos do carro usam a mesma conta.
+
+        const string Separador = "   ·   ";
+        static readonly string[] Separadores = { Separador };
+        const float AlturaDaLinha = 20f;
+        readonly List<string> _linhasDoRodape = new List<string>();
+        readonly GUIContent _medida = new GUIContent();
+        CorpoNoHud _corpoNoHud;
+        int _quadroDoRodape = -1;
+        float _uDoRodape, _baixoDoRodape, _topoDosComandos, _topoDoRodape, _fimDoRodape, _larguraDoRodape;
+        int _letraDoRodape;
+        string _dicaDoRodape;
+        Rect _caixaDaDica;
+
+        // o fundo da linha dos comandos (+2u): em cima da barra das armas e do aviso dela; sem a barra, a 8u do fundo. (05/12/2026,
+        // a revisão) no piloto armado da moto, também em cima do aviso da arma ("ARMA QUEBRADA: ...", "EMPERROU", à direita a
+        // 122u do fundo), que a linha cruzava
+        float BaixoDasLinhas(float u)
+        {
+            float baixo = Screen.height - 8f * u;
+            if (_rede != null && _rede.Inventario != null) baixo = Mathf.Min(baixo, _rede.Inventario.TopoDaBarra(u));
+            if (Lugar == 0 && _arma != null)
+            {
+                float a = _arma.TopoDoHudDaArma(u);
+                if (a <= Screen.height - 122f * u + 0.5f) baixo = Mathf.Min(baixo, a - 2f * u);
+            }
+            return baixo;
+        }
+
+        // até onde sobe o rodapé do meio (a dica da chave, ou a linha dos comandos sem ela)
+        float TopoDoRodape(float u)
+        {
+            ArrumarORodape(u);
+            return _topoDoRodape;
+        }
+
+        string LinhaDosComandos()
+        {
+            // (05/12/2026) o V diz para onde vai: a primeira pessoa (a partida) ou a câmera de fora
+            string v = _terceira ? "V: 1ª pessoa" + Separador : "V: de fora" + Separador;
+            return Lugar == 0
+                ? (Carro.moto ? "WASD: pilotar   ·   Espaço: freio de trás   ·   L: farol   ·   B: buzina   ·   F: lanterna   ·   "
+                              : "WASD: dirigir   ·   Espaço: freio de mão   ·   L: faróis   ·   B: buzina   ·   F: lanterna   ·   ")
+                  + v + (Carro.moto ? (Carro.MotorLigado ? "E: descer (fica ligada)" : "E: descer") : Carro.MotorLigado ? "E: sair (fica ligado)" : "E: sair")
+                : "F: lanterna" + Separador + v + (Carro.moto ? "E: descer" : "E: sair");
+        }
+
+        static GUIStyle EstiloDaLinha(float u, int letra = 14) => EstilosDoHud.Rotulo(Mathf.RoundToInt(letra * u), FontStyle.Normal, TextAnchor.LowerCenter);
+
+        // a dica da chave do motorista, embaixo (a do meio da tela, mirando a chave, e o mostrador ficam no TelaDaChave)
+        string TextoDaDicaDaChave()
+        {
+            if (Lugar != 0 || Carro == null || Carro.MotorLigado) return null;
+            if (_terceira) return "Para dar a partida, passe para a primeira pessoa (V)";
+            if (_segurandoChave || MirandoAChave()) return null;
+            var e = Carro.Estado;
+            string onde = Carro.ondeFicaAIgnicao;
+            return e == Carro.EstadoDoMotor.SemChave
+                ? (TemAChave ? $"Olhe para a ignição, {onde}, e clique para pôr a chave"
+                             : !Habilidades.Tem(Habilidade.LigacaoDireta) ? $"S{SemAChave.Substring(1)}: o carro só liga com a chave (a ligação direta é a ponta do Ladrão, K)"
+                             : $"S{SemAChave.Substring(1)}: olhe para a ignição, {onde}, e clique para fazer a ligação direta")
+                : Carro.LigacaoDireta ? "Olhe para a ignição e clique para tentar a ligação direta de novo"
+                : "Olhe para a chave e clique nela para dar a partida";
+        }
+
+        // a margem (dos dois lados) de uma faixa da tela, entre 'cima' e 'baixo', para não pegar o HUD da esquerda
+        float MargemNaFaixa(float cima, float baixo, float u)
+        {
+            float m = 182f * u;   // os medidores (de 20u a 170u) e a folga
+            if (_corpoNoHud == null) _corpoNoHud = GetComponent<CorpoNoHud>();
+            if (_corpoNoHud != null && _corpoNoHud.NaTela)
+            {
+                var silhueta = CorpoNoHud.AreaDaSilhueta(u);
+                if (cima < silhueta.yMax && baixo > silhueta.y) m = Mathf.Max(m, silhueta.xMax + 8f * u);
+                // os porquês em cima dela vão até a barra de atalhos
+                float topo = _corpoNoHud.TopoDoTexto;
+                if (topo < silhueta.y - 0.5f && cima < silhueta.y && baixo > topo) m = Mathf.Max(m, Screen.width / 2f - 176f * u);
+            }
+            return Mathf.Min(m, Screen.width / 2f - 120f * u);
+        }
+
+        // arruma o texto em linhas que caibam na largura (na letra de 14; senão na de 12; senão quebrando nos "·", na de 12),
+        // de cima para baixo; devolve a letra
+        int Arrumar(string texto, float largura, float u, List<string> linhas)
+        {
+            linhas.Clear();
+            _medida.text = texto;
+            if (EstiloDaLinha(u, 14).CalcSize(_medida).x <= largura) { linhas.Add(texto); return 14; }
+            var doze = EstiloDaLinha(u, 12);
+            if (doze.CalcSize(_medida).x <= largura) { linhas.Add(texto); return 12; }
+            string atual = null;
+            foreach (var parte in texto.Split(Separadores, System.StringSplitOptions.None))
+            {
+                string junto = atual == null ? parte : atual + Separador + parte;
+                _medida.text = junto;
+                if (atual != null && doze.CalcSize(_medida).x > largura)
+                {
+                    linhas.Add(atual);
+                    atual = parte;
+                }
+                else atual = junto;
+            }
+            if (atual != null) linhas.Add(atual);
+            return 12;
+        }
+
+        void ArrumarORodape(float u)
+        {
+            if (_quadroDoRodape == Time.frameCount && Mathf.Abs(_uDoRodape - u) < 1e-4f) return;
+            _quadroDoRodape = Time.frameCount;
+            _uDoRodape = u;
+            float baixo = BaixoDasLinhas(u);
+            _baixoDoRodape = baixo;
+            // a linha dos comandos: a margem na faixa de uma linha; quebrando, a faixa cresce para cima e a margem é revista
+            string texto = Carro != null ? LinhaDosComandos() : "";
+            float margem = MargemNaFaixa(baixo - 26f * u, baixo, u);
+            _letraDoRodape = Arrumar(texto, Screen.width - 2f * margem, u, _linhasDoRodape);
+            if (_linhasDoRodape.Count > 1)
+            {
+                float outra = MargemNaFaixa(baixo - 26f * u - (_linhasDoRodape.Count - 1) * AlturaDaLinha * u, baixo, u);
+                if (outra > margem + 0.5f)
+                {
+                    margem = outra;
+                    _letraDoRodape = Arrumar(texto, Screen.width - 2f * margem, u, _linhasDoRodape);
+                }
+            }
+            _larguraDoRodape = Screen.width - 2f * margem;
+            _topoDosComandos = baixo - 26f * u - (_linhasDoRodape.Count - 1) * AlturaDaLinha * u;
+            var estilo = EstiloDaLinha(u, _letraDoRodape);
+            float maior = 0f;
+            foreach (var l in _linhasDoRodape)
+            {
+                _medida.text = l;
+                maior = Mathf.Max(maior, estilo.CalcSize(_medida).x);
+            }
+            _fimDoRodape = Screen.width / 2f + maior / 2f;
+            _topoDoRodape = _topoDosComandos - 2f * u;
+            // a dica da chave, logo em cima (quebra na largura livre, subindo)
+            _dicaDoRodape = TextoDaDicaDaChave();
+            if (_dicaDoRodape != null)
+            {
+                float fundoDaDica = _topoDosComandos - 4f * u;
+                var dica = EstiloDaLinha(u);
+                _medida.text = _dicaDoRodape;
+                float m = MargemNaFaixa(fundoDaDica - 24f * u, fundoDaDica, u);
+                float largura = Screen.width - 2f * m;
+                float alto = Mathf.Max(24f * u, dica.CalcHeight(_medida, largura));
+                if (alto > 24.5f * u)
+                {
+                    float outra = MargemNaFaixa(fundoDaDica - alto, fundoDaDica, u);
+                    if (outra > m + 0.5f)
+                    {
+                        largura = Screen.width - 2f * outra;
+                        alto = Mathf.Max(24f * u, dica.CalcHeight(_medida, largura));
+                    }
+                }
+                _caixaDaDica = new Rect(Screen.width / 2f - largura / 2f, fundoDaDica - alto, largura, alto);
+                _topoDoRodape = _caixaDaDica.y;
+                _fimDoRodape = Mathf.Max(_fimDoRodape, Screen.width / 2f + Mathf.Min(largura, dica.CalcSize(_medida).x) / 2f);
+            }
+        }
+
+        // a largura do maior aviso do carro no canto (a letra de 13), para saber se o rodapé chega neles
+        static float _larguraDosAvisos, _alturaDosAvisos;
+        static readonly string[] TextosDosAvisos = { "FARÓIS", "MOTOR FERVENDO", "MOTOR QUENTE", "BATERIA FRACA", "SEM BATERIA", "SEM GASOLINA",
+            "GASOLINA NA RESERVA", "RADIADOR VAZANDO", "PNEU MURCHANDO", "FALTA UMA RODA", "PNEUS FURADOS", "PNEU FURADO" };
+        static float LarguraDosAvisos(float u)
+        {
+            if (Mathf.Abs(_alturaDosAvisos - Screen.height) > 0.5f || _larguraDosAvisos <= 0f)
+            {
+                var f = EstilosDoHud.Rotulo(Mathf.RoundToInt(13 * u), FontStyle.Normal, TextAnchor.LowerRight, true);
+                var c = new GUIContent();
+                float maior = 0f;
+                foreach (var t in TextosDosAvisos)
+                {
+                    c.text = t;
+                    maior = Mathf.Max(maior, f.CalcSize(c).x);
+                }
+                _larguraDosAvisos = maior;
+                _alturaDosAvisos = Screen.height;
+            }
+            return _larguraDosAvisos;
+        }
+
+        // (05/12/2026, a revisão) numa tela estreita, a ponta direita do rodapé do meio chega na coluna dos avisos do carro: o
+        // aviso que cairia na altura dele pula para cima dele. Pelo começo de verdade do texto dos avisos (alinhados à direita)
+        float DesviarDoRodape(float ly, float u)
+        {
+            ArrumarORodape(u);
+            if (_fimDoRodape + 8f * u < Screen.width - 20f * u - LarguraDosAvisos(u)) return ly;
+            return ly + 22f * u > _topoDoRodape && ly < _baixoDoRodape ? _topoDoRodape - 22f * u : ly;
+        }
+
+        // o lugar de um aviso do carro no canto (desviando do rodapé do meio)
+        Rect AvisoNoCanto(ref float ly, float u)
+        {
+            ly = DesviarDoRodape(ly, u);
+            return new Rect(Screen.width - 260 * u, ly, 240 * u, 22 * u);
+        }
+
         void OnGUI()
         {
-            if (_rede == null || !_rede.IsOwner || _fase == Fase.Fora || _fase == Fase.Saindo) return;
-            if (MenuOnline.Aberto || MenuOnline.ComTela || Carro == null || Video.GravacaoNoMundo.SemHud) return;
+            if (!HudNaTela) return;
             float u = Screen.height / 720f;
             if (Lugar == 0)
             {
                 var vel = EstilosDoHud.Rotulo(Mathf.RoundToInt(30 * u), FontStyle.Bold, TextAnchor.LowerRight, true);
                 string texto = $"{Mathf.RoundToInt(Carro.Velocidade * 3.6f)}<size={Mathf.RoundToInt(14 * u)}> km/h</size>";
-                Sombra(new Rect(Screen.width - 260 * u, Screen.height - 58 * u, 240 * u, 44 * u), texto, vel, new Color(0.9f, 0.88f, 0.8f));
+                float fundo = FundoDoVelocimetro(u);
+                Sombra(new Rect(Screen.width - 260 * u, fundo - 44 * u, 240 * u, 44 * u), texto, vel, new Color(0.9f, 0.88f, 0.8f));
                 var f = EstilosDoHud.Rotulo(Mathf.RoundToInt(13 * u), FontStyle.Normal, TextAnchor.LowerRight, true);
-                float ly = Screen.height - 80 * u;
+                float ly = fundo - 66 * u;
                 if (Carro.FaroisLigados && Carro.Pecas.BateriaAcende)
                 {
-                    Sombra(new Rect(Screen.width - 260 * u, ly, 240 * u, 22 * u), Carro.moto ? "FAROL" : "FARÓIS", f, new Color(0.95f, 0.85f, 0.5f));
+                    Sombra(AvisoNoCanto(ref ly, u), Carro.moto ? "FAROL" : "FARÓIS", f, new Color(0.95f, 0.85f, 0.5f));
                     ly -= 20 * u;
                 }
                 // os avisos das peças: o motor quente (pisca fervendo) e a bateria fraca
                 if (Carro.Fervendo || (Carro.MotorLigado && Carro.Temperatura > 0.85f))
                 {
+                    var r = AvisoNoCanto(ref ly, u);   // (fora do piscar: o lugar é o mesmo que o TopoDoCanto conta)
                     if (!Carro.Fervendo || Mathf.Repeat(Time.time, 0.8f) < 0.5f)
-                        Sombra(new Rect(Screen.width - 260 * u, ly, 240 * u, 22 * u), Carro.Fervendo ? "MOTOR FERVENDO" : "MOTOR QUENTE", f, new Color(1f, 0.4f, 0.3f));
+                        Sombra(r, Carro.Fervendo ? "MOTOR FERVENDO" : "MOTOR QUENTE", f, new Color(1f, 0.4f, 0.3f));
                     ly -= 20 * u;
                 }
                 if (Carro.Pecas.Estado(Vehicles.PecasDoMotor.Bateria) < 20)
                 {
-                    Sombra(new Rect(Screen.width - 260 * u, ly, 240 * u, 22 * u), Carro.Pecas.Tem(Vehicles.PecasDoMotor.Bateria) ? "BATERIA FRACA" : "SEM BATERIA", f, new Color(1f, 0.75f, 0.3f));
+                    Sombra(AvisoNoCanto(ref ly, u), Carro.Pecas.Tem(Vehicles.PecasDoMotor.Bateria) ? "BATERIA FRACA" : "SEM BATERIA", f, new Color(1f, 0.75f, 0.3f));
                     ly -= 20 * u;
                 }
                 // a gasolina e o radiador (01/11/2026)
                 if (Carro.SemGasolina || Carro.NaReserva)
                 {
+                    var r = AvisoNoCanto(ref ly, u);
                     if (Carro.SemGasolina || Mathf.Repeat(Time.time, 1.2f) < 0.8f)
-                        Sombra(new Rect(Screen.width - 260 * u, ly, 240 * u, 22 * u), Carro.SemGasolina ? "SEM GASOLINA" : "GASOLINA NA RESERVA", f, Carro.SemGasolina ? new Color(1f, 0.4f, 0.3f) : new Color(1f, 0.75f, 0.3f));
+                        Sombra(r, Carro.SemGasolina ? "SEM GASOLINA" : "GASOLINA NA RESERVA", f, Carro.SemGasolina ? new Color(1f, 0.4f, 0.3f) : new Color(1f, 0.75f, 0.3f));
                     ly -= 20 * u;
                 }
                 if (Carro.RadiadorVazando)
                 {
-                    Sombra(new Rect(Screen.width - 260 * u, ly, 240 * u, 22 * u), "RADIADOR VAZANDO", f, new Color(1f, 0.55f, 0.3f));
+                    Sombra(AvisoNoCanto(ref ly, u), "RADIADOR VAZANDO", f, new Color(1f, 0.55f, 0.3f));
                     ly -= 20 * u;
                 }
                 if (Carro.PneusMurchando != 0)
                 {
+                    var r = AvisoNoCanto(ref ly, u);
                     if (Mathf.Repeat(Time.time, 0.8f) < 0.5f)
-                        Sombra(new Rect(Screen.width - 260 * u, ly, 240 * u, 22 * u), "PNEU MURCHANDO", f, new Color(1f, 0.75f, 0.3f));
+                        Sombra(r, "PNEU MURCHANDO", f, new Color(1f, 0.75f, 0.3f));
                     ly -= 20 * u;
                 }
                 // as rodas: furada ou faltando
@@ -1541,17 +1871,20 @@ namespace ZombieCityCleaner.Player
                 {
                     bool falta = false;
                     for (int i = 0; i < Vehicles.PneusDoCarro.Quantas; i++) falta |= !pneus.Tem(i);
-                    Sombra(new Rect(Screen.width - 260 * u, ly, 240 * u, 22 * u), falta ? "FALTA UMA RODA" : pneus.Ruins > 1 ? "PNEUS FURADOS" : "PNEU FURADO", f, new Color(1f, 0.75f, 0.3f));
+                    Sombra(AvisoNoCanto(ref ly, u), falta ? "FALTA UMA RODA" : pneus.Ruins > 1 ? "PNEUS FURADOS" : "PNEU FURADO", f, new Color(1f, 0.75f, 0.3f));
                 }
             }
-            var dica = EstilosDoHud.Rotulo(Mathf.RoundToInt(14 * u), FontStyle.Normal, TextAnchor.LowerCenter);
-            string linha = Lugar == 0
-                ? (Carro.moto ? "WASD: pilotar   ·   Espaço: freio de trás   ·   L: farol   ·   B: buzina   ·   F: lanterna   ·   V: câmera   ·   "
-                              : "WASD: dirigir   ·   Espaço: freio de mão   ·   L: faróis   ·   B: buzina   ·   F: lanterna   ·   V: câmera   ·   ")
-                  + (Carro.moto ? (Carro.MotorLigado ? "E: descer (fica ligada)" : "E: descer") : Carro.MotorLigado ? "E: sair (fica ligado)" : "E: sair")
-                : Carro.moto ? "F: lanterna   ·   V: câmera   ·   E: descer" : "F: lanterna   ·   V: câmera   ·   E: sair";
-            Sombra(new Rect(Screen.width / 2f - 400 * u, Screen.height - 34 * u, 800 * u, 24 * u), linha, dica, new Color(0.8f, 0.78f, 0.72f));
-            if (Lugar == 0) TelaDaChave(u, dica);
+            // (05/12/2026, a pedido do Pedro: os textos sobrepostos) a barra das armas (InventarioJogador) fica embaixo, no meio,
+            // também no veículo: o rodapé daqui sobe para cima dela (e do nome do que está na mão, logo acima dela); antes, a
+            // linha e a dica ficavam por cima dos quadrados das armas. Sem a barra, onde sempre ficaram (a de baixo a 34u do fundo)
+            ArrumarORodape(u);
+            var letra = EstiloDaLinha(u, _letraDoRodape);
+            int n = _linhasDoRodape.Count;
+            for (int i = 0; i < n; i++)
+                Sombra(new Rect(Screen.width / 2f - _larguraDoRodape / 2f, _baixoDoRodape - 26f * u - (n - 1 - i) * AlturaDaLinha * u, _larguraDoRodape, 24f * u),
+                    _linhasDoRodape[i], letra, new Color(0.8f, 0.78f, 0.72f));
+            if (_dicaDoRodape != null) Sombra(_caixaDaDica, _dicaDoRodape, EstiloDaLinha(u), new Color(0.95f, 0.85f, 0.55f));
+            if (Lugar == 0) TelaDaChave(u);
             string aviso = Lugar == 0 && Carro.PodeDesvirar ? (Carro.moto ? "[R] Levantar a moto" : "[R] Desvirar o carro") : Time.time < _avisoAte ? _aviso : null;
             if (aviso != null)
             {
@@ -1573,18 +1906,14 @@ namespace ZombieCityCleaner.Player
         /// A chave na tela: o ponto no meio (para mirar na ignição) com o motor desligado e a dica de quem olha para ela;
         /// segurando a chave, o mostrador redondo (<see cref="Mostrador"/>).
         /// </summary>
-        void TelaDaChave(float u, GUIStyle dica)
+        // (a dica de baixo, a de quem olha para a ignição, fica no rodapé do meio desde 05/12/2026: TextoDaDicaDaChave)
+        void TelaDaChave(float u)
         {
             var e = Carro.Estado;
             bool ligado = Carro.MotorLigado;
             float cx = Screen.width / 2f, cy = Screen.height / 2f;
             var meio = EstilosDoHud.Rotulo(Mathf.RoundToInt(16 * u), FontStyle.Normal, TextAnchor.MiddleCenter);
-            if (_terceira)
-            {
-                if (!ligado) Sombra(new Rect(cx - 300 * u, Screen.height - 62 * u, 600 * u, 24 * u),
-                    Carro.moto ? "Para dar a partida, volte para a primeira pessoa (V)" : "Para dar a partida, volte para dentro do carro (V)", dica, new Color(0.95f, 0.85f, 0.55f));
-                return;
-            }
+            if (_terceira) return;
             if (_segurandoChave)
             {
                 Mostrador(u, cx, cy, e);
@@ -1604,24 +1933,9 @@ namespace ZombieCityCleaner.Player
                         : $"[Clique] Ligação direta ({SemAChave})") : "[Clique] Pegar a chave";
                 Sombra(new Rect(cx - 320 * u, cy + 14 * u, 640 * u, 26 * u), texto, meio, new Color(0.97f, 0.95f, 0.88f));
             }
-            else if (!ligado)
-            {
-                string onde = Carro.ondeFicaAIgnicao;
-                string texto = e == Carro.EstadoDoMotor.SemChave
-                    ? (TemAChave ? $"Olhe para a ignição, {onde}, e clique para pôr a chave"
-                                 : !Habilidades.Tem(Habilidade.LigacaoDireta) ? $"S{SemAChave.Substring(1)}: o carro só liga com a chave (a ligação direta é a ponta do Ladrão, K)"
-                                 : $"S{SemAChave.Substring(1)}: olhe para a ignição, {onde}, e clique para fazer a ligação direta")
-                    : Carro.LigacaoDireta ? "Olhe para a ignição e clique para tentar a ligação direta de novo"
-                    : "Olhe para a chave e clique nela para dar a partida";
-                // (26/11/2026, a pedido do Pedro: os textos cortados pela metade) a da Fat Boy ("... no tanque, atrás do
-                // velocímetro, e clique para fazer a ligação direta", 722u) não cabia nos 720u: quebrava, e a linha de cima saía
-                // cortada no alto. Agora 800u, como a linha de baixo, e a altura dela, subindo a partir do fundo de antes
-                // (altura − 38u, logo acima da linha dos comandos; em cima, até o aviso do meio da tela, não há nada)
-                float largura = Mathf.Min(800f * u, Screen.width - 32f * u);
-                _conteudoDoAviso.text = texto;
-                float alto = Mathf.Max(24f * u, dica.CalcHeight(_conteudoDoAviso, largura));
-                Sombra(new Rect(cx - largura / 2f, Screen.height - 38 * u - alto, largura, alto), texto, dica, new Color(0.95f, 0.85f, 0.55f));
-            }
+            // (26/11/2026, a pedido do Pedro: os textos cortados pela metade) a dica de baixo da Fat Boy ("... no tanque, atrás do
+            // velocímetro, e clique para fazer a ligação direta", 722u) não cabia nos 720u: agora ela quebra na largura livre do
+            // rodapé e sobe (ArrumarORodape)
         }
 
         static readonly Color Dourado = new Color(1f, 0.8f, 0.22f), Laranja = new Color(0.92f, 0.45f, 0.15f), Verde = new Color(0.35f, 0.85f, 0.4f);

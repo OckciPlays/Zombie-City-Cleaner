@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 using ZombieCityCleaner.Mundo;
@@ -146,6 +147,32 @@ namespace ZombieCityCleaner.World
         public override string Segurando(ArmaJogador quem) => PortasDoMundo.Instancia?.TextoDoSegurar(this, quem);
 
         public override bool ToqueUsa(ArmaJogador quem) => PortasDoMundo.Instancia != null && PortasDoMundo.Instancia.ToqueUsa(this, quem);
+
+        // ------------------------------------------------------------ a lista do E (04/12/2026, a etapa 2 do Docs/28)
+
+        /// <summary>Abrir, fechar, destrancar ou arrombar e, embaixo, barricar (<see cref="PortasDoMundo.OpcoesDoVao"/>).</summary>
+        public override void Opcoes(ArmaJogador quem, List<OpcaoDoE> lista)
+        {
+            var m = PortasDoMundo.Instancia;
+            if (m == null) return;
+            m.OpcoesDoVao(this, chave, false, Aberta, m.Trancada(this), PorDentro(quem.transform.position), m.TempoDeArrombar(this, quem), quem, lista);
+        }
+
+        public override void UsarOpcao(ArmaJogador quem, int id)
+        {
+            if (id == PortasDoMundo.OpcaoAbrir) Usar(quem);
+        }
+
+        public override void SeguradoOpcao(ArmaJogador quem, int id)
+        {
+            var m = PortasDoMundo.Instancia;
+            if (m == null) return;
+            if (id == PortasDoMundo.OpcaoArrombar && m.TempoDeArrombar(this, quem) > 0f) m.PedirArrombar(this, quem);
+            else if (id == PortasDoMundo.OpcaoPregar && PortasDoMundo.PodePregar(chave, quem)) m.PedirPregar(chave);
+        }
+
+        public override string SegurandoOpcao(ArmaJogador quem, int id) =>
+            id == PortasDoMundo.OpcaoPregar ? "Pregando as tábuas" : PortasDoMundo.Instancia?.TextoDoArrombar(this, quem);
 
         void OnDestroy() => PortasDoMundo.Instancia?.Esquecer(this);
     }

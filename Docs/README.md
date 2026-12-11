@@ -70,15 +70,16 @@ A referência técnica mais detalhada é o [`CLAUDE.md`](../CLAUDE.md) da raiz d
 | Espaço | pular |
 | Mouse | olhar |
 | Botão esquerdo | atirar (o rifle e a submetralhadora atiram com o botão apertado); com comida ou água na mão, comer ou beber; com a mão vazia, socar |
-| Botão direito | mirar (aproxima a câmera) |
+| Botão direito | mirar (aproxima a câmera); de mãos livres, o zoom ajuda a pôr a mira na gaveta ou na porta certa |
 | R | recarregar (a espingarda põe um cartucho por vez) |
-| Roda do mouse | passar pelos 3 atalhos (embaixo, no meio), vazios ou não |
-| 1, 2, 3 | escolher um atalho (um vazio deixa a mão vazia, com os punhos em guarda) |
+| Roda do mouse | andar pelas opções da lista do E (no controle, as setas esquerda e direita); montando uma construção, girar o fantasma |
+| 1, 2, 3 | escolher um atalho (um vazio deixa a mão vazia, com os punhos em guarda); a roda não troca mais a arma |
+| X | guardar as armas (as mãos livres); o X de novo volta à de antes |
 | G | largar o que está na mão (no chão, ou na mesa para onde a mira aponta) |
 | TAB | a mochila: arrastar para mover, para um atalho ou para fora (larga); segurando um item, R gira ele; clique mostra os detalhes; G larga o escolhido; arrastar o boneco gira ele. TAB, ESC ou o X fecham |
 | F1 | menu do desenvolvedor (só no Editor e nas builds de desenvolvimento): criar itens, contar, criar e matar zumbis |
 | F | lanterna |
-| E | olhando de perto: pegar uma coisa do chão, pegar ou guardar uma arma do painel do bunker, abrir ou fechar a porta do bunker, acender ou apagar a luz no interruptor |
+| E | usar a opção escolhida na lista do E. Cada coisa com interação por perto tem uma bolinha; a da mira (ou, sem nada na mira, a mais perto à frente) abre a lista dela, e a roda escolhe a opção. "E - …" é um toque; "Segure E - …" pede segurar, com a barra (revistar o corpo, barricar a porta, desmontar) |
 | ESC | menu (o mundo continua rodando, é online), com as opções: volume, limite de FPS e mostrar o FPS |
 
 Controle (gamepad) também funciona: as ações estão em `Assets/InputSystem_Actions.inputactions`.

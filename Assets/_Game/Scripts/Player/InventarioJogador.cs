@@ -52,8 +52,8 @@ namespace ZombieCityCleaner.Player
     ///   no inventário"; a alça, o coldre e o limite de armas saíram). As dos atalhos aparecem penduradas no corpo
     ///   (<see cref="EquipamentoNoCorpo.OQueVeste"/>);
     /// - a barra de atalhos: 3 lugares, cada um apontando para um item da mochila (o item continua nela). O do lugar
-    ///   escolhido fica na mão; um lugar vazio deixa a mão vazia (os punhos). A roda passa pelos 3, vazios ou não, 1, 2 e
-    ///   3 escolhem, G larga o da mão.
+    ///   escolhido fica na mão; um lugar vazio deixa a mão vazia (os punhos). 1, 2 e 3 escolhem (desde 04/12/2026, a roda
+    ///   só anda pela lista do E), o X guarda as armas, G larga o da mão.
     /// - a munição: caixas de até 60 balas (1 × 1), uma espécie por calibre (<see cref="Calibre"/>). A recarga tira as
     ///   balas delas (<see cref="BalasDe"/>, <see cref="Gastar"/>); a caixa vazia some. Pegar uma caixa completa primeiro as
     ///   do mesmo calibre que já estão na mochila; arrastar uma caixa em cima de outra do mesmo calibre junta as duas.
@@ -125,6 +125,12 @@ namespace ZombieCityCleaner.Player
         /// <summary>O item de um atalho (Nada, vazio).</summary>
         public Item this[int lugar] => Do(Atalho(lugar));
         public Item NaMao => Do(Atalho(Escolhido.Value));
+        /// <summary>
+        /// O item da mão que dá para usar agora (05/12/2026, a segunda revisão do Docs/29): com o pneu nas mãos, nenhum. A
+        /// arma do atalho continua no <see cref="NaMao"/> (é ela que volta quando o pneu sai), mas está guardada: a sinuca,
+        /// o carnear, o assar e o painel de armas conferem por aqui.
+        /// </summary>
+        public Item NaMaoParaUsar => CarregandoPneu ? Item.Nada : NaMao;
         /// <summary>O Id do item da mão (0, a mão vazia).</summary>
         public ushort IdNaMao => NaMao == Item.Nada ? (ushort)0 : Atalho(Escolhido.Value);
 
@@ -133,12 +139,14 @@ namespace ZombieCityCleaner.Player
         /// <summary>No dono: uma receita saiu, ou um item foi desmontado (o texto do aviso).</summary>
         public event Action<string> Feito;
 
-        // o raio de largar não vê o próprio jogador, os braços, os zumbis, os corpos e o Ignore Raycast
-        const int MascaraDoCenario = ~((1 << 2) | (1 << 16) | (1 << JogadorRede.CamadaBracos) | (1 << 7) | (1 << 8) | (1 << JogadorRede.CamadaJogador));
+        // o raio de largar não vê o próprio jogador, os braços, os zumbis, os corpos, o Ignore Raycast e o pneu que rola
+        internal const int MascaraDoCenario = ~((1 << 2) | (1 << 16) | (1 << JogadorRede.CamadaBracos) | (1 << 7) | (1 << 8) | (1 << JogadorRede.CamadaJogador)
+                                                | (1 << PneuRolando.Camada));
 
         ArmaJogador _arma;
         JogadorRede _rede;
         TelaDoInventario _tela;
+        TelaDoCapo _capo;
         float _pegouAte, _nomeAte;
         ushort _proximoId = 1, _consumindo, _voltarPara;
         // as balas que o dono já gastou e o anfitrião ainda não tirou das caixas (até a mochila mudar, ou 1,5 s)
@@ -152,6 +160,7 @@ namespace ZombieCityCleaner.Player
             _arma = GetComponent<ArmaJogador>();
             _rede = GetComponent<JogadorRede>();
             _tela = GetComponent<TelaDoInventario>();
+            _capo = GetComponent<TelaDoCapo>();
             Mochila.OnListChanged += AoMudarMochila;
             _atalhos.OnValueChanged += AoMudarAtalhos;
             Escolhido.OnValueChanged += AoMudarEscolhido;
@@ -185,7 +194,12 @@ namespace ZombieCityCleaner.Player
         }
 
         void AoMudarEquipamento(Item antes, Item depois) => Mudou?.Invoke();
-        void AoMudarPneu(byte antes, byte depois) => Mudou?.Invoke();
+        void AoMudarPneu(byte antes, byte depois)
+        {
+            // (05/12/2026, Docs/29) o corpo troca para o controlador das mãos livres (e volta para o da arma)
+            if (_rede != null && (antes == SemPneu) != (depois == SemPneu)) _rede.AtualizarControladorDoCorpo();
+            Mudou?.Invoke();
+        }
 
         static ushort Ler(long atalhos, int lugar) => (ushort)((atalhos >> (16 * lugar)) & 0xFFFF);
         static long Gravar(long atalhos, int lugar, ushort id) => (atalhos & ~(0xFFFFL << (16 * lugar))) | ((long)id << (16 * lugar));
@@ -294,18 +308,23 @@ namespace ZombieCityCleaner.Player
                 motivo = $"{TelaDoInventario.Maiuscula(Itens.NomeComArtigo(item))} saiu do jogo";
                 return false;
             }
+            // (05/12/2026, a pedido do Pedro: Docs/29) todo pneu vai para as mãos, nunca para a mochila: "todo o pneu que vamos
+            // pegar, eles devem ficar nas mãos e não no inventário"
+            if (item == Item.Pneu)
+            {
+                if (!CarregandoPneu) return true;
+                motivo = "Você já carrega um pneu nas mãos";
+                return false;
+            }
             // a pilha completa primeiro as do mesmo item (a caixa de munição, as do mesmo calibre)
             if (Itens.EmPilha(item) && FaltaNasPilhas(item) > 0) return true;
             if (TemEspaco(item)) return true;
-            // o pneu que não cabe vai para as mãos (pesado)
-            if (item == Item.Pneu && !CarregandoPneu) return true;
-            motivo = item == Item.Pneu ? "Você já carrega um pneu nas mãos"
-                : $"Sem espaço {(mochila ? "na mochila" : "nos bolsos")} para {Itens.NomeComArtigo(item)}";
+            motivo = $"Sem espaço {(mochila ? "na mochila" : "nos bolsos")} para {Itens.NomeComArtigo(item)}";
             return false;
         }
 
-        /// <summary>O pneu vai para as mãos (não cabe na mochila e as mãos estão livres).</summary>
-        public bool PneuVaiParaAsMaos => !TemEspaco(Item.Pneu) && !CarregandoPneu;
+        /// <summary>O pneu vai para as mãos (as mãos estão livres; desde 05/12/2026, todo pneu vai para elas).</summary>
+        public bool PneuVaiParaAsMaos => !CarregandoPneu;
 
         /// <summary>
         /// A dica de pegar o item ("[E] Pegar a lata de comida", "[E] Pegar a caixa de 9mm (24 balas)"), ou o motivo de não
@@ -316,7 +335,7 @@ namespace ZombieCityCleaner.Player
             if (!PodeReceber(item, out var motivo)) return motivo;
             if (Itens.EhMochila(item) && MochilaVestida.Value != Item.Nada)
                 return $"[E] Trocar a sua {Itens.Nome(MochilaVestida.Value)} pela {Itens.Nome(item)}";
-            if (item == Item.Pneu && PneuVaiParaAsMaos) return $"[E] Carregar o pneu{(qtd >= 0 ? $" ({qtd}%)" : "")} nas mãos (pesado)";
+            if (item == Item.Pneu) return $"[E] Carregar o pneu{(qtd >= 0 ? $" ({qtd}%)" : "")}";   // (sempre nas mãos, 05/12/2026)
             string balas = qtd < 0 ? "" : Itens.EhMunicao(item) ? $" ({qtd} {(qtd == 1 ? "bala" : "balas")})"
                 : Itens.EmPilha(item) ? (qtd > 1 ? $" ({qtd})" : "")
                 : Itens.EhArma(item) ? $" ({qtd}/{Itens.QuantidadePadrao(item)})" : Itens.ComEstado(item) ? $" ({qtd}%)" : "";
@@ -347,12 +366,13 @@ namespace ZombieCityCleaner.Player
             return n;
         }
 
-        /// <summary>Quantos deste item há na mochila (somando as pilhas).</summary>
+        /// <summary>Quantos deste item há na mochila (somando as pilhas; o pneu conta também o das mãos, 05/12/2026).</summary>
         public int Quantos(Item item)
         {
             int n = 0;
             foreach (var it in Mochila)
                 if (it.item == item) n += Itens.Quantos(item, it.qtd);
+            if (item == Item.Pneu && CarregandoPneu) n++;
             return n;
         }
 
@@ -371,7 +391,9 @@ namespace ZombieCityCleaner.Player
             else if (r.oficina && !Bancada.PertoDaOficina(transform.position)) falta = "Precisa da mesa de oficina (no bunker)";
             else if (r.bancada && !mesaJaConferida && !Bancada.Perto(transform.position)) falta = "Precisa de uma mesa de oficina perto";
             // (18/11/2026, a etapa 2 da fogueira: o assar é na própria fogueira, no espeto, e não mais pela fabricação)
-            else if (r.fogo) falta = "Asse na própria fogueira: com ele na mão, clique no fogo (precisa de um espeto)";
+            // (05/12/2026, a etapa 2 do Docs/28: "tudo pelo E") o clique com a carne na mão agora come: o assar é a opção da
+            // fogueira na lista do E
+            else if (r.fogo) falta = "Asse na própria fogueira: com ele na mão, escolha \"Assar no espeto\" na lista do E dela (precisa de um espeto)";
             else if (r.ferramenta != Item.Nada && Quantos(r.ferramenta) == 0) falta = $"Precisa ter {Itens.NomeComArtigo(r.ferramenta)} na mochila";
             else
             {
@@ -475,13 +497,14 @@ namespace ZombieCityCleaner.Player
             if (qtd < 0) qtd = Itens.QuantidadePadrao(item);
             if (Itens.EmPilha(item)) return ReceberEmPilha(item, Itens.Quantos(item, qtd), cores) == 0;
             if (!Itens.NoJogo(item)) return false;
-            if (!Espaco(item, out int x, out int y, out bool girado))
+            // (05/12/2026, Docs/29) o pneu vai sempre para as mãos (com elas ocupadas, não entra: fica onde estava, ou no chão)
+            if (item == Item.Pneu)
             {
-                // o pneu que não cabe vai para as mãos, se elas estão livres
-                if (item != Item.Pneu || PneuNasMaos.Value != SemPneu) return false;
+                if (PneuNasMaos.Value != SemPneu) return false;
                 PneuNasMaos.Value = (byte)Mathf.Clamp(qtd, 0, 100);
                 return true;
             }
+            if (!Espaco(item, out int x, out int y, out bool girado)) return false;
             Mochila.Add(new ItemNaMochila { id = NovoId(), item = item, x = (byte)x, y = (byte)y, girado = girado, qtd = (ushort)qtd,
                                             desgaste = (byte)Mathf.Clamp(desgaste, 0, 100), cores = cores });
             return true;
@@ -580,9 +603,15 @@ namespace ZombieCityCleaner.Player
             if (IsServer) Entregar(item, n);
         }
 
-        // só no anfitrião: tira n do item, das pilhas menores primeiro (sobram as cheias)
+        // só no anfitrião: tira n do item, das pilhas menores primeiro (sobram as cheias). O pneu (05/12/2026) sai primeiro
+        // das mãos, onde ele fica agora (o da mochila, só de um save antigo que não foi convertido)
         void TirarQuantos(Item item, int n)
         {
+            if (item == Item.Pneu && n > 0 && PneuNasMaos.Value != SemPneu)
+            {
+                PneuNasMaos.Value = SemPneu;
+                n--;
+            }
             while (n > 0)
             {
                 int k = -1;
@@ -791,6 +820,10 @@ namespace ZombieCityCleaner.Player
             if (Itens.EhPeixeCru(item) && Random.value < VidaJogador.ChanceDoPeixeCru) GetComponent<VidaJogador>().EnjoarDoPeixeCru();
             // a carne de caça crua (12/11/2026, a fauna): a mesma chance
             else if ((item == Item.CarneCrua || item == Item.CarneDeUrso) && Random.value < VidaJogador.ChanceDoPeixeCru) GetComponent<VidaJogador>().EnjoarDaCarneCrua();
+            // os cogumelos do mato e a amanita (06/12/2026, o Docs/31-A-Vegetacao-Nova.md): 15% e 80% (o teste do F1 tira o
+            // sorteio); o mirtilo é comida comum
+            else if (VidaJogador.ChanceDeCairMal(item) > 0f && (VidaJogador.CogumeloSempreFazMal || Random.value < VidaJogador.ChanceDeCairMal(item)))
+                GetComponent<VidaJogador>().EnjoarDoCogumelo(item);
         }
 
         [Rpc(SendTo.Server)]
@@ -1030,7 +1063,7 @@ namespace ZombieCityCleaner.Player
         public void PorNoAtalho(int lugar, ushort id)
         {
             // a munição e as peças do motor não vão na mão (a recarga tira a munição direto da mochila; as peças vão no capô)
-            if (lugar < 0 || lugar >= Atalhos || !Itens.VaiNaMao(Do(id)) || _arma.Usando) return;
+            if (lugar < 0 || lugar >= Atalhos || !Itens.VaiNaMao(Do(id)) || _arma.Usando || _arma.MachadoPreso) return;
             long a = _atalhos.Value;
             for (int i = 0; i < Atalhos; i++)
                 if (Ler(a, i) == id) a = Gravar(a, i, 0);
@@ -1039,29 +1072,96 @@ namespace ZombieCityCleaner.Player
 
         public void TirarDoAtalho(int lugar)
         {
-            if (lugar >= 0 && lugar < Atalhos && !_arma.Usando) _atalhos.Value = Gravar(_atalhos.Value, lugar, 0);
+            if (lugar >= 0 && lugar < Atalhos && !_arma.Usando && !_arma.MachadoPreso) _atalhos.Value = Gravar(_atalhos.Value, lugar, 0);
         }
 
         public void TrocarAtalhos(int de, int para)
         {
-            if (de == para || de < 0 || para < 0 || de >= Atalhos || para >= Atalhos || _arma.Usando) return;
+            if (de == para || de < 0 || para < 0 || de >= Atalhos || para >= Atalhos || _arma.Usando || _arma.MachadoPreso) return;
             long a = _atalhos.Value;
             ushort x = Ler(a, de), y = Ler(a, para);
             _atalhos.Value = Gravar(Gravar(a, de, y), para, x);
         }
 
-        /// <summary>Larga o pneu das mãos no chão à frente (G).</summary>
+        /// <summary>
+        /// Larga o pneu das mãos aos pés, logo na frente (G; e as teclas 1, 2 e 3, que largam e sacam). Desde 05/12/2026 (a
+        /// decisão do Pedro, Docs/29: "Aos pés é o normal"), não vai mais para onde a mira aponta.
+        /// </summary>
         public void LargarPneu()
         {
             if (!CarregandoPneu) return;
-            LargarPneuRpc(PontoParaLargar(_rede.Olho), transform.eulerAngles.y + Random.Range(-50f, 50f));
+            // (a revisão de 05/12/2026) nadando, não: o raio não acha o fundo, e o pneu ficava boiando no meio da água
+            if (Nadando)
+            {
+                AvisoLocal("Saia da água para largar o pneu");
+                return;
+            }
+            LargarPneuRpc(PontoNaFrenteDosPes(), transform.eulerAngles.y + Random.Range(-50f, 50f));
             Efeitos.Som(Efeitos.Largar, transform.position + Vector3.up * 0.8f, 0.7f, false);
         }
+
+        /// <summary>
+        /// Só no anfitrião (05/12/2026, a decisão do Pedro, Docs/29): um golpe forte (o Brutamonte, a queda, o osso quebrado,
+        /// cair ferido, desmaiar) derruba o pneu das mãos, e ele sai rolando sozinho para longe de quem bateu
+        /// (<paramref name="de"/>), até tombar e ficar no chão.
+        /// </summary>
+        public void DerrubarPneu(Vector3 de)
+        {
+            SoltarOMachadoPreso();   // (05/12/2026, Docs/30: o mesmo golpe forte faz largar o cabo do machado preso)
+            if (!IsServer || !IsSpawned || PneuNasMaos.Value == SemPneu) return;
+            // (a revisão) nadando, ele continua nas mãos: rolando na água, ia para o fundo
+            if (Nadando) return;
+            var rumo = transform.position - de;
+            rumo.y = 0f;
+            rumo = rumo.sqrMagnitude > 0.04f ? rumo.normalized : transform.forward;
+            // (a revisão) de onde o pneu está nas mãos agora (agachado, mais baixo) e, para trás, já de trás do corpo
+            var noCorpo = PneuNoCorpo;
+            Vector3? nasMaos = noCorpo != null && noCorpo.gameObject.activeInHierarchy ? noCorpo.bounds.center : (Vector3?)null;
+            var origem = PneuRolando.Origem(transform, nasMaos, ref rumo);
+            if (!TirarPneuDasMaos(out int estado)) return;
+            // sem a malha (não devia acontecer), ele só cai aos pés
+            if (MalhaDoPneu(out _, out _)) PneuRolandoRpc(origem, rumo, (byte)estado, Random.Range(-1f, 1f), PneuRolando.ProximoNumero());
+            else ItensNoMundo.Instancia?.Criar(Item.Pneu, PontoAosPes(0), transform.eulerAngles.y, estado);
+        }
+
+        static bool MalhaDoPneu(out Mesh malha, out Material material)
+        {
+            var mundo = ItensNoMundo.Instancia;
+            int pc = Itens.IndiceDaPeca(Item.Pneu);
+            malha = mundo != null && mundo.malhasDePeca != null && pc >= 0 && pc < mundo.malhasDePeca.Length ? mundo.malhasDePeca[pc] : null;
+            material = mundo != null ? mundo.material : null;
+            return malha != null;
+        }
+
+        // em todas as máquinas: o pneu derrubado rola (cada uma faz a sua física; a do anfitrião é a que vale: quando ele para,
+        // vira o pneu do chão, e as outras somem)
+        [Rpc(SendTo.ClientsAndHost)]
+        void PneuRolandoRpc(Vector3 origem, Vector3 rumo, byte estado, float torto, ushort numero)
+        {
+            if (!MalhaDoPneu(out var malha, out var material))
+            {
+                if (IsServer) ItensNoMundo.Instancia?.Criar(Item.Pneu, PontoAosPes(0), transform.eulerAngles.y, estado);
+                return;
+            }
+            PneuRolando.Soltar(malha, material, origem, rumo, torto, IsServer, estado, numero, transform,
+                IsServer ? n => { if (this != null && IsSpawned) PneuParouRpc(n); } : (Action<ushort>)null);
+            Efeitos.Som(Efeitos.Largar, origem, 0.8f, true);
+        }
+
+        // nas outras máquinas: o pneu do anfitrião parou e virou o pneu do chão (o daqui some)
+        [Rpc(SendTo.NotServer)]
+        void PneuParouRpc(ushort numero) => PneuRolando.Sumir(numero);
 
         /// <summary>Larga o item: no tampo para onde a mira aponta, se estiver perto, senão no chão à frente.</summary>
         public void Largar(ushort id)
         {
             if (Do(id) == Item.Nada || (_arma.Usando && id == IdNaMao)) return;
+            // (05/12/2026, Docs/30) o machado preso na madeira: o G larga o cabo, e ele fica cravado
+            if (_arma.MachadoPreso && id == IdNaMao)
+            {
+                _arma.SoltarDoCabo();
+                return;
+            }
             if (Itens.EhArma(Do(id))) GuardarPente(id, _arma.MunicaoDe(id, Do(id)));   // a arma leva o pente para o chão
             LargarRpc(id, PontoParaLargar(_rede.Olho), transform.eulerAngles.y + Random.Range(-50f, 50f));
             Efeitos.Som(Efeitos.Largar, transform.position + Vector3.up * 0.8f, 0.5f, false);
@@ -1516,7 +1616,15 @@ namespace ZombieCityCleaner.Player
             if (!IsSpawned || !IsOwner || MenuOnline.Bot || !MenuOnline.Controla) return;
             if (_arma.Usando || _arma.Montando || Tratando) return;   // comendo, bebendo, montando ou tratando: nem troca nem larga
             var teclado = Keyboard.current;
-            var mouse = Mouse.current;
+            // (05/12/2026, Docs/30) o machado preso na madeira: nem troca nem guarda (1, 2, 3, X e R); o G larga o cabo
+            if (_arma.MachadoPreso)
+            {
+                if (teclado != null && !teclado.ctrlKey.isPressed && teclado.gKey.wasPressedThisFrame) _arma.SoltarDoCabo();
+                else if (teclado != null && !teclado.ctrlKey.isPressed && (teclado.digit1Key.wasPressedThisFrame || teclado.digit2Key.wasPressedThisFrame
+                         || teclado.digit3Key.wasPressedThisFrame || teclado.xKey.wasPressedThisFrame))
+                    AvisoLocal("O machado está preso na madeira: clique para puxar (ou G para largar o cabo)");
+                return;
+            }
             int escolher = -1;
             if (teclado != null && !teclado.ctrlKey.isPressed)   // (Ctrl+número troca de lugar no veículo, 16/11/2026)
             {
@@ -1524,11 +1632,8 @@ namespace ZombieCityCleaner.Player
                 else if (teclado.digit2Key.wasPressedThisFrame) escolher = 1;
                 else if (teclado.digit3Key.wasPressedThisFrame) escolher = 2;
             }
-            if (mouse != null)
-            {
-                float roda = mouse.scroll.ReadValue().y;
-                if (roda != 0f) escolher = Proximo(roda < 0f ? 1 : -1);
-            }
+            // (04/12/2026, a decisão do Pedro na etapa 2 do Docs/28) a roda do mouse só anda pelas opções do E
+            // (ArmaJogador.ListaDoE.cs); a arma troca pelas teclas 1, 2 e 3 (e o X)
             // o X (23/11/2026): guarda as armas (as mãos livres, os atalhos como estavam); o X de novo volta à de antes
             if (teclado != null && !teclado.ctrlKey.isPressed && teclado.xKey.wasPressedThisFrame)
             {
@@ -1539,6 +1644,9 @@ namespace ZombieCityCleaner.Player
                 }
                 else escolher = _antesDeGuardar;
             }
+            // (05/12/2026, a decisão do Pedro, Docs/29) com o pneu nas mãos, as teclas 1, 2 e 3 largam o pneu aos pés e sacam a
+            // arma do atalho (a mesma que já estava escolhida também: ela volta quando o pneu sai)
+            if (escolher >= 0 && escolher < Atalhos && CarregandoPneu && !(_rede.Passageiro != null && _rede.Passageiro.NoCarro)) LargarPneu();
             if (escolher >= 0 && escolher != Escolhido.Value) Escolhido.Value = (byte)escolher;
             // dentro do carro, não larga nada; com o pneu nas mãos, G larga o pneu
             if (teclado != null && teclado.gKey.wasPressedThisFrame && !(_rede.Passageiro != null && _rede.Passageiro.NoCarro))
@@ -1571,9 +1679,28 @@ namespace ZombieCityCleaner.Player
             if (_pneuNoCorpo.activeSelf != carrega)
             {
                 _pneuNoCorpo.SetActive(carrega);
-                if (_rede.Passageiro == null || !_rede.Passageiro.NoCarro) _rede.EsconderNaMao(carrega);
+                // (a revisão de 05/12/2026) a mão volta só se ninguém mais a esconde: o carro, o caiaque e o nado cuidam dela
+                // (o NadoNoCorpo.Saiu mostra a mão ao sair da água)
+                bool sentado = (_rede.Passageiro != null && _rede.Passageiro.NoCarro) || PassageiroDoCaiaque.Sentado(this);
+                if (carrega) { if (!sentado) _rede.EsconderNaMao(true); }
+                else if (!sentado && !Nadando) _rede.EsconderNaMao(false);
             }
+            // (a segunda revisão de 05/12/2026) refazer a aparência (trocar de roupa, o capacete) mostrava a mão de novo, com
+            // a arma atravessando o pneu: com ele nas mãos, ela volta a se esconder
+            else if (carrega && !_rede.NaMaoEscondida && !PassageiroDoCaiaque.Sentado(this)) _rede.EsconderNaMao(true);
             if (_pneuNoOlho != null && _pneuNoOlho.activeSelf != carrega) _pneuNoOlho.SetActive(carrega);
+        }
+
+        NadoNoCorpo _nado;
+
+        /// <summary>O corpo está na água, nadando (em todas as cópias: o <see cref="NadoNoCorpo"/> roda em cada uma).</summary>
+        bool Nadando
+        {
+            get
+            {
+                if (_nado == null) _nado = GetComponent<NadoNoCorpo>();
+                return _nado != null && _nado.NaAgua;
+            }
         }
 
         bool CriarPneus()
@@ -1618,15 +1745,18 @@ namespace ZombieCityCleaner.Player
             return go;
         }
 
-        // o próximo atalho naquele sentido, vazio ou não (um vazio deixa a mão vazia)
-        int Proximo(int sentido) => ((Escolhido.Value + sentido) % Atalhos + Atalhos) % Atalhos;
-
         // olhando para um tampo perto (uma mesa, um balcão, o chão logo ali): ali mesmo. Senão, no chão à frente, sem
         // atravessar a parede
         Vector3 PontoParaLargar(Transform cam)
         {
             if (Physics.Raycast(cam.position, cam.forward, out var acerto, 2.2f, MascaraDoCenario, QueryTriggerInteraction.Ignore) && acerto.normal.y > 0.7f)
                 return acerto.point;
+            return PontoNaFrenteDosPes();
+        }
+
+        // no chão, logo na frente dos pés (a 0,6 m; colado numa parede, antes dela)
+        Vector3 PontoNaFrenteDosPes()
+        {
             Vector3 peito = transform.position + Vector3.up;
             float d = Physics.Raycast(peito, transform.forward, out var parede, 0.85f, MascaraDoCenario, QueryTriggerInteraction.Ignore)
                 ? Mathf.Max(0f, parede.distance - 0.25f) : 0.6f;
@@ -1676,10 +1806,27 @@ namespace ZombieCityCleaner.Player
             return m >= 0 && fotos != null && m < fotos.Length ? fotos[m] : null;
         }
 
+        // a barra aparece: no jogo, sem a tela do inventário (ela fica lá dentro) e, desde 05/12/2026 (os textos sobrepostos), sem
+        // a tela do capô (a caixa das instruções dela, embaixo, ficava por cima dos quadrados)
+        bool BarraNaTela => IsSpawned && IsOwner && !MenuOnline.Aberto && !MenuOnline.Cinema && !ModoVideo.Ligado && !GravacaoNoMundo.SemHud
+                            && !(_tela != null && _tela.Aberta) && !(_capo != null && _capo.Aberta);
+
+        /// <summary>
+        /// (05/12/2026, os textos sobrepostos) o alto do que a barra de atalhos ocupa embaixo, no meio: a barra, o lugar da linha
+        /// do nome do que está na mão logo acima dela e, quando há, o aviso (a arma quebrou); <see cref="Screen.height"/> sem a
+        /// barra. O que se escreve embaixo, no meio (as instruções do veículo), sobe para cima disto.
+        /// </summary>
+        public float TopoDaBarra(float u)
+        {
+            if (!BarraNaTela) return Screen.height;
+            bool aviso = _avisoNoHud != null && Time.time < _avisoNoHudAte;
+            return Screen.height - (aviso ? 132f : 102f) * u;   // (a barra: 56u + 16u do fundo; o nome, 30u acima; o aviso, 60u)
+        }
+
         // a barra de atalhos, embaixo, no meio (com a tela do inventário aberta, ela fica lá dentro)
         void OnGUI()
         {
-            if (!IsSpawned || !IsOwner || MenuOnline.Aberto || MenuOnline.Cinema || ModoVideo.Ligado || GravacaoNoMundo.SemHud || (_tela != null && _tela.Aberta)) return;
+            if (!BarraNaTela) return;
             float u = Screen.height / 720f;
             float w = 112 * u, h = 56 * u, vao = 8 * u;
             float x0 = (Screen.width - (w * Atalhos + vao * (Atalhos - 1))) / 2f, y = Screen.height - h - 16 * u;

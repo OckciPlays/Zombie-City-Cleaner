@@ -254,21 +254,28 @@ namespace ZombieCityCleaner.Fauna
     {
         public Bicho bicho;
 
-        bool TemFaca(Player.ArmaJogador quem) => quem != null && quem.NaMao == Loot.Item.Faca;
+        /// <summary>O id da opção de carnear (sem a faca na mão, a linha do porquê é -1: não faz nada).</summary>
+        public const int Carnear = 0;
+
+        // (05/12/2026, a segunda revisão do Docs/29) com o pneu nas mãos, a faca está guardada
+        bool TemFaca(Player.ArmaJogador quem) => quem != null && !quem.MaosOcupadas && quem.NaMao == Loot.Item.Faca;
+
+        bool Carneavel => bicho != null && bicho.Morto && !bicho.Carneado;
 
         public override string Dica(Player.ArmaJogador quem)
         {
-            if (bicho == null || !bicho.Morto || bicho.Carneado) return null;
-            string nome = bicho.Dados.NomeDaVariante(bicho.Variante);
-            return TemFaca(quem) ? $"[Segure E] Carnear {nome}" : $"{Primeira(nome)} morto (com a faca na mão: carnear)";
+            if (!Carneavel) return null;
+            Textos();
+            return TemFaca(quem) ? _dicaDeCarnear : _semFaca;
         }
 
         static string Primeira(string s) => string.IsNullOrEmpty(s) ? s : char.ToUpper(s[0]) + s.Substring(1);
 
         public override void Usar(Player.ArmaJogador quem) { }
 
-        public override float Segurar(Player.ArmaJogador quem) =>
-            bicho != null && bicho.Morto && !bicho.Carneado && TemFaca(quem) ? bicho.Dados.segundosParaCarnear * (bicho.Variante == Variante.Filhote ? 0.6f : 1f) : 0f;
+        public override float Segurar(Player.ArmaJogador quem) => Carneavel && TemFaca(quem) ? Segundos : 0f;
+
+        float Segundos => bicho.Dados.segundosParaCarnear * (bicho.Variante == Variante.Filhote ? 0.6f : 1f);
 
         public override string Segurando(Player.ArmaJogador quem) => "Carneando";
 
@@ -277,5 +284,54 @@ namespace ZombieCityCleaner.Fauna
             if (bicho == null || quem == null || quem.rede == null) return;
             quem.rede.PedirCarnear(bicho);
         }
+
+        // ------------------------------------------------------------------ a lista do E (04/12/2026, a etapa 2 do Docs/28)
+
+        // os textos pelo bicho ("Carnear o veado macho", "Águia-careca fêmea morta (com a faca na mão: carnear)"), feitos de
+        // novo só quando a espécie ou a variante mudam (o bicho volta do pool como outro). Antes, sem o artigo, e a fêmea
+        // da águia e da cascavel saía "morto"
+        DadosDaEspecie _dadosFeitos;
+        Variante _varianteFeita;
+        string _carnear, _dicaDeCarnear, _semFaca;
+
+        void Textos()
+        {
+            if (_carnear != null && _dadosFeitos == bicho.Dados && _varianteFeita == bicho.Variante) return;
+            _dadosFeitos = bicho.Dados;
+            _varianteFeita = bicho.Variante;
+            string nome = bicho.Dados.NomeDaVariante(bicho.Variante);
+            // o filhote é sempre "o filhote de..."; os outros, com o artigo da espécie ("a águia", "o veado")
+            bool feminino = bicho.Variante != Variante.Filhote && bicho.Dados.comArtigo != null && bicho.Dados.comArtigo.StartsWith("a ");
+            _carnear = (feminino ? "Carnear a " : "Carnear o ") + nome;
+            _dicaDeCarnear = "[Segure E] " + _carnear;
+            _semFaca = Primeira(nome) + (feminino ? " morta" : " morto") + " (com a faca na mão: carnear)";
+        }
+
+        /// <summary>Uma linha: com a faca na mão, "Carnear o veado" segurando (o tempo pela espécie); sem ela, o porquê.</summary>
+        public override void Opcoes(Player.ArmaJogador quem, System.Collections.Generic.List<Player.OpcaoDoE> lista)
+        {
+            if (!Carneavel) return;
+            Textos();
+            if (TemFaca(quem))
+                lista.Add(new Player.OpcaoDoE { texto = _carnear, segurar = Segundos, dono = this, id = Carnear });
+            else
+                lista.Add(new Player.OpcaoDoE
+                {
+                    texto = quem != null && quem.MaosOcupadas && quem.NaMao == Loot.Item.Faca ? "Largue o pneu (G) para carnear" : _semFaca,
+                    pronto = true, dono = this, id = -1,
+                });
+        }
+
+        public override void UsarOpcao(Player.ArmaJogador quem, int id) { }
+
+        public override void SeguradoOpcao(Player.ArmaJogador quem, int id)
+        {
+            if (id == Carnear) Segurado(quem);
+        }
+
+        public override string SegurandoOpcao(Player.ArmaJogador quem, int id) => Segurando(quem);
+
+        // as partes da carcaça são uma bolinha só (a do bicho)
+        public override UnityEngine.Object Grupo => bicho != null ? bicho : this;
     }
 }

@@ -23,14 +23,15 @@ namespace ZombieCityCleaner.Loot
 
     /// <summary>
     /// O assar na fogueira (18/11/2026, a etapa 2 da fogueira, a pedido: "poder assar os peixes/carne/latas na fogueira direto
-    /// com um espeto ou uma panela", no lugar da fabricação). Com o peixe cru, a carne crua ou uma lata na mão, o clique na
-    /// fogueira acesa põe a comida no fogo: o peixe e a carne num espeto (até 3, em volta do fogo, fincados no chão), a lata
-    /// na panela (1, em cima da lenha). O espeto e a panela saem da mochila e voltam quando a comida sai. Cada um pega fogo
-    /// só com a fogueira acesa: o peixe fica pronto em 45 s, a carne em 60 s, a lata em 30 s, e esquecido, queima (1 min
-    /// depois; a lata, 1,5 min). O E na comida tira: crua, ela volta; pronta, o peixe vira os filés assados (pelo tamanho,
-    /// como era a receita) e a carne, a assada; a lata quente se come ali mesmo, e acalma a cabeça; queimada, se perde (e o
-    /// espeto queima junto; a panela fica). Dá para assar sentado. A lista vai pela rede (o anfitrião conta o fogo, a cada
-    /// segundo), e cada cópia monta os espetos e a panela; nada disso vai no save (a comida no fogo some ao sair).
+    /// com um espeto ou uma panela", no lugar da fabricação). Com o peixe cru, a carne crua ou uma lata na mão, o E na
+    /// fogueira acesa (a opção de assar da lista, desde 04/12/2026; antes, o clique) põe a comida no fogo: o peixe e a carne
+    /// num espeto (até 3, em volta do fogo, fincados no chão), a lata na panela (1, em cima da lenha). O espeto e a panela
+    /// saem da mochila e voltam quando a comida sai. Cada um pega fogo só com a fogueira acesa: o peixe fica pronto em 45 s,
+    /// a carne em 60 s, a lata em 30 s, e esquecido, queima (1 min depois; a lata, 1,5 min). O E na comida tira: crua, ela
+    /// volta; pronta, o peixe vira os filés assados (pelo tamanho, como era a receita) e a carne, a assada; a lata quente se
+    /// come ali mesmo, e acalma a cabeça; queimada, se perde (e o espeto queima junto; a panela fica). Dá para assar sentado.
+    /// A lista vai pela rede (o anfitrião conta o fogo, a cada segundo), e cada cópia monta os espetos e a panela; nada disso
+    /// vai no save (a comida no fogo some ao sair).
     /// </summary>
     public partial class ConstrucoesNoMundo
     {
@@ -44,6 +45,8 @@ namespace ZombieCityCleaner.Loot
         readonly Dictionary<int, GameObject> _assandoObjetos = new Dictionary<int, GameObject>();
         readonly HashSet<int> _assandoVistos = new HashSet<int>();
         readonly List<int> _assandoSobrando = new List<int>();
+        // a mira de cada comida no fogo (pela chave da fogueira e do lugar), para a lista do E da fogueira (04/12/2026)
+        readonly Dictionary<int, ComidaNoFogo> _comidasNaMira = new Dictionary<int, ComidaNoFogo>();
         MaterialPropertyBlock _tinta;
 
         static int Chave(ushort fogueira, int lugar) => fogueira * 8 + lugar;
@@ -99,6 +102,7 @@ namespace ZombieCityCleaner.Loot
             _assando.OnListChanged -= AoMudarAssando;
             foreach (var o in _assandoObjetos.Values) if (o != null) Destroy(o);
             _assandoObjetos.Clear();
+            _comidasNaMira.Clear();
         }
 
         void AoMudarAssando(NetworkListEvent<Assando> e) => AtualizarAssando();
@@ -148,7 +152,7 @@ namespace ZombieCityCleaner.Loot
 
         // ------------------------------------------------------------------ pôr e tirar (o anfitrião confere)
 
-        /// <summary>Põe no fogo a comida da mão (o clique na fogueira).</summary>
+        /// <summary>Põe no fogo a comida da mão (a opção de assar da fogueira, que era o clique).</summary>
         public void PedirAssar(ushort fogueira) => AssarRpc(fogueira);
 
         /// <summary>Tira do fogo o que está no lugar (o E na comida).</summary>
@@ -165,6 +169,11 @@ namespace ZombieCityCleaner.Loot
             if (!Acesa(c))
             {
                 inv.AvisarDono("Acenda a fogueira antes de assar");
+                return;
+            }
+            if (inv.CarregandoPneu)
+            {
+                inv.AvisarDono("Largue o pneu (G) para assar");
                 return;
             }
             Item comida = inv.NaMao;
@@ -269,6 +278,7 @@ namespace ZombieCityCleaner.Loot
             {
                 if (_assandoObjetos[chave] != null) Destroy(_assandoObjetos[chave]);
                 _assandoObjetos.Remove(chave);
+                _comidasNaMira.Remove(chave);
             }
         }
 
@@ -375,6 +385,7 @@ namespace ZombieCityCleaner.Loot
             mira.mundo = this;
             mira.fogueira = a.fogueira;
             mira.lugar = a.lugar;
+            _comidasNaMira[Chave(a.fogueira, a.lugar)] = mira;
             return raiz;
         }
 
@@ -394,16 +405,45 @@ namespace ZombieCityCleaner.Loot
             r.SetPropertyBlock(_tinta);
         }
 
-        /// <summary>A dica da fogueira com comida na mão (null: não é comida que assa).</summary>
-        public string DicaDeAssar(Construcao c, ArmaJogador quem)
+        /// <summary>
+        /// A opção de assar na lista do E da fogueira, com a comida que assa na mão (04/12/2026, a etapa 2 do Docs/28: antes, o
+        /// clique): "Assar no espeto (45 s)", "Esquentar na panela (30 s)" ou o porquê (a fogueira apagada, sem o espeto ou a
+        /// panela, os lugares ocupados). No porquê, o E pede assim mesmo, como o clique de antes: o anfitrião diz o que falta.
+        /// Falso sem a comida que assa na mão (quem chama põe a opção na lista: a de assar primeiro, o porquê depois da lenha).
+        /// </summary>
+        internal bool OpcaoDeAssar(Construcao c, ConstrucaoNaMira dono, ArmaJogador quem, out OpcaoDoE opcao)
         {
+            opcao = default;
             var inv = quem.Inventario;
-            if (inv == null || !Assavel(inv.NaMao)) return null;
-            if (!Acesa(c)) return "Acenda a fogueira para assar";
-            int lugar = LugarParaAssar(c.id, inv.NaMao, inv, out string porque);
-            if (lugar < 0) return porque;
-            return lugar == LugarDaPanela ? $"[clique] Esquentar na panela ({Pronto(inv.NaMao):0} s)"
-                : $"[clique] Assar no espeto ({Pronto(inv.NaMao):0} s)";
+            // (05/12/2026, a segunda revisão do Docs/29) com o pneu nas mãos, a comida está guardada
+            if (inv == null || inv.CarregandoPneu || !Assavel(inv.NaMao)) return false;
+            string texto;
+            bool pronto = true;
+            int lugar = -1;
+            if (!Acesa(c)) texto = "Acenda a fogueira para assar";
+            else if ((lugar = LugarParaAssar(c.id, inv.NaMao, inv, out string porque)) < 0) texto = porque;
+            else
+            {
+                int s = Mathf.RoundToInt(Pronto(inv.NaMao));
+                bool panela = lugar == LugarDaPanela;
+                int chave = panela ? -s : s;
+                texto = dono.Guardado(ConstrucaoNaMira.VagaDeAssar, chave)
+                        ?? dono.Guardar(ConstrucaoNaMira.VagaDeAssar, chave, panela ? $"Esquentar na panela ({s} s)" : $"Assar no espeto ({s} s)");
+                pronto = false;
+            }
+            opcao = new OpcaoDoE { texto = texto, pronto = pronto, dono = dono, id = ConstrucaoNaMira.OpcaoAssar };
+            return true;
+        }
+
+        /// <summary>
+        /// A comida no fogo da fogueira, na lista do E dela (04/12/2026, a etapa 2 do Docs/28): os espetos e a panela, nessa
+        /// ordem, cada um com a bolinha dele (o <see cref="ComidaNoFogo"/> é o dono da linha).
+        /// </summary>
+        internal void OpcoesDaComida(ushort fogueira, List<OpcaoDoE> lista)
+        {
+            if (_comidasNaMira.Count == 0) return;
+            for (int lugar = 0; lugar <= LugarDaPanela; lugar++)
+                if (_comidasNaMira.TryGetValue(Chave(fogueira, lugar), out var m) && m != null && m.isActiveAndEnabled) m.OpcaoDaComida(lista);
         }
 
         // ------------------------------------------------------------------ o teste (F1, o painel da Fauna)
@@ -418,7 +458,7 @@ namespace ZombieCityCleaner.Loot
             Vector3 ponto = j.transform.position + frente * 2f;
             if (Physics.Raycast(ponto + Vector3.up * 2f, Vector3.down, out var chao, 6f, 1, QueryTriggerInteraction.Ignore)) ponto = chao.point;
             _lista.Add(new Construcao { id = _proximoId++, tipo = Item.Fogueira, pos = ponto, giro = j.transform.eulerAngles.y, valor = Agora + 10f * 60f });
-            return "Fogueira acesa a 2 m (10 min de lenha). Segure E nela para sentar; com a comida na mão, clique nela.";
+            return "Fogueira acesa a 2 m (10 min de lenha). Na lista do E dela: sentar (segurando) e, com a comida na mão, assar.";
         }
 
         /// <summary>Só no anfitrião: o que se usa na fogueira (a lenha, os espetos, a panela e a comida para assar).</summary>
@@ -429,38 +469,108 @@ namespace ZombieCityCleaner.Loot
             foreach (var (item, n) in itens) inv.EntregarItem(item, n);   // (o que não couber cai aos pés)
             return "4 madeiras, 6 gravetos, 3 espetos, a panela, um peixe médio, a carne crua e a lata de feijão (o que não coube na mochila está aos seus pés).";
         }
-
-        /// <summary>O clique na fogueira põe a comida da mão no fogo.</summary>
-        public bool CliqueAssa(Construcao c, ArmaJogador quem) =>
-            quem.Inventario != null && Assavel(quem.Inventario.NaMao) && Acesa(c) && LugarParaAssar(c.id, quem.Inventario.NaMao, quem.Inventario, out _) >= 0;
     }
 
-    /// <summary>A comida no fogo (o espeto ou a panela): a dica de como ela está e o E que tira (18/11/2026).</summary>
+    /// <summary>
+    /// A comida no fogo (o espeto ou a panela): o E tira (18/11/2026). Desde 04/12/2026 (a etapa 2 do Docs/28), numa linha só,
+    /// com como ela está entre parênteses ("Tirar a carne crua do espeto (30 s para assar)", "Pegar 2 peixes assados (vai
+    /// queimar!)"), e ela é parte da fogueira: de longe, a bolinha é uma só, a da fogueira, e a lista é a dela (a lenha,
+    /// sentar, cada comida no fogo), com a escolha começando na comida da mira.
+    /// </summary>
     public class ComidaNoFogo : Interagivel
     {
         public ConstrucoesNoMundo mundo;
         public ushort fogueira;
         public byte lugar;
 
-        public override string Dica(ArmaJogador quem)
+        ConstrucaoNaMira _fogo;
+        string _texto, _dica;
+        int _chave = int.MinValue;
+
+        // a mira da fogueira (guardada: o objeto dela fica enquanto houver comida no fogo)
+        ConstrucaoNaMira Fogo
+        {
+            get
+            {
+                if (_fogo == null && mundo != null) _fogo = mundo.MiraDe(fogueira);
+                return _fogo;
+            }
+        }
+
+        public override string Dica(ArmaJogador quem) => Texto() != null ? _dica : null;
+
+        public override void Usar(ArmaJogador quem) => mundo?.PedirTirarDoFogo(fogueira, lugar);
+
+        /// <summary>A lista da fogueira, com esta comida nela (sem a fogueira, só esta).</summary>
+        public override void Opcoes(ArmaJogador quem, List<OpcaoDoE> lista)
+        {
+            if (Texto() == null) return;
+            int antes = lista.Count;
+            var fogo = Fogo;
+            if (fogo != null) fogo.Opcoes(quem, lista);
+            for (int i = antes; i < lista.Count; i++)
+                if (lista[i].dono == this) return;
+            OpcaoDaComida(lista);
+        }
+
+        /// <summary>A linha desta comida (na lista da fogueira, ou na dela).</summary>
+        internal void OpcaoDaComida(List<OpcaoDoE> lista)
+        {
+            string t = Texto();
+            if (t != null) lista.Add(new OpcaoDoE { texto = t, dono = this, id = 0 });
+        }
+
+        /// <summary>De longe, uma bolinha só para a fogueira e o que está no fogo.</summary>
+        public override UnityEngine.Object Grupo
+        {
+            get
+            {
+                var fogo = Fogo;
+                return fogo != null ? fogo : (UnityEngine.Object)this;
+            }
+        }
+
+        // o texto da linha (null: nada no fogo aqui), refeito só quando muda (o ponto da comida e os segundos que faltam)
+        string Texto()
         {
             var a = mundo != null ? mundo.AssandoEm(fogueira, lugar) : null;
             if (a == null) return null;
             var v = a.Value;
             bool panela = lugar == ConstrucoesNoMundo.LugarDaPanela;
             float pronto = ConstrucoesNoMundo.Pronto(v.comida), queima = ConstrucoesNoMundo.Queima(v.comida);
-            string nome = TelaDoInventario.Maiuscula(Itens.Nome(v.comida));
+            // 0: ainda cru (ou frio); 1: queimou; 2: pronto; 3: pronto, e vai queimar
+            int estado, s = 0;
             if (v.tempo < pronto)
-                return panela ? $"{nome} esquentando: {pronto - v.tempo:0} s   ·   [E] Tirar (ainda fria)"
-                    : $"{nome} no espeto: {pronto - v.tempo:0} s para assar   ·   [E] Tirar (ainda cru)";
-            if (v.tempo >= queima)
-                return panela ? "A comida queimou na panela   ·   [E] Tirar a panela" : $"{nome} queimou   ·   [E] Tirar (o espeto queimou junto)";
-            string pressa = v.tempo > pronto + (queima - pronto) * 0.6f ? "Vai queimar!   ·   " : "Pronto!   ·   ";
-            if (panela) return pressa + $"[E] Comer {Itens.NomeComArtigo(v.comida)} quente (acalma)";
-            var assado = ConstrucoesNoMundo.Assado(v.comida);
-            return pressa + $"[E] Pegar {Itens.ComNumero(assado.item, assado.qtd)}";
+            {
+                estado = 0;
+                s = Mathf.Max(1, Mathf.RoundToInt(pronto - v.tempo));
+            }
+            else if (v.tempo >= queima) estado = 1;
+            else estado = v.tempo > pronto + (queima - pronto) * 0.6f ? 3 : 2;
+            int chave = ((int)v.comida * 4 + estado) * 1000 + s;
+            if (chave == _chave && _texto != null) return _texto;
+            _chave = chave;
+            string com = Itens.NomeComArtigo(v.comida);
+            switch (estado)
+            {
+                case 0:
+                    _texto = panela ? $"Tirar {com} da panela ({s} s para esquentar)" : $"Tirar {com} do espeto ({s} s para assar)";
+                    break;
+                case 1:
+                    // (queimou: a comida se perde, e o espeto junto; a panela volta)
+                    _texto = panela ? "Tirar a panela do fogo (a comida queimou)" : $"Tirar {com} do fogo (queimou, e o espeto junto)";
+                    break;
+                default:
+                    if (panela) _texto = $"Comer {com} quente ({(estado == 3 ? "acalma; vai queimar!" : "acalma")})";
+                    else
+                    {
+                        var assado = ConstrucoesNoMundo.Assado(v.comida);
+                        _texto = $"Pegar {Itens.ComNumero(assado.item, assado.qtd)}" + (estado == 3 ? " (vai queimar!)" : "");
+                    }
+                    break;
+            }
+            _dica = "[E] " + _texto;
+            return _texto;
         }
-
-        public override void Usar(ArmaJogador quem) => mundo?.PedirTirarDoFogo(fogueira, lugar);
     }
 }

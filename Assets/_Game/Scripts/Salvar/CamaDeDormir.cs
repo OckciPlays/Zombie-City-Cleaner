@@ -38,10 +38,15 @@ namespace ZombieCityCleaner.Salvar
         /// <summary>O modelo é uma cama de dormir.</summary>
         public static bool EhCama(string modelo) => modelo == "CamaCasal" || modelo == "CamaSolteiro" || modelo == "Beliche" || modelo == "CamaHospital";
 
-        public override string Dica(ArmaJogador quem) => "[E] Dormir e salvar";
+        // (05/12/2026, a revisão do Docs/29) com o pneu nas mãos, não dorme (como o sentar na fogueira): sem o "[E]", a linha
+        // é só o aviso. Antes, ele dormia com o pneu de pé no ar, sobre o corpo deitado
+        static bool ComPneu(ArmaJogador quem) => quem != null && quem.Inventario != null && quem.Inventario.CarregandoPneu;
+
+        public override string Dica(ArmaJogador quem) => ComPneu(quem) ? "Largue o pneu (G) para dormir" : "[E] Dormir e salvar";
 
         public override void Usar(ArmaJogador quem)
         {
+            if (ComPneu(quem)) return;
             Salvamento.PedirDormir();
             var vida = JogadorRede.Local != null ? JogadorRede.Local.Vida : null;
             if (vida == null) return;

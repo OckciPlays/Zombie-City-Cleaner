@@ -66,7 +66,7 @@ namespace ZombieCityCleaner.Player
             }
 
             bool noCarro = _rede.Passageiro != null && _rede.Passageiro.NoCarro;
-            bool visivel = !_rede.IsOwner || _rede.CorpoVisivelNoDono;
+            bool visivel = !_rede.IsOwner || (_rede.CorpoVisivelNoDono && !_rede.CorpoDesbotado);   // (04/12: e não meio transparente)
             if (_aplicado && noCarro == _noCarro && visivel == _visivel) return;
             _aplicado = true;
             _noCarro = noCarro;

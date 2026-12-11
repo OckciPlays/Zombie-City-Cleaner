@@ -16,9 +16,11 @@ namespace ZombieCityCleaner.Player
     /// <item>o Ctrl, a pé, encosta na parede, no carro, no muro ou na barricada mais perto (a até 1,6 m; a grade não serve,
     /// não protege); o Ctrl de novo, correr, pular ou andar para longe dela, sai;</item>
     /// <item>a alta (tapa em pé) e a baixa (tapa agachado: carro, mureta, sacos de areia): na baixa, ele fica agachado;</item>
-    /// <item>encostado, a câmera vai para a terceira pessoa (atrás do ombro) e o andar é só ao longo dela, parando na quina;</item>
-    /// <item>o botão direito: na baixa, levanta por cima dela; na alta, na quina, inclina o tronco (a câmera da primeira
-    /// pessoa sai junto); a mira precisa, a cabeça e a arma de fora;</item>
+    /// <item>encostado, a câmera vai para a terceira pessoa (atrás do ombro; desde 05/12/2026, no ombro do lado da quina
+    /// livre) e o andar é só ao longo dela, parando na quina;</item>
+    /// <item>o botão direito: na baixa, levanta por cima dela; na alta, na quina, inclina o tronco (o olho do tiro e a câmera
+    /// saem junto: desde 05/12/2026 na terceira pessoa, <see cref="CameraTerceiraPessoa.Espiada"/>; com a primeira pessoa a pé
+    /// religada, a câmera da primeira pessoa, como antes); a mira precisa, a cabeça e a arma de fora;</item>
     /// <item>o botão esquerdo sem mirar: o tiro às cegas, da beira da proteção (por cima da baixa, pela quina da alta),
     /// bem aberto, e a automática em rajadas soltas (o ArmaJogador).</item>
     /// </list>
@@ -65,11 +67,20 @@ namespace ZombieCityCleaner.Player
         void OnDisable()
         {
             if (_encostado) Sair();
+            // (05/12/2026) o ombro e o olho da terceira pessoa de volta (desligado, o LateUpdate não os traz devagar)
+            var camera3 = _rede != null ? _rede.TerceiraPessoa : null;
+            if (camera3 != null)
+            {
+                camera3.Espiada = Vector3.zero;
+                camera3.LadoDoOmbro = 1f;
+            }
+            _olhoInclinado = Vector3.zero;
         }
 
         bool PodeFicar =>
             _rede != null && _rede.IsSpawned && _rede.IsOwner && _mov != null && _mov.enabled && !_mov.Voando && !_mov.Nadando
-            && (_rede.Passageiro == null || !_rede.Passageiro.NoCarro) && (_rede.Vida == null || _rede.Vida.Vida.Value > 0f);
+            && (_rede.Passageiro == null || !_rede.Passageiro.NoCarro) && (_rede.Vida == null || _rede.Vida.Vida.Value > 0f)
+            && (_rede.Inventario == null || !_rede.Inventario.CarregandoPneu);   // (com o pneu nas mãos, não: 05/12/2026, Docs/29)
 
         void Update()
         {
@@ -80,7 +91,9 @@ namespace ZombieCityCleaner.Player
                 return;
             }
             var teclado = Keyboard.current;
-            bool ctrl = MenuOnline.Controla && teclado != null && !SentarNoFogo.Sentado && (teclado.leftCtrlKey.wasPressedThisFrame || teclado.rightCtrlKey.wasPressedThisFrame);
+            // (05/12/2026, Docs/30: com o machado preso na madeira, o corpo fica parado segurando o cabo)
+            bool ctrl = MenuOnline.Controla && teclado != null && !SentarNoFogo.Sentado && (_arma == null || !_arma.MachadoPreso)
+                        && (teclado.leftCtrlKey.wasPressedThisFrame || teclado.rightCtrlKey.wasPressedThisFrame);
             ctrl |= CtrlNoTeste;   // (os testes pelo MCP)
             CtrlNoTeste = false;
             if (ctrl)
@@ -134,7 +147,8 @@ namespace ZombieCityCleaner.Player
             }
             int inclinar = !_baixa && mirando ? _lado * 100 : !_baixa && _arma != null && Time.time - _arma.UltimoTiroAsCegas < 0.7f ? _lado * 35 : 0;
             if (_rede.Inclinacao.Value != inclinar) _rede.Inclinacao.Value = (sbyte)inclinar;
-            // a câmera: atrás do ombro encostado; mirando, a primeira pessoa
+            // a câmera: atrás do ombro encostado; mirando, a escolha a pé (desde 05/12/2026 sempre a terceira pessoa, espiando
+            // pela quina no LateUpdate; com a primeira pessoa a pé religada, ela)
             CameraTerceiraPessoa.NaProtecao = !mirando;
             // o tiro às cegas sai da beira da proteção (sem mirar)
             if (_arma != null) _arma.OrigemAsCegas = mirando ? (Vector3?)null : OrigemAsCegas();
@@ -145,10 +159,31 @@ namespace ZombieCityCleaner.Player
         {
             if (_rede == null || !_rede.IsOwner || _rede.cameraMundo == null) return;
             var cam = _rede.cameraMundo.transform;
-            bool inclinando = _encostado && !_baixa && _lado != 0 && _rede.Mirando.Value && !_rede.EmTerceiraPessoa;
+            bool terceira = _rede.EmTerceiraPessoa;
+            // (05/12/2026) na terceira pessoa também (antes, mirar aqui levava à primeira pessoa, e o olho só saía nela)
+            bool inclinando = _encostado && !_baixa && _lado != 0 && _rede.Mirando.Value;
             Vector3 alvo = inclinando ? new Vector3(_lado * SaidaDoOlho, -0.1f, 0f) : Vector3.zero;
-            _olhoInclinado = Vector3.MoveTowards(_olhoInclinado, alvo, Time.deltaTime * 2.5f);
-            if (!_rede.EmTerceiraPessoa && (inclinando || _olhoInclinado.sqrMagnitude > 1e-6f)) cam.localPosition = _olhoInclinado;
+            // (05/12/2026, a revisão) sem poder ficar aqui (entrou no veículo, nadando, caiu), o olho volta na hora: voltando
+            // devagar (0,17 s), ele puxava a câmera de trás do carro para dentro da cabeça
+            bool podeFicar = PodeFicar;
+            // (05/12/2026, a revisão) fora do veículo (o desmaio, o pânico, o sono), o olho da primeira pessoa guardada volta
+            // para a cabeça uma vez, no quadro em que cai (senão ficava até 42 cm para o lado até trocar de vista)
+            bool noCarro = _rede.Passageiro != null && _rede.Passageiro.NoCarro;
+            Vector3 antes = _olhoInclinado;
+            _olhoInclinado = podeFicar ? Vector3.MoveTowards(_olhoInclinado, alvo, Time.deltaTime * 2.5f) : Vector3.zero;
+            bool chegouAZero = antes.sqrMagnitude > 1e-6f && _olhoInclinado.sqrMagnitude <= 1e-6f;
+            // na terceira pessoa: o olho do tiro e a câmera saem pela quina (no quadro seguinte, a câmera roda antes daqui), e o
+            // ombro da câmera passa para o lado da quina livre enquanto encostado na alta
+            var camera3 = _rede.TerceiraPessoa;
+            if (camera3 != null)
+            {
+                camera3.Espiada = terceira ? _olhoInclinado : Vector3.zero;
+                camera3.LadoDoOmbro = _encostado && !_baixa && _lado < 0 ? -1f : 1f;
+            }
+            // o olho da primeira pessoa a pé (guardada desde 05/12/2026): só com ela religada e a pé (no veículo, a câmera é dele)
+            if (!terceira && CameraTerceiraPessoa.PrimeiraPessoaAPe && !noCarro
+                && (chegouAZero || inclinando || _olhoInclinado.sqrMagnitude > 1e-6f))
+                cam.localPosition = _olhoInclinado;
         }
 
         // ------------------------------------------------------------------ encostar e sair

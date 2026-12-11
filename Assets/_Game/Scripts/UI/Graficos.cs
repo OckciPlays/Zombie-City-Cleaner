@@ -327,6 +327,24 @@ namespace ZombieCityCleaner.UI
         /// <summary>Até onde a grama baixa da mata aparece (m), para a da Alta: 28 na Média e 18 na Baixa.</summary>
         public static float Grama(float alta) => Qualidade == 1 ? Mathf.Min(alta, 28f) : Qualidade == 0 ? Mathf.Min(alta, 18f) : alta;
         /// <summary>
+        /// As camadas do chão da mata (06/12/2026, Docs/31-A-Vegetacao-Nova.md: as folhas caídas, o mato e as flores da
+        /// <see cref="ZombieCityCleaner.Mundo.CamadasDoChao"/>): o fator do alcance (x) e o da densidade (y) desta qualidade,
+        /// 1/1 na Ultra e na Alta, 0,65/0,75 na Média e 0,4/0,5 na Baixa (as folhas ficam com uns 14 m na Média e 9 m na
+        /// Baixa). A densidade menor só tira peças: a Baixa mostra uma parte das da Alta, nos mesmos lugares.
+        /// </summary>
+        public static Vector2 Rasteiras() => Qualidade == 1 ? new Vector2(0.65f, 0.75f) : Qualidade == 0 ? new Vector2(0.4f, 0.5f) : Vector2.one;
+        /// <summary>
+        /// Põe nas camadas do chão o alcance e a densidade da qualidade (<see cref="Rasteiras()"/>). Quem chama é o dono da
+        /// cena, quando a <see cref="Versao"/> muda (o componente fica no assembly do Mundo, que não enxerga o UI).
+        /// </summary>
+        public static void Rasteiras(ZombieCityCleaner.Mundo.CamadasDoChao camadas)
+        {
+            if (camadas == null) return;
+            var f = Rasteiras();
+            camadas.fatorDeAlcance = f.x;
+            camadas.fatorDeDensidade = f.y;
+        }
+        /// <summary>
         /// Os móveis de perto fazem a sombra do sol (a que entra pela janela): só na Alta e na Ultra. Os andares dos prédios
         /// continuam fazendo: sem a sombra das lajes, o sol de uma janela de cima iluminaria o andar de baixo.
         /// </summary>

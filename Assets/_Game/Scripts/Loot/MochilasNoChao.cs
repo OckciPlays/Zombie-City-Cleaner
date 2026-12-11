@@ -437,7 +437,8 @@ namespace ZombieCityCleaner.Loot
         {
             var inv = QuemPede(parametros, recipiente, out _);
             if (inv == null) return;
-            if (!Passar(inv, recipiente, item)) inv.AvisarDono("Não cabe na sua mochila.");
+            if (!Passar(inv, recipiente, item))
+                inv.AvisarDono(EhPneu(recipiente, item) && inv.CarregandoPneu ? "Você já carrega um pneu nas mãos." : "Não cabe na sua mochila.");   // (05/12/2026)
             Limpar(recipiente);
         }
 
@@ -446,8 +447,14 @@ namespace ZombieCityCleaner.Loot
         {
             var inv = QuemPede(parametros, recipiente, out int k);
             if (inv == null) return;
-            bool sobrou = false;
-            foreach (var it in Itens(recipiente)) sobrou |= !Passar(inv, recipiente, it.id);
+            // (05/12/2026, a revisão do Docs/29) o pneu que ficou não é falta de lugar na mochila: as mãos já têm um
+            bool sobrou = false, pneuFicou = false;
+            foreach (var it in Itens(recipiente))
+            {
+                if (Passar(inv, recipiente, it.id)) continue;
+                if (it.item == Item.Pneu) pneuFicou = true;
+                else sobrou = true;
+            }
             var m = _mochilas[k];
             if (m.dinheiro > 0)
             {
@@ -455,7 +462,9 @@ namespace ZombieCityCleaner.Loot
                 m.dinheiro = 0;
                 _mochilas[k] = m;
             }
-            if (sobrou) inv.AvisarDono("Nem tudo coube na sua mochila.");
+            if (sobrou && pneuFicou) inv.AvisarDono("Nem tudo coube na sua mochila, e o pneu fica: suas mãos já têm um.");
+            else if (sobrou) inv.AvisarDono("Nem tudo coube na sua mochila.");
+            else if (pneuFicou) inv.AvisarDono("Você já carrega um pneu nas mãos.");
             Limpar(recipiente);
         }
 
@@ -505,13 +514,15 @@ namespace ZombieCityCleaner.Loot
             if (m.mochila == Item.Nada) return;
             var dele = Itens(recipiente);
             var minhas = inv.TirarTudo(out var minha, out int pneu);
+            // (05/12/2026, Docs/29) o pneu das mãos continua nelas: ele não é da mochila (e, com ele, um pneu da mochila do chão
+            // não entra: fica nela, com o que não coube)
+            if (pneu != InventarioJogador.SemPneu) inv.Receber(Item.Pneu, pneu);
             // o que era dele vai para o jogador (com a mochila dele)
             RemoverItens(recipiente);
             var sobra = inv.VestirComItens(m.mochila, dele);
             // o que era do jogador fica no chão, na mochila dele (com o que não coube)
             var ficam = new List<ItemNaMochila>(minhas);
             ficam.AddRange(sobra);
-            if (pneu != InventarioJogador.SemPneu) ficam.Add(new ItemNaMochila { item = Item.Pneu, qtd = (ushort)pneu });
             var espaco = Loot.Itens.EspacoDa(minha);
             int colunas = Mathf.Max(espaco.x, 6), linhas = Mathf.Max(espaco.y, 2);
             var postos = new List<ItemNaMochila>();
@@ -531,6 +542,13 @@ namespace ZombieCityCleaner.Loot
         }
 
         // um item da mochila no chão para o jogador (as pilhas: o que couber); devolve se passou tudo
+        // (05/12/2026, Docs/29) o item da mochila no chão é um pneu (ele vai para as mãos, não para a mochila)
+        bool EhPneu(ushort recipiente, ushort item)
+        {
+            foreach (var x in _itens) if (x.recipiente == recipiente && x.item.id == item) return x.item.item == Loot.Item.Pneu;
+            return false;
+        }
+
         bool Passar(InventarioJogador inv, ushort recipiente, ushort item)
         {
             for (int i = 0; i < _itens.Count; i++)
@@ -611,14 +629,19 @@ namespace ZombieCityCleaner.Loot
     {
         public ushort id;
 
+        /// <summary>O id da opção de revistar (a mochila: um toque; o corpo do zumbi: segurando).</summary>
+        public const int Revistar = 0;
+        /// <summary>Quanto tempo se segura o E revistando o corpo do zumbi (s).</summary>
+        const float SegundosDoCorpo = 1.3f;
+
         bool DoZumbi => MochilasNoChao.Instancia != null && MochilasNoChao.Instancia.Achar(id, out var m) && m.tipo == TipoDeRecipiente.Zumbi;
 
         public override string Dica(ArmaJogador quem)
         {
             var m = MochilasNoChao.Instancia;
             if (m == null || !m.Achar(id, out var mochila)) return null;
-            return mochila.tipo == TipoDeRecipiente.Zumbi ? $"[Segure E] Revistar {MochilasNoChao.NomeDaMochila(mochila)}"
-                                                          : $"[E] Revistar {MochilasNoChao.NomeDaMochila(mochila)}";
+            Textos(mochila);
+            return mochila.tipo == TipoDeRecipiente.Zumbi ? _dicaSegurando : _dicaDoToque;
         }
 
         public override void Usar(ArmaJogador quem)
@@ -626,10 +649,51 @@ namespace ZombieCityCleaner.Loot
             if (!DoZumbi) TelaDoSaque.Abrir(id);
         }
 
-        public override float Segurar(ArmaJogador quem) => DoZumbi ? 1.3f : 0f;
+        public override float Segurar(ArmaJogador quem) => DoZumbi ? SegundosDoCorpo : 0f;
 
         public override string Segurando(ArmaJogador quem) => "Revistando o corpo";
 
         public override void Segurado(ArmaJogador quem) => TelaDoSaque.Abrir(id);
+
+        // ------------------------------------------------------------------ a lista do E (04/12/2026, a etapa 2 do Docs/28)
+
+        // "Revistar a mochila", "Revistar o corpo do Brutamonte": o texto e as dicas, feitos de novo só quando o nome muda
+        FixedString32Bytes _nomeFeito;
+        bool _feito;
+        string _texto, _dicaDoToque, _dicaSegurando;
+
+        void Textos(in MochilaNoChao mochila)
+        {
+            if (_feito && mochila.nome == _nomeFeito) return;
+            _feito = true;
+            _nomeFeito = mochila.nome;
+            _texto = "Revistar " + MochilasNoChao.NomeDaMochila(mochila);
+            _dicaDoToque = "[E] " + _texto;
+            _dicaSegurando = "[Segure E] " + _texto;
+        }
+
+        /// <summary>Uma linha: revistar a mochila num toque; o corpo do zumbi, segurando (a tela do saque abre no fim).</summary>
+        public override void Opcoes(ArmaJogador quem, List<OpcaoDoE> lista)
+        {
+            var m = MochilasNoChao.Instancia;
+            if (m == null || !m.Achar(id, out var mochila)) return;
+            Textos(mochila);
+            lista.Add(new OpcaoDoE
+            {
+                texto = _texto, segurar = mochila.tipo == TipoDeRecipiente.Zumbi ? SegundosDoCorpo : 0f, dono = this, id = Revistar,
+            });
+        }
+
+        public override void UsarOpcao(ArmaJogador quem, int opcao)
+        {
+            if (opcao == Revistar) Usar(quem);
+        }
+
+        public override void SeguradoOpcao(ArmaJogador quem, int opcao)
+        {
+            if (opcao == Revistar) Segurado(quem);
+        }
+
+        public override string SegurandoOpcao(ArmaJogador quem, int opcao) => Segurando(quem);
     }
 }

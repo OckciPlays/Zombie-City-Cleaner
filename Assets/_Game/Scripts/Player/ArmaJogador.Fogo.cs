@@ -152,7 +152,9 @@ namespace ZombieCityCleaner.Player
             yield return new WaitForSeconds(FogoDoJogador.SoltaAos / velocidade);
             if (NaMao != Item.Molotov || _id != id) yield break;   // trocou de item no meio
             _molotovNaMao = false;
-            var olho = rede.cameraMundo.transform;
+            // (05/12/2026) do olho do jogo: a cabeça, olhando para o meio da tela, na terceira pessoa (antes, a câmera: na terceira
+            // pessoa, a garrafa saía 2,3 m atrás dele e batia na parede de trás dentro das casas); a câmera, na primeira
+            var olho = rede.Olho;
             // a garrafa sai da mão direita, um pouco à frente do olho (os braços ficam longe, perto da origem: BracosNaOrigem)
             Vector3 origem = olho.position + olho.forward * 0.4f + olho.right * 0.2f - olho.up * 0.05f;
             if (Physics.Linecast(olho.position, origem, out var parede, ~((1 << 2) | (1 << JogadorRede.CamadaBracos) | (1 << JogadorRede.CamadaJogador)), QueryTriggerInteraction.Ignore))

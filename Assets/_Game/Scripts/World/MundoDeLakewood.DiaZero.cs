@@ -47,8 +47,15 @@ namespace ZombieCityCleaner.World
         {
             Retomada = false;
             ZerarAPartidaDeAntes();
+            PorOModoDeJogo();   // (10/12/2026, o Docs/32: a campanha ou a sobrevivência, do jogo salvo; MundoDeLakewood.Modo.cs)
             var salvo = Salvar.Salvamento.Atual;
             bool novo = !Salvar.Salvamento.VeioDoSave;
+            // (10/12/2026) a sobrevivência não tem o Dia 0, a fuga nem as fases: o jogo novo e o salvo ficam na fase Nenhuma
+            if (NaSobrevivencia)
+            {
+                Debug.Log($"[Lakewood] A sobrevivência: {(novo ? "o jogo novo" : "o jogo salvo")} começa sem o Dia 0 e sem a campanha.");
+                return;
+            }
             if (!novo)
             {
                 if (salvo.NoDiaZero) RetomarODiaZero(salvo.passoDaCampanha);
@@ -86,6 +93,7 @@ namespace ZombieCityCleaner.World
             Numeros(0, 0, 0);
             _comDiaZero.Value = false;
             _comOBunker.Value = false;
+            ZerarAMadeira();   // (05/12/2026, a revisão: as árvores, os troncos, os machados, os painéis e as marcas; MundoDeLakewood.Arvores.cs)
         }
 
         /// <summary>

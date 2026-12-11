@@ -233,7 +233,13 @@ namespace ZombieCityCleaner.World
                 var olho = j.transform.position + Vector3.up * 1.6f;
                 var para = alvo - olho;
                 if (para.sqrMagnitude > 300f * 300f) continue;
-                var olhar = j.transform.rotation * Quaternion.Euler(0f, j.GiroSentado.Value, 0f) * Vector3.forward;
+                // (05/12/2026, a revisão) no veículo, o olhar de verdade: a câmera de trás (desde 05/12/2026 a de começo) gira em
+                // volta do carro sem mudar o giro sentado, e o carro dos rebeldes aparecia na frente de quem olhava para trás. Na
+                // máquina do anfitrião, a câmera dele; dos outros, o OlharNoVeiculo que eles mandam pela rede
+                bool noVeiculo = j.Passageiro != null && j.Passageiro.NoCarro;
+                float giro = noVeiculo ? j.OlharNoVeiculo.Value : j.GiroSentado.Value;
+                var olhar = j.transform.rotation * Quaternion.Euler(0f, giro, 0f) * Vector3.forward;
+                if (j.IsOwner && j.cameraMundo != null) olhar = j.cameraMundo.transform.forward;
                 olhar.y = 0f;
                 var noChao = para;
                 noChao.y = 0f;

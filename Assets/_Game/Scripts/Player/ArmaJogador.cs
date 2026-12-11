@@ -184,22 +184,25 @@ namespace ZombieCityCleaner.Player
         Coroutine _recarga;
         float _proximoTiro, _marcaAte;
         bool _marcaNaCabeca, _mirandoAntes, _socoDireito = true;
+        // (05/12/2026) o clique do direito: quando ele foi apertado, e a luneta aberta por ele
+        float _mirarDesde = -99f;
+        bool _lunetaPorClique;
+        /// <summary>Até este tempo (s) apertado, o direito é um clique (abre ou fecha a luneta); mais, é segurar (o zoom).</summary>
+        public const float CliqueDaMira = 0.22f;
+        /// <summary>Os testes: um clique do direito no próximo quadro (abre ou fecha a luneta).</summary>
+        public static bool CliqueDaMiraNoTeste;
+        /// <summary>A luneta aberta pelo clique do direito (05/12/2026).</summary>
+        public bool LunetaPorClique => _lunetaPorClique;
         static Texture2D _texturaDaLuneta;
         Interagivel _alvo;
         string _dica;
-        // a altura da dica na tela, medida só quando ela (ou a tela) muda (26/11/2026, a pedido do Pedro: os textos cortados
-        // pela metade; as dicas montadas com $"..." a cada quadro só são medidas de novo quando o texto muda de verdade)
-        string _dicaMedida;
-        float _larguraDaDica, _alturaDaDica;
-        int _telaDaDica;
-        readonly GUIContent _conteudoDaDica = new GUIContent();
         readonly GUIContent _conteudoDoPneu = new GUIContent();
         /// <summary>
         /// No dono, a cada tiro (06/11/2026, a mente: o zumbi falso na linha vira fantasma, o Player/Alucinacoes): de onde e
         /// para onde a câmera apontava.
         /// </summary>
         public static event System.Action<Vector3, Vector3> AtirouLocal;
-        /// <summary>O E tem um alvo agora (a porta, o item, a janela): o curativo no amigo cede a vez (TratarOAmigo).</summary>
+        /// <summary>O E tem um alvo agora (a porta, o item, a janela, o amigo machucado: o AmigoNaMira).</summary>
         public bool TemAlvoDoE => _alvo != null;
         /// <summary>O que o E usa agora e a dica dele embaixo da mira (26/11/2026: para os testes no Play conferirem a mira).</summary>
         public Interagivel AlvoDoE => _alvo;
@@ -221,13 +224,30 @@ namespace ZombieCityCleaner.Player
             _recarregar = acoes.FindAction("Player/Reload", true);
             _mirar = acoes.FindAction("Player/Aim", true);
             _interagir = acoes.FindAction("Player/Interact", true);
+            AcoesDaLista(acoes);   // (as setas do controle andam na lista do E, 04/12/2026)
         }
 
         void OnDisable()
         {
+            DesligouComOPreso();   // (05/12/2026, Docs/30: o machado preso na madeira fica cravado nela)
+            if (Recarregando && rede != null) rede.CancelarRecargaDoCorpo();   // (08/12/2026: o corpo sai da recarga também)
             StopAllCoroutines();
             Recarregando = false;
+            VoltarVelocidadeDosBracos();
             Usando = false;
+            // (05/12/2026, a revisão) desligada com a luneta do clique aberta ou mirando (o pulo da janela, o colapso, o banco da
+            // frente do caiaque, o carro, as mãos do passageiro deixando de estar livres): o campo de visão volta ao normal (só o
+            // Update daqui o mexe a pé, e ele para), e a luneta sai da rede (o anfitrião dava aos zumbis no cone do olhar o
+            // detalhe de perto até ela voltar)
+            if (rede != null && rede.IsOwner)
+            {
+                if (rede.cameraMundo != null) rede.cameraMundo.fieldOfView = fovNormal;
+                if (rede.IsSpawned && rede.Luneta.Value) rede.Luneta.Value = false;
+            }
+            _mirandoAntes = false;
+            // (05/12/2026, a revisão) o zoom das mãos (o direito segurado de mãos livres) também solta: só o Update daqui o
+            // recalcula, e a câmera de terceira pessoa seguia no ombro de mirar (o banco do caiaque, o pulo da janela)
+            ZoomDasMaos = false;
             SairDaLuneta();
             // desligada mirando (no veículo, as mãos deixando de estar livres), a mira solta: senão os outros o viam com a arma
             // levantada até ela voltar (16/11/2026)
@@ -237,6 +257,7 @@ namespace ZombieCityCleaner.Player
         void SairDaLuneta()
         {
             NaLuneta = false;
+            _lunetaPorClique = false;   // (05/12/2026: trocando ou guardando a arma, a luneta do clique fecha)
             if (rede != null && rede.IsOwner) AmbienteDoDia.NaLuneta = false;   // a neblina é da máquina de quem joga
             if (rede != null && rede.cameraBracos != null) rede.cameraBracos.enabled = rede.IsOwner;
             if (movimento != null) movimento.MultiplicadorDoOlhar = 1f;
@@ -248,6 +269,7 @@ namespace ZombieCityCleaner.Player
         /// </summary>
         public void Trocar(Item novo, ushort id)
         {
+            TrocouComOPreso(novo, id);   // (05/12/2026, Docs/30: a mão mudou, o machado preso solta)
             if (ComArma && _id != 0)
             {
                 _pentes[_id] = Municao;
@@ -310,8 +332,10 @@ namespace ZombieCityCleaner.Player
                 if (nadando)
                 {
                     if (ComArma && _id != 0) _pentes[_id] = Municao;
+                    if (Recarregando && rede != null) rede.CancelarRecargaDoCorpo();   // (08/12/2026)
                     StopAllCoroutines();
                     Recarregando = false;
+                    VoltarVelocidadeDosBracos();
                     Usando = false;
                     _recarga = null;
                     SairDaLuneta();
@@ -551,12 +575,19 @@ namespace ZombieCityCleaner.Player
                 if (ocupadas)
                 {
                     if (ComArma && _id != 0) _pentes[_id] = Municao;
+                    if (Recarregando && rede != null) rede.CancelarRecargaDoCorpo();   // (08/12/2026)
                     StopAllCoroutines();
                     Recarregando = false;
+                    VoltarVelocidadeDosBracos();
                     Usando = false;
                     _recarga = null;
                     foreach (var mo in modelos) mo.SetActive(false);
                     VaraNosBracos(false, -1, false);
+                    // (05/12/2026, Docs/29) tocando um instrumento, o pneu nas mãos para a música
+                    if (!bot && rede != null && rede.IsOwner) (_musica ??= rede.GetComponent<MusicaDoJogador>())?.Parar();
+                    // (a revisão) e o cigarro: aceso, a bituca cai; acendendo, ele volta ao maço (como ao trocar de item; o
+                    // Item.Nada, porque o mesmo maço não conta como troca)
+                    if (_fumo != null) _fumo.AoTrocar(Item.Nada, 0);
                 }
                 else Trocar(NaMao, _id);
             }
@@ -572,17 +603,39 @@ namespace ZombieCityCleaner.Player
             bool semBraco = !bot && SemOsDoisBracos, tratando = !bot && Tratando;
             var dados = Dados;
             bool luneta = comArma && dados.fovLuneta > 0f;
+            // (05/12/2026, a decisão do Pedro: "Tudo em 3ª") o direito: segurar mira com o zoom por cima do ombro, com qualquer
+            // arma (a sniper também: segurando, só o zoom); um clique (soltar antes de CliqueDaMira) na arma com luneta abre a
+            // luneta na tela, vista da própria câmera de terceira pessoa, sem voltar à primeira pessoa; outro clique, recarregar,
+            // trocar ou guardar a arma fecha. Com a primeira pessoa a pé religada (CameraTerceiraPessoa.PrimeiraPessoaAPe), como
+            // antes: segurar = a luneta
+            bool porClique = !bot && !CameraTerceiraPessoa.PrimeiraPessoaAPe;
+            bool segurando = controla && (_mirar.IsPressed() || MirarNoTeste);
+            if (porClique)
+            {
+                if (controla && _mirar.WasPressedThisFrame()) _mirarDesde = Time.time;
+                bool clique = controla && (CliqueDaMiraNoTeste || (_mirar.WasReleasedThisFrame() && Time.time - _mirarDesde < CliqueDaMira));
+                if (clique && luneta) _lunetaPorClique = !_lunetaPorClique;
+                if (!luneta || !controla || Recarregando || semBraco || tratando) _lunetaPorClique = false;
+                CliqueDaMiraNoTeste = false;
+            }
+            else _lunetaPorClique = false;
             // recarregando, a sniper sai da luneta (a mão está no carregador). O robô de teste, com a sniper, fica na luneta
             // (testa o nível de detalhe dos zumbis pela luneta, na rede)
-            bool mirar = comArma && controla && (bot ? luneta : _mirar.IsPressed() || MirarNoTeste) && !(luneta && Recarregando) && !semBraco && !tratando;
+            bool mirar = comArma && controla && (bot ? luneta : segurando || _lunetaPorClique) && !(luneta && Recarregando) && !semBraco && !tratando;
+            // a luneta (o zoom dela e a tela): mirando com a arma dela; desde 05/12/2026, só pelo clique
+            bool comLuneta = luneta && mirar && (!porClique || _lunetaPorClique);
             if (rede.Mirando.Value != mirar) rede.Mirando.Value = mirar;
+            // (04/12/2026, a etapa 2 do Docs/28) de mãos livres, o direito segurado dá o zoom da terceira pessoa, para escolher
+            // o armário ou a gaveta certa (o alvo do E fica só o da mira); os outros não veem nada (não é mirar)
+            ZoomDasMaos = !bot && controla && NaMao == Item.Nada && !ocupadas && !nadando && !noVeiculo && !tratando
+                          && rede.EmTerceiraPessoa && (_mirar.IsPressed() || MirarNoTeste);   // (05/12/2026: o teste também)
             var cam = rede.cameraMundo;
-            float fovAlvo = mirar ? (luneta ? dados.fovLuneta : fovMirando) : fovNormal;
+            float fovAlvo = mirar ? (comLuneta ? dados.fovLuneta : fovMirando) : ZoomDasMaos ? fovMirando : fovNormal;
             cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, fovAlvo, 1f - Mathf.Exp(-(luneta ? 20f : 12f) * Time.deltaTime));
-            if (luneta && mirar != _mirandoAntes) Efeitos.Som(mirar ? Efeitos.LunetaEntra : Efeitos.LunetaSai, cam.transform.position, 0.6f, false);
-            _mirandoAntes = mirar;
+            if (luneta && comLuneta != _mirandoAntes) Efeitos.Som(comLuneta ? Efeitos.LunetaEntra : Efeitos.LunetaSai, cam.transform.position, 0.6f, false);
+            _mirandoAntes = comLuneta;
             // os braços somem quando a câmera já fechou quase toda (antes disso, a arma sobe para o rosto)
-            bool naLuneta = luneta && mirar && cam.fieldOfView < dados.fovLuneta + 8f;
+            bool naLuneta = comLuneta && cam.fieldOfView < dados.fovLuneta + 8f;
             if (naLuneta != NaLuneta)
             {
                 NaLuneta = naLuneta;
@@ -598,34 +651,42 @@ namespace ZombieCityCleaner.Player
                 animador.SetFloat(SpeedId, rede.Velocidade);
                 PesoDasAcoes(animador);
             }
-            ProcurarAlvo(rede.Olho);
-            // segurando o E (arrombar, pregar e desmontar a barricada de tábuas) ou o clique (consertá-la): cancela se soltou
-            // ou a mira saiu; no tempo, faz. Soltar o E logo (um toque, 11/11/2026, a etapa 5b) usa a coisa, se ela deixa (a
-            // porta com as tábuas na mochila: o toque abre, segurar prega)
+            // o alvo do E (a mira ou, sem nada nela, o que está por perto), as opções dele e a roda (04/12/2026, a etapa 2 do
+            // Docs/28: ArmaJogador.ListaDoE.cs)
+            EscolherAlvoDoE(rede.Olho, bot, controla);
+            // segurando o E na opção "Segure E - …" da lista (arrombar, barricar, consertar e desmontar a barricada de tábuas;
+            // desde 04/12/2026 o clique não usa mais as coisas): cancela se soltou, a mira saiu ou outra opção foi escolhida na
+            // lista; no tempo, faz. Soltar o E logo (um toque, 11/11/2026, a etapa 5b) usa a coisa, se a opção deixa
+            // (OpcaoDoE.toqueUsa: a mesa de oficina, a fogueira, o núcleo, o portão)
             if (_segurando != null)
             {
-                bool apertado = _segurarPeloClique ? _atirar.IsPressed() : _interagir.IsPressed();
-                if (!bot && controla && _alvo == _segurando && !apertado && !_segurarPeloClique
-                    && Time.time - _segurarDesde < ToqueCurto && _segurando.ToqueUsa(this))
+                bool apertado = _interagir.IsPressed();
+                bool mesma = SeguraAMesma;
+                if (!bot && controla && mesma && !apertado
+                    && Time.time - _segurarDesde < ToqueCurto && _segurarComToque)
                 {
                     var s = _segurando;
                     _segurando = null;
-                    s.Usar(this);
+                    s.UsarOpcao(this, _segurandoId);
                 }
-                else if (bot || !controla || _alvo != _segurando || !apertado) _segurando = null;
+                else if (bot || !controla || !mesma || !apertado) _segurando = null;
                 else if (Time.time - _segurarDesde >= _segurarTempo)
                 {
                     var s = _segurando;
                     _segurando = null;
-                    s.Segurado(this);
+                    s.SeguradoOpcao(this, _segurandoId);
                 }
             }
             // a tocha acesa na mão queima: o desgaste sobe com o tempo (100: ela se apaga e some); a apagada pela chuva, não
             FogoDaTocha();
             FogoNaMaoAgora();
             // (11/11/2026, a etapa 4: a Tocha duradoura e o Fogo que pega a fazem durar mais)
-            if (NaMao == Item.Tocha && !bot && Inventario != null && !Inventario.TochaDaMaoApagada)
+            // (05/12/2026, a revisão do Docs/29) com o pneu nas mãos, a tocha está guardada (sem a luz): não se gasta
+            if (NaMao == Item.Tocha && !bot && !MaosOcupadas && Inventario != null && !Inventario.TochaDaMaoApagada)
                 Inventario.Desgastar(_id, Time.deltaTime / FogoDoJogador.SegundosDaTochaPorDesgaste(rede));
+            // (05/12/2026, Docs/30) o machado preso na madeira: o clique puxa; andar, pular, a água, o carro ou cair largam o cabo;
+            // nada de golpe nem do E enquanto isso (ArmaJogador.Preso.cs)
+            if (MachadoPreso && CuidarDoPreso(bot, controla, nadando, noVeiculo, ocupadas)) return;
             if (!controla || Montando) return;
             // nadando (06/11/2026): as mãos nadam, nada de atirar nem golpear; o E continua (08/11/2026, a pedido: "não dá pra
             // entrar na canoa nadando": a dica do caiaque aparecia, mas o E era ignorado)
@@ -641,7 +702,8 @@ namespace ZombieCityCleaner.Player
                 return;
             }
             // o salmão preso na ponta da lança (18/11/2026, Player/SalmaoNaLanca.cs): o clique tira e guarda, e não golpeia
-            if (!bot && rede != null && rede.SalmaoNaLanca.Value && NaMao == Item.Lanca)
+            // (05/12/2026, Docs/29: com o pneu nas mãos, nem o salmão nem os instrumentos; as mãos estão ocupadas)
+            if (!bot && rede != null && !ocupadas && rede.SalmaoNaLanca.Value && NaMao == Item.Lanca)
             {
                 if (_atirar.WasPressedThisFrame()) rede.PedirTirarSalmao();
                 if (_alvo != null && !Usando && _interagir.WasPressedThisFrame()) ApertouE();
@@ -649,7 +711,7 @@ namespace ZombieCityCleaner.Player
             }
             // os instrumentos (18/11/2026, Player/MusicaDoJogador.cs): o clique começa e para de tocar; o botão direito, tocando,
             // troca a música
-            if (!bot && rede != null && MusicaDoJogador.EhInstrumento(NaMao))
+            if (!bot && rede != null && !ocupadas && MusicaDoJogador.EhInstrumento(NaMao))
             {
                 _musica ??= rede.GetComponent<MusicaDoJogador>();
                 if (_musica != null && controla && _atirar.WasPressedThisFrame()) _musica.Alternar();
@@ -657,13 +719,9 @@ namespace ZombieCityCleaner.Player
                 if (_alvo != null && !Usando && _interagir.WasPressedThisFrame()) ApertouE();
                 return;
             }
-            // mirando no que usa o clique (o macaco apoiado), o botão esquerdo é dele: não atira nem soca
-            if (_alvo != null && !bot && _alvo.UsaClique(this))
-            {
-                if (_atirar.WasPressedThisFrame()) _alvo.Clicar(this);
-                if (!Usando && _interagir.WasPressedThisFrame()) ApertouE();
-                return;
-            }
+            // (04/12/2026, a etapa 2 do Docs/28: "tudo pelo E") o clique esquerdo não é mais das coisas (o macaco apoiado subia
+            // e descia o carro no clique, e a barricada se consertava segurando o clique): agora é opção da lista do E, e o
+            // botão esquerdo fica só para a arma e o item na mão
             if (ocupadas)
             {
                 if (_alvo != null && !bot && _interagir.WasPressedThisFrame()) ApertouE();
@@ -809,7 +867,7 @@ namespace ZombieCityCleaner.Player
             _proximoTiro = Time.time + intervaloDoSoco * PartesDoCorpo.LentidaoDoGolpe(Corpo) * (forte ? 1f : VigorDoJogador.LentidaoSemVigor);
             // (27/11/2026, a pedido: "talvez uma animação de soco, jeb para a esquerda e direita") com a mira de um lado do
             // corpo, o soco sai com o punho daquele lado; de frente, um de cada vez
-            float mira = MiraDoGolpe();
+            float mira = MiraDoSoco();
             bool direito = mira > 15f || (mira >= -15f && _socoDireito);
             _socoDireito = !direito;
             Acao(direito ? FireId : DryFireId);
@@ -832,6 +890,21 @@ namespace ZombieCityCleaner.Player
         }
 
         /// <summary>
+        /// A <see cref="MiraDoGolpe"/> do soco e das armas brancas (menos o machado, que escolhe o golpe por ela), perdendo a força
+        /// quando o olhar fica quase vertical (06/12/2026, a pedido do Pedro: "quando eu miro totalmente para o chão e dou os
+        /// socos, ele faz uma animação bugada"). Olhando para o chão na terceira pessoa, o ponto mirado fica embaixo da câmera,
+        /// que está 0,5 m à direita da cabeça: a linha do olho até ele descia quase reta, e o pouco que sobrava no chão apontava
+        /// para a direita (a ~60°). O soco girava o peito 60° para a direita (já dobrado para a frente pelo olhar) e sempre com o
+        /// punho direito. De 49° para baixo (ou para cima), a mesma de antes; a partir dali, cai até zero, aos 72°.
+        /// </summary>
+        float MiraDoSoco()
+        {
+            Vector3 frente = rede.Olho.forward;
+            float noChao = new Vector2(frente.x, frente.z).magnitude;   // (o cosseno do quanto o olhar desce ou sobe)
+            return MiraDoGolpe() * Mathf.InverseLerp(0.3f, 0.65f, noChao);
+        }
+
+        /// <summary>
         /// O golpe de uma arma branca (o básico, 31/10/2026: "um sistema básico de atacar e segurar, vou arrumar
         /// posteriormente"): o clipe de golpe dos braços dela (a faca: o soco direito com ela no punho; o machado: a
         /// machadada nas duas mãos), o vento do braço e, quando o golpe pega (DadosDaBranca.impacto), a esfera do soco com
@@ -845,13 +918,16 @@ namespace ZombieCityCleaner.Player
             // o vigor (12/11/2026, a pedido: "golpe com armas brancas gastam stamina a depender do peso da arma (faca gasta
             // menos, machado gasta mais)"): sem o bastante, o golpe sai fraco e lento
             bool forte = VigorDoJogador.Local == null || VigorDoJogador.Local.Golpe(NaMao);
+            _golpeForte = forte;   // (05/12/2026, Docs/30: sem vigor, o machado prende mais na madeira)
             _proximoTiro = Time.time + b.intervalo * PartesDoCorpo.LentidaoDoGolpe(Corpo) * (forte ? 1f : VigorDoJogador.LentidaoSemVigor);   // (o braço quebrado com a tala: mais lento)
             Acao(FireId);
             Efeitos.Som(Efeitos.SocoVento, rede.cameraMundo.transform.position, 0.55f, false);
             if (Random.value < 0.35f) rede.Voz(TipoDeVoz.Esforco, 0.75f);   // (19/11/2026: a voz)
-            rede.AnunciarSoco(MiraDoGolpe());
+            // (06/12/2026, Docs/30) o machado em 3ª pessoa: o golpe escolhido pela mira (ArmaJogador.GolpesDoMachado.cs)
+            if (!ComecarOGolpeDoMachado(b)) rede.AnunciarSoco(MiraDoSoco());   // (06/12/2026: a faca, o bastão e a lança olhando para o chão)
             yield return new WaitForSeconds(b.impacto);
             Golpear(b.alcance, b.raio, b.dano * (1f + 0.05f * Habilidades.Pontos(rede, Habilidade.BracoForte)) * (forte ? 1f : VigorDoJogador.DanoSemVigor), true, b.porRegiao, b.corte);
+            if (NaMao == Item.Machado && _bateuNaMadeira && movimento != null) movimento.Tremer(0.18f);   // (o tranco na madeira)
         }
 
         // o golpe: na cabeça (todas as armas, o soco também), o dano vale 3 vezes no zumbi, e o golpe que mata só explode a
@@ -875,7 +951,18 @@ namespace ZombieCityCleaner.Player
         {
             var cam = rede.Olho;
             Vector3 origem = OrigemDaMira(cam);
+            var madeiraDaEscolha = _madeiraDaEscolha;   // (06/12/2026: a madeira que o Vertical ou o Lateral escolheu; vale só neste golpe)
+            _madeiraDaEscolha = null;
+            _bateuNaMadeira = false;
             Physics.SyncTransforms();   // as hitboxes andam com a animação
+            // (06/12/2026, a rodada 7 das árvores do teste e a revisão) a madeira que a escolha viu vale no acerto se ainda estiver ao
+            // alcance de verdade (sem a folga da escolha) e, na tora, se o ponto ainda estiver nela (uma tora pode ter saído do
+            // tronco nesses 0,4 s: o colisor encurta pelo começo)
+            bool comEscolha = faca && NaMao == Item.Machado && madeiraDaEscolha != null && madeiraDaEscolha.enabled && madeiraDaEscolha.gameObject.activeInHierarchy
+                              && (_pontoDaEscolha - origem).sqrMagnitude <= (alcance + raio) * (alcance + raio)
+                              && (madeiraDaEscolha.GetComponent<World.TroncoDeitado>() == null
+                                  || (madeiraDaEscolha.ClosestPoint(_pontoDaEscolha) - _pontoDaEscolha).sqrMagnitude <= 0.05f * 0.05f);
+            float ateAEscolha = comEscolha ? (_pontoDaEscolha - origem).sqrMagnitude : float.MaxValue;
             int n = Physics.SphereCastNonAlloc(origem, raio, cam.forward, _acertos, alcance, MascaraDoTiro, QueryTriggerInteraction.Ignore);
             System.Array.Sort(_acertos, 0, n, PorDistancia);
             var meuVeiculo = MeuVeiculo;
@@ -893,6 +980,9 @@ namespace ZombieCityCleaner.Player
                 }
                 // uma esfera que já começa encostada não tem ponto: o mais perto do olho, no colisor
                 Vector3 ponto = hit.distance <= 0f ? hit.collider.ClosestPoint(origem) : hit.point;
+                // (a revisão de 06/12/2026) o que a esfera pegou fica atrás da madeira que a escolha viu (no morro, ela passa por cima
+                // da tora e pega o chão): o golpe é na madeira, lá embaixo
+                if (comEscolha && hit.collider != madeiraDaEscolha && (ponto - origem).sqrMagnitude > ateAEscolha) break;
                 if (GolpeNoBicho(hit, ponto, dano, faca, cam)) return;   // um bicho (12/11/2026, a fauna: ArmaJogador.Fauna.cs)
                 var hitbox = hit.collider.GetComponent<Hitbox>();
                 // um sobrevivente: o golpe na cabeça vale mais (sem matar na hora), nos membros vale metade
@@ -948,6 +1038,15 @@ namespace ZombieCityCleaner.Player
                     else if (porRegiao && !quebra) rede.AcertarZumbi(hitbox.zumbi, hitbox.regiao, hitbox.membro, dano, ponto, false, corte);
                     else rede.AcertarZumbi(hitbox.zumbi, RegiaoDoCorpo.Tronco, Membro.Nenhum, dano, ponto, false);
                     rede.AnunciarPancada(ponto, !pedra);
+                    // (05/12/2026, Docs/30: "Vivo, e ele leva") às vezes o machado fica cravado na barriga do zumbi, e ele sai andando
+                    // (09/12/2026, o teste no Play) a cápsula do corpo inteiro também fica ligada de perto e pega boa parte dos golpes:
+                    // ali, vale o tronco se o ponto estiver encostado na hitbox dele (a barriga atrás da cápsula)
+                    ParteNoTeste = hitbox.regiao + "/" + hitbox.membro;
+                    if (NaMao == Item.Machado && !pedra && !quebra)
+                    {
+                        var noTronco = hitbox.regiao == RegiaoDoCorpo.Tronco ? hitbox : hitbox.regiao == RegiaoDoCorpo.Corpo ? TroncoPerto(hitbox.zumbi, ponto) : null;
+                        if (noTronco != null) TalvezCravarNoZumbi(noTronco, ponto);
+                    }
                     if (faca) Inventario.Desgastar(_id, Itens.DesgastePorUso(NaMao));   // a arma branca gasta a cada golpe que pega
                     return;
                 }
@@ -974,6 +1073,7 @@ namespace ZombieCityCleaner.Player
                     Efeitos.Som(Efeitos.SocosNaParede, ponto, 0.6f, false);
                     if (faca) Efeitos.Impacto(ponto, -cam.forward);   // a lâmina na parede: faíscas e poeira
                 }
+                else TalvezPrender();   // (05/12/2026, Docs/30: às vezes o machado fica preso na madeira; ArmaJogador.Preso.cs)
                 // a arma branca numa barricada de tábuas (11/11/2026, a etapa 5b: as tábuas, ou a porta e a janela barricadas do
                 // outro lado): o anfitrião tira metade do dano da arma da vida dela
                 if (faca) Loot.ConstrucoesNoMundo.Instancia?.GolpeNaBarricada(hit.collider, ponto, dano);
@@ -981,7 +1081,16 @@ namespace ZombieCityCleaner.Player
                 if (faca) Inventario.Desgastar(_id, Itens.DesgastePorUso(NaMao));
                 return;
             }
-            if (morador != null) GolpeNoMorador(morador, origem + cam.forward * naMorador, faca);   // (29/11/2026: nada antes dele)
+            if (morador != null && (!comEscolha || naMorador * naMorador <= ateAEscolha)) { GolpeNoMorador(morador, origem + cam.forward * naMorador, faca); return; }   // (29/11/2026: nada antes dele)
+            // (06/12/2026, a rodada 7 das árvores do teste) o Vertical e o Lateral foram escolhidos pela madeira na mira, e o ajuste
+            // levou o corpo até 15 cm para a frente: com o olhar raso (uns 40°), a linha da mira passava por cima da tora no
+            // acerto, e o golpe certo não fazia nada. Sem nada na frente, ele bate na madeira que a escolha viu
+            if (comEscolha && GolpeNaArvore(madeiraDaEscolha, _pontoDaEscolha))
+            {
+                TalvezPrender();
+                rede.AnunciarPancada(_pontoDaEscolha, false);
+                Inventario.Desgastar(_id, Itens.DesgastePorUso(NaMao));
+            }
         }
 
         /// <summary>
@@ -1253,11 +1362,20 @@ namespace ZombieCityCleaner.Player
         // (18/11/2026) devolve se pegou numa árvore (em pé ou caída)
         bool GolpeNaArvore(Collider c, Vector3 ponto)
         {
+            _naMadeira = false;
             // a árvore caída no chão (World/LakewoodNaCena.Troncos.cs): o anfitrião conta os golpes e solta as toras
             var deitado = c != null ? c.GetComponent<World.TroncoDeitado>() : null;
             if (deitado != null)
             {
-                World.MundoDeLakewood.Instancia?.PedirGolpeNoTronco(deitado.chave, ponto);
+                // (05/12/2026, Docs/30: "onde você bate") a tora se separa onde o fio do golpe cai no tronco (FioDoMachado.cs)
+                var fio = FioDoMachado.NaTora(transform);
+                var lw = World.MundoDeLakewood.DasArvores;
+                float antes = 0f;
+                if (lw != null) lw.InicioDoTronco(deitado.chave, out antes);   // (antes do golpe: ArmaJogador.Preso.cs)
+                lw?.PedirGolpeNoTronco(deitado.chave, fio);
+                // (o machado pode ficar preso ali: ArmaJogador.Preso.cs; no ponto do acerto na casca, e não no fio, que fica na
+                // altura do chão: o tronco deitado pode estar apoiado no toco, a quase 1 m)
+                MarcarMadeira(deitado.chave, true, ponto, Vector3.down, antes);
                 return true;
             }
             var floresta = World.FlorestaDoMundo.Instancia;
@@ -1265,14 +1383,33 @@ namespace ZombieCityCleaner.Player
             long chave;
             Vector3 pe;
             // (12/11/2026) no Lakewood, os pinheiros dele (LakewoodNaCena.Arvores.cs e MundoDeLakewood.Arvores.cs)
-            var lakewood = World.LakewoodNaCena.Instancia;
-            var redeDoLakewood = World.MundoDeLakewood.Instancia;
+            var lakewood = World.LakewoodNaCena.DasArvores;
+            var redeDoLakewood = World.MundoDeLakewood.DasArvores;
             bool noLakewood = mundo == null && lakewood != null && redeDoLakewood != null;
             if (noLakewood)
             {
                 if (!lakewood.TroncoEm(c, ponto, out chave, out pe)) return false;
             }
             else if (floresta == null || mundo == null || !floresta.TroncoEm(c, ponto, out chave, out pe)) return false;
+            if (noLakewood)
+            {
+                // (05/12/2026, Docs/30-O-Machado-na-Madeira.md: "a árvore vai se quebrar onde batemos realmente") o entalhe vai
+                // onde o fio do golpe encosta na casca (FioDoMachado.cs: o caminho da lâmina no clipe, a partir da raiz do
+                // jogador), no lado e na altura de verdade, e a árvore se parte ali. Quem confere e conta é o anfitrião
+                float raio = -1f;
+                if (ArvoresDoMundo.Planta(chave, out var planta))
+                {
+                    float naAltura = transform.position.y + FioDoMachado.AlturaNaArvore - pe.y;
+                    pe += lakewood.CentroDaCasca(planta, naAltura);   // (10/12/2026: o centro do tronco nessa altura, sem mudar o y)
+                    raio = lakewood.RaioDaCasca(planta, naAltura, FioDoMachado.Angulo(pe, transform.position) * Mathf.Deg2Rad);
+                    if (raio <= 0.01f || raio > ArvoresDoMundo.RaioDoTronco(planta) * 1.5f) raio = ArvoresDoMundo.RaioDoTronco(planta) * 0.8f;   // (10/12/2026: a trava)
+                }
+                if (raio <= 0.01f) raio = 0.15f;
+                var contato = FioDoMachado.NoTronco(transform, pe, raio, out _);
+                redeDoLakewood.PedirGolpeNaArvore(chave, FioDoMachado.Angulo(pe, contato), contato.y - pe.y);
+                MarcarMadeira(chave, false, contato, new Vector3(pe.x - contato.x, 0f, pe.z - contato.z));   // (ArmaJogador.Preso.cs)
+                return true;
+            }
             // o lado do tronco onde o machado pegou (07/11/2026: os cortes dos lados; um dos 4, de 90 em 90° a partir do
             // norte); quem confere e conta é o anfitrião (MundoDaPartida.Arvores.cs)
             Vector3 d = ponto - pe;
@@ -1283,14 +1420,10 @@ namespace ZombieCityCleaner.Player
                 d.y = 0f;
             }
             int lado = Mathf.RoundToInt(Mathf.Repeat(Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, 360f) / 90f) & 3;
-            if (noLakewood) redeDoLakewood.PedirGolpeNaArvore(chave, (byte)lado, ponto.y - pe.y);
-            else mundo.PedirGolpeNaArvore(chave, (byte)lado, ponto.y - pe.y);
+            mundo.PedirGolpeNaArvore(chave, (byte)lado, ponto.y - pe.y);
             // (no mundo sorteado, o som e as lascas daqui mesmo: só o Lakewood os manda pela rede)
-            if (!noLakewood)
-            {
-                Efeitos.Som(Combat.SomDaMadeira.Golpes, ponto, 1f, true, 45f);
-                Efeitos.Lascas(ponto, -rede.cameraMundo.transform.forward);
-            }
+            Efeitos.Som(Combat.SomDaMadeira.Golpes, ponto, 1f, true, 45f);
+            Efeitos.Lascas(ponto, -rede.cameraMundo.transform.forward);
             return true;
         }
 
@@ -1489,9 +1622,13 @@ namespace ZombieCityCleaner.Player
             // a Recarga rápida (06/11/2026): as esperas e a animação dos braços 8% mais rápidas por ponto (a velocidade volta
             // no fim, ou no Update, se a recarga parar no meio)
             float rapido = 1f - 0.08f * Habilidades.Pontos(rede, Habilidade.RecargaRapida);
-            if (rapido < 1f && Animador != null)
+            // (08/12/2026) o rifle e a submetralhadora recarregam mais devagar que o Reload dos braços: ele toca mais devagar
+            float velocidadeDosBracos = (d.recargaDosBracos > 0f && !d.cartuchoACartucho ? d.recargaDosBracos / d.tempoRecarga : 1f) / rapido;
+            var animadorDosBracos = Animador;
+            if (Mathf.Abs(velocidadeDosBracos - 1f) > 0.001f && animadorDosBracos != null)
             {
-                Animador.speed = 1f / rapido;
+                animadorDosBracos.speed = velocidadeDosBracos;
+                _animadorAcelerado = animadorDosBracos;   // (a velocidade volta nele, mesmo se a arma da mão mudar no meio)
                 _recargaAcelerada = true;
             }
             bool vazia = Municao == 0;   // (19/11/2026: vazia, no fim puxa a alavanca, ou a bomba da espingarda)
@@ -1515,11 +1652,20 @@ namespace ZombieCityCleaner.Player
             {
                 Acao(ReloadId);
                 rede?.MostrarRecarga();
-                yield return new WaitForSeconds(d.carregadorSai * rapido);
+                // (08/12/2026) os sons do pente no tempo do que o dono vê: o corpo (a recarga nova, 1,15 e 1,88 s) ou os
+                // braços da 1ª pessoa, que tocam mais devagar (os quadros do Reload deles, esticados)
+                float sai = d.carregadorSai, entra = d.carregadorEntra;
+                bool corpoAparece = rede != null && (rede.EmTerceiraPessoa || (rede.Passageiro != null && rede.Passageiro.ArmaNoCorpo));
+                if (!corpoAparece && d.recargaDosBracos > 0f)
+                {
+                    sai = d.carregadorSaiDosBracos * d.tempoRecarga / d.recargaDosBracos;
+                    entra = d.carregadorEntraDosBracos * d.tempoRecarga / d.recargaDosBracos;
+                }
+                yield return new WaitForSeconds(sai * rapido);
                 Efeitos.Som(Efeitos.CarregadorSai(Atual), Boca.position, 0.6f, false);
-                yield return new WaitForSeconds((d.carregadorEntra - d.carregadorSai) * rapido);
+                yield return new WaitForSeconds((entra - sai) * rapido);
                 Efeitos.Som(Efeitos.CarregadorEntra(Atual), Boca.position, 0.8f, false);
-                yield return new WaitForSeconds((d.tempoRecarga - d.carregadorEntra) * rapido);
+                yield return new WaitForSeconds((d.tempoRecarga - entra) * rapido);
                 // o pente é completado com o que houver nas caixas (o que sobrou nele continua)
                 int balas = Mathf.Min(d.capacidade - Municao, Reserva);
                 Municao += balas;
@@ -1534,12 +1680,14 @@ namespace ZombieCityCleaner.Player
         }
 
         bool _recargaAcelerada;
+        Animator _animadorAcelerado;
 
         void VoltarVelocidadeDosBracos()
         {
             if (!_recargaAcelerada) return;
             _recargaAcelerada = false;
-            if (Animador != null) Animador.speed = 1f;
+            if (_animadorAcelerado != null) _animadorAcelerado.speed = 1f;
+            _animadorAcelerado = null;
         }
 
         void PararRecarga()
@@ -1562,11 +1710,26 @@ namespace ZombieCityCleaner.Player
         {
             _alvo = null;
             _dica = null;
-            // sentado num carro ou numa moto (08/11/2026, as mãos livres): o E é de quem senta (sair), não das coisas em volta
-            if (rede != null && rede.Passageiro != null && rede.Passageiro.NoCarro) return;
-            // na mão de um chefe (15/11/2026): nada de E (entrar no carro ou no caiaque dali escapava da mão e deixava a cápsula ligada)
-            if (movimento != null && movimento.NaMaoDoChefe) return;
-            int n = Physics.RaycastNonAlloc(cam.position, cam.forward, _acertos, alcanceDaMao, ~0, QueryTriggerInteraction.Collide);
+            // sentado num carro ou numa moto (08/11/2026, as mãos livres): o E é de quem senta (sair), não das coisas em volta;
+            // na mão de um chefe (15/11/2026): nada de E (entrar no carro ou no caiaque dali escapava da mão e deixava a cápsula
+            // ligada); (05/12/2026) preso na gosma, sentado no caiaque e montando (ArmaJogador.ListaDoE.cs, SemAlvoDoE)
+            if (SemAlvoDoE) return;
+            // (04/12/2026) na terceira pessoa, o raio sai da câmera, pelo meio da tela (onde está a mira), e não da cabeça: a
+            // gaveta do E é a que está debaixo da mira. Conta só o que fica depois da cabeça (nada entre a câmera e ela) e a
+            // até o alcance da mão da cabeça. Antes, colado num armário, o raio da cabeça corria paralelo à mira, uns 50 cm
+            // ao lado, e o E pegava a porta ou a gaveta vizinha
+            Vector3 cabeca = cam.position, origem = cam.position, direcao = cam.forward;
+            float alcance = alcanceDaMao, comeco = 0f;
+            bool pelaTela = rede != null && rede.EmTerceiraPessoa && rede.cameraMundo != null;
+            if (pelaTela)
+            {
+                var tela = rede.cameraMundo.transform;
+                origem = tela.position;
+                direcao = tela.forward;
+                comeco = Mathf.Max(0f, Vector3.Dot(cabeca - origem, direcao));
+                alcance = comeco + alcanceDaMao;
+            }
+            int n = Physics.RaycastNonAlloc(origem, direcao, _acertos, alcance, ~0, QueryTriggerInteraction.Collide);
             // em ordem de distância (o RaycastNonAlloc não ordena)
             for (int i = 1; i < n; i++)
             {
@@ -1583,14 +1746,23 @@ namespace ZombieCityCleaner.Player
             {
                 var hit = _acertos[i];
                 if (hit.collider == _corpo) continue;
+                if (pelaTela)
+                {
+                    // atrás da cabeça (entre a câmera e ela) ou o próprio corpo: não conta; longe demais da mão: acabou
+                    if (hit.distance < comeco - 0.05f || hit.collider.transform.IsChildOf(transform)) continue;
+                    if (Vector3.Distance(hit.point, cabeca) > alcanceDaMao + 0.15f) return;
+                }
                 var alvo = hit.collider.GetComponent<Interagivel>();
                 if (alvo == null)
                 {
                     // as partes dos sobreviventes (e os corpos no chão) não tapam a mochila do lado, nem o móvel o item
                     // do saque dentro dele
                     // (24/11/2026) nem o corpo caído do zumbi (as partes do boneco): o E revista o que ele deixou ali
-                    if (hit.collider.isTrigger || hit.collider.gameObject.layer == Sobreviventes.Sobrevivente.Camada
-                        || hit.collider.gameObject.layer == Zombies.CorpoDeZumbi.Camada || DeDentro(i, n, hit.point, null)) continue;
+                    // (04/12/2026) nem a cabeça do amigo encostado na proteção (a esfera do tiro sai da cápsula dele e
+                    // tapava o AmigoNaMira, o curativo pela lista do E)
+                    int camada = hit.collider.gameObject.layer;
+                    if (hit.collider.isTrigger || camada == Sobreviventes.Sobrevivente.Camada || camada == Zombies.CorpoDeZumbi.Camada
+                        || camada == JogadorRede.CamadaDaCabeca || DeDentro(i, n, hit.point, null)) continue;
                     return;
                 }
                 string dica = alvo.Dica(this);
@@ -1600,48 +1772,139 @@ namespace ZombieCityCleaner.Player
                     return;
                 }
                 if (DeDentro(i, n, hit.point, alvo)) continue;
+                if (alvo is World.ParteDoMovel primeira && hit.collider.isTrigger)
+                {
+                    var certa = PelaMalha(i, n, primeira, origem, direcao);
+                    if (certa != alvo) { alvo = certa; dica = certa.Dica(this); }
+                }
                 _alvo = alvo;
                 _dica = dica;
                 return;
             }
         }
 
+        // (04/12/2026) duas partes do mesmo móvel juntas no raio (a gaveta em cima da porta): as caixas delas são um pouco maiores
+        // que elas, e de cima, colado no armário, o raio para a porta passava antes pela caixa da gaveta. Vale a parte que o raio
+        // pega de verdade (a malha dela) primeiro; se o raio não pega a malha de nenhuma, a primeira caixa
+        // (05/12/2026, a revisão da etapa 2 do Docs/28) no fogão, olhando de lado, a mira na gaveta passava antes pela caixa da
+        // porta do forno (o puxador a deixa 4 cm mais funda que a porta) e o gatilho da gaveta começava até 35 cm depois do
+        // dele: a janela vai a 60 cm, e o raio é medido nos triângulos de cada parte (as 153 malhas das partes que abrem são
+        // legíveis e pequenas: a porta do forno tem 124 triângulos)
+        // (05/12/2026, a segunda revisão) a janela acaba no primeiro sólido depois da parte (a parede): o raio que passava
+        // pela sobra do gatilho do espelho-armário, sem tocar nele, atravessava a parede e abria o armário do banheiro vizinho
+        // (o do outro lado dela, na mesma altura); a parte vale só se o raio pega a malha dela antes desse sólido
+        World.ParteDoMovel PelaMalha(int i, int n, World.ParteDoMovel primeira, Vector3 origem, Vector3 direcao)
+        {
+            float limite = _acertos[i].distance + 0.6f, parede = float.MaxValue;
+            int fim = i + 1;
+            while (fim < n && _acertos[fim].distance <= limite)
+            {
+                if (TapaOE(_acertos[fim].collider)) { parede = _acertos[fim].distance + 0.01f; break; }
+                fim++;
+            }
+            World.ParteDoMovel melhor = null;
+            float menor = float.MaxValue;
+            for (int j = i; j < fim; j++)
+            {
+                if (!(_acertos[j].collider.GetComponent<Interagivel>() is World.ParteDoMovel p) || p.Dica(this) == null) continue;
+                if (NaMalha(p, origem, direcao, out float d) && d <= parede && d < menor) { menor = d; melhor = p; }
+            }
+            return melhor != null ? melhor : primeira;
+        }
+
+        // um sólido que para o raio do E (como no laço do ProcurarAlvo): não o próprio corpo, nem as partes dos sobreviventes,
+        // dos zumbis caídos e a cabeça do amigo
+        bool TapaOE(Collider c)
+        {
+            if (c == null || c.isTrigger || c == _corpo || c.transform.IsChildOf(transform)) return false;
+            int camada = c.gameObject.layer;
+            return camada != Sobreviventes.Sobrevivente.Camada && camada != Zombies.CorpoDeZumbi.Camada && camada != JogadorRede.CamadaDaCabeca;
+        }
+
+        // onde o raio pega a malha da parte: nos triângulos dela (a malha legível) ou, sem poder ler, na caixa dela (nas
+        // coordenadas dela, sem a sobra do gatilho)
+        static bool NaMalha(World.ParteDoMovel p, Vector3 origem, Vector3 direcao, out float distancia)
+        {
+            distancia = 0f;
+            var filtro = p.parte != null ? p.parte.GetComponent<MeshFilter>() : null;
+            var malha = filtro != null ? filtro.sharedMesh : null;
+            if (malha == null) return false;
+            var t = filtro.transform;
+            Vector3 o = t.InverseTransformPoint(origem), d = t.InverseTransformVector(direcao);
+            var local = new Ray(o, d);
+            if (!malha.bounds.IntersectRay(local, out float dl)) return false;
+            if (!malha.isReadable)
+            {
+                distancia = Vector3.Distance(t.TransformPoint(local.GetPoint(dl)), origem);
+                return true;
+            }
+            var (v, ix) = TriangulosDa(malha);
+            float k = float.MaxValue;
+            for (int a = 0; a + 2 < ix.Length; a += 3)
+                if (NoTriangulo(o, d, v[ix[a]], v[ix[a + 1]], v[ix[a + 2]], out float s) && s < k) k = s;
+            if (k == float.MaxValue) return false;
+            distancia = Vector3.Distance(t.TransformPoint(o + d * k), origem);
+            return true;
+        }
+
+        // os vértices e os triângulos das malhas das partes (lidos uma vez; as malhas pintadas são do mundo e somem com ele:
+        // a lista recomeça se crescer demais)
+        static readonly System.Collections.Generic.Dictionary<Mesh, (Vector3[], int[])> _triangulosDasPartes = new System.Collections.Generic.Dictionary<Mesh, (Vector3[], int[])>();
+        static (Vector3[], int[]) TriangulosDa(Mesh malha)
+        {
+            if (_triangulosDasPartes.TryGetValue(malha, out var tri)) return tri;
+            if (_triangulosDasPartes.Count > 256) _triangulosDasPartes.Clear();
+            tri = (malha.vertices, malha.triangles);
+            _triangulosDasPartes[malha] = tri;
+            return tri;
+        }
+
+        // o raio o + d·s no triângulo abc (Möller–Trumbore, dos dois lados): o s do encontro (s > 0)
+        static bool NoTriangulo(Vector3 o, Vector3 d, Vector3 a, Vector3 b, Vector3 c, out float s)
+        {
+            s = 0f;
+            Vector3 e1 = b - a, e2 = c - a, p = Vector3.Cross(d, e2);
+            float det = Vector3.Dot(e1, p);
+            if (det > -1e-12f && det < 1e-12f) return false;
+            float inv = 1f / det;
+            Vector3 q = o - a;
+            float u = Vector3.Dot(q, p) * inv;
+            if (u < 0f || u > 1f) return false;
+            Vector3 r = Vector3.Cross(q, e1);
+            float w = Vector3.Dot(d, r) * inv;
+            if (w < 0f || u + w > 1f) return false;
+            s = Vector3.Dot(e2, r) * inv;
+            return s > 0f;
+        }
+
         // o E na coisa da mira: aperta (Usar) ou começa a segurar (Segurar mais que 0: arrombar a porta trancada)
         /// <summary>O veículo em que ele está sentado (o tiro e o golpe do garupa e dos passageiros não pegam nele), ou null.</summary>
         Transform MeuVeiculo => rede != null && rede.Passageiro != null && rede.Passageiro.Carro != null ? rede.Passageiro.Carro.transform : null;
 
+        // (04/12/2026, a etapa 2 do Docs/28) o E vale para a opção escolhida na lista: um toque usa; com tempo, começa a segurar
+        // (e outra opção escolhida no meio cancela)
         void ApertouE()
         {
-            float t = _alvo.Segurar(this);
-            if (t <= 0f)
+            if (_opcoes.Count == 0) return;
+            var o = _opcoes[Mathf.Clamp(_escolha, 0, _opcoes.Count - 1)];
+            if (o.dono == null) return;
+            if (o.segurar <= 0f)
             {
-                _alvo.Usar(this);
+                o.dono.UsarOpcao(this, o.id);
                 return;
             }
-            _segurando = _alvo;
+            _segurando = o.dono;
+            _segurandoId = o.id;
+            _segurandoAlvo = _alvo;
             _segurarDesde = Time.time;
-            _segurarTempo = t;
-            _segurarPeloClique = false;
-            _segurarComToque = _alvo.ToqueUsa(this);
+            _segurarTempo = o.segurar;
+            _segurarComToque = o.toqueUsa;
         }
 
-        /// <summary>
-        /// Segurar o clique na coisa da mira (11/11/2026, a etapa 5b: consertar a barricada de tábuas), como o E: a barra
-        /// embaixo da mira; soltar o clique ou tirar a mira cancela; no tempo, o <see cref="Interagivel.Segurado"/>.
-        /// </summary>
-        public void SegurarOClique(Interagivel coisa, float tempo)
-        {
-            if (coisa == null || tempo <= 0f) return;
-            _segurando = coisa;
-            _segurarDesde = Time.time;
-            _segurarTempo = tempo;
-            _segurarPeloClique = true;
-            _segurarComToque = false;
-        }
-
+        // (04/12/2026, a etapa 2 do Docs/28: "tudo pelo E") saiu o segurar do clique (o conserto da barricada de tábuas, desde
+        // 11/11/2026): o conserto é a opção "Consertar a barricada", segurando o E
         Interagivel _segurando;
         float _segurarDesde, _segurarTempo;
-        bool _segurarPeloClique;
         // um toque no E (soltar antes disto, em s) usa a coisa que deixa (Interagivel.ToqueUsa)
         const float ToqueCurto = 0.3f;
 
@@ -1649,12 +1912,10 @@ namespace ZombieCityCleaner.Player
         // também usa o toque curto (a mesa de oficina, a fogueira, o núcleo, o portão, a porta com as tábuas), o segurar só
         // aparece (a barra, o texto e o som) depois do tempo do toque: antes disso, ainda pode ser só um toque
         bool _segurarComToque;
-        bool AindaPodeSerToque => _segurando != null && _segurarComToque && !_segurarPeloClique && Time.time - _segurarDesde < ToqueCurto;
+        bool AindaPodeSerToque => _segurando != null && _segurarComToque && Time.time - _segurarDesde < ToqueCurto;
 
-        /// <summary>A coisa em que o jogador está segurando o E (ou o clique) agora (null: nenhuma, ou ainda pode ser um toque).</summary>
+        /// <summary>A coisa em que o jogador está segurando o E agora (null: nenhuma, ou ainda pode ser um toque).</summary>
         public Interagivel SegurandoAgora => AindaPodeSerToque ? null : _segurando;
-        /// <summary>O que se segura agora é o clique (o conserto da barricada de tábuas), não o E.</summary>
-        public bool SegurandoPeloClique => _segurando != null && _segurarPeloClique;
 
         // uma coisa mais adiante no raio que ganha da do acerto i (o saque dentro do móvel: veja Interagivel.GanhaDe)
         bool DeDentro(int i, int n, Vector3 ponto, Interagivel antes)
@@ -1673,7 +1934,38 @@ namespace ZombieCityCleaner.Player
             if (MenuOnline.Aberto || MenuOnline.ComTela || MenuOnline.Cinema || (ModoVideo.Ligado && !ModoVideo.MostrarMira) || GravacaoNoMundo.SemMira) return;
             float u = Screen.height / 720f, cx = Screen.width / 2f, cy = Screen.height / 2f;
             float t = Mathf.Max(1f, Mathf.Round(2 * u));
-            if (NaLuneta) Luneta(cx, cy, u);
+            if (NaLuneta)
+            {
+                // (05/12/2026, a revisão) a luneta vista da terceira pessoa (o clique do direito): a câmera não treme (só a primeira
+                // pessoa treme, EfeitosDoCorpo), e o tremor do braço e o calafrio iam só no tiro, com a cruz parada; agora a
+                // cruz anda com eles, para onde o tiro vai. E o que fica no caminho do tiro perto da cabeça (a beira da porta, a
+                // coluna), fora do que a luneta mostra, deixa a cruz laranja, como a mira de fora
+                float rx = cx, ry = cy;
+                bool bloqueada = false;
+                if (rede != null && rede.EmTerceiraPessoa && rede.cameraMundo != null)
+                {
+                    var camL = rede.cameraMundo;
+                    if (EfeitosDoCorpo.Local != null)
+                    {
+                        var desvio = EfeitosDoCorpo.Local.DesvioDaMira;
+                        if (Quaternion.Angle(desvio, Quaternion.identity) > 0.01f)
+                        {
+                            Vector3 sp = camL.WorldToScreenPoint(camL.transform.position + camL.transform.rotation * (desvio * Vector3.forward) * 100f);
+                            if (sp.z > 0f)
+                            {
+                                float escala = (float)Screen.width / Mathf.Max(1, camL.pixelWidth);
+                                rx = sp.x * escala;
+                                ry = Screen.height - sp.y * escala;
+                            }
+                        }
+                    }
+                    bloqueada = CameraTerceiraPessoa.MiraBloqueada.HasValue;
+                }
+                Luneta(cx, cy, u, rx, ry, bloqueada);
+                // (05/12/2026, a revisão) a marca de acerto vai na cruz (para onde o tiro foi), não no meio da tela
+                cx = rx;
+                cy = ry;
+            }
             else
             {
                 // mira: um ponto com quatro tracinhos
@@ -1717,10 +2009,14 @@ namespace ZombieCityCleaner.Player
                 // não cabiam nos 400u (à esquerda fica a barra de atalhos): quebravam numa caixa de uma linha só, e a de cima
                 // saía cortada no alto. Agora em duas linhas de propósito, o que fazer embaixo, com a altura delas, subindo a
                 // partir do fundo de antes (altura − 20u; em cima, nada até os símbolos dos estados, em altura − 132u)
+                // (a segunda revisão de 05/12/2026) nadando, o G não larga: sair da água, em vez do "G: LARGAR"
+                bool naAgua = NaAgua;
+                string largar = naAgua ? "SAIA DA ÁGUA PARA LARGAR" : "G: LARGAR";
                 _conteudoDoPneu.text = Inventario.PneuDasMaosFurado
-                    ? $"PNEU FURADO NAS MÃOS ({Inventario.EstadoDoPneuNasMaos}%)\nR: REMENDAR  ·  G: LARGAR"
-                    : Inventario.EstadoDoPneuNasMaos == 0 ? "PNEU RASGADO NAS MÃOS (SEM REMENDO)\nG: LARGAR"
-                    : $"PNEU NAS MÃOS ({Inventario.EstadoDoPneuNasMaos}%)  ·  PESADO  ·  G: LARGAR";
+                    ? $"PNEU FURADO NAS MÃOS ({Inventario.EstadoDoPneuNasMaos}%)\nR: REMENDAR  ·  {largar}"
+                    : Inventario.EstadoDoPneuNasMaos == 0 ? $"PNEU RASGADO NAS MÃOS (SEM REMENDO)\n{largar}"
+                    : naAgua ? $"PNEU NAS MÃOS ({Inventario.EstadoDoPneuNasMaos}%)  ·  PESADO\n{largar}"
+                    : $"PNEU NAS MÃOS ({Inventario.EstadoDoPneuNasMaos}%)  ·  PESADO  ·  {largar}";
                 float altoDoPneu = Mathf.Max(30f * u, pesado.CalcHeight(_conteudoDoPneu, 400f * u));
                 GUI.Label(new Rect(Screen.width - 420 * u, Screen.height - 20 * u - altoDoPneu, 400 * u, altoDoPneu), _conteudoDoPneu, pesado);
             }
@@ -1753,57 +2049,9 @@ namespace ZombieCityCleaner.Player
                     GUI.Label(new Rect(Screen.width - 360 * u, Screen.height - 98 * u, 340 * u, 24 * u), $"SEM {(Itens.NomeDaMunicao(d.calibre).StartsWith("munição") ? "" : "MUNIÇÃO ")}{Itens.NomeDaMunicao(d.calibre).ToUpperInvariant()}", aviso);
                 }
             }
-            // o que se usa com E (pegar um item ou uma arma do painel, abrir a porta, acender a luz)
-            if (_dica != null)
-            {
-                // com uma sombra embaixo, para ler na frente de coisa clara (a porta na luz da lanterna)
-                // (a do saque tem o nome do item na cor da raridade: a sombra vai sem a cor)
-                var dica = EstilosDoHud.Rotulo(Mathf.RoundToInt(17 * u), FontStyle.Normal, TextAnchor.UpperCenter, true);
-                // (26/11/2026, a pedido do Pedro: os textos cortados pela metade) a dica mais larga (até 900u) e com a altura
-                // dela: a que não cabia nos 600u (a mesa de oficina com as sobras, o núcleo da base, a barricada de tábuas, a
-                // cama, o alarme, a porta trancada, a fogueira portátil) quebrava numa segunda linha que a caixa de 30u cortava
-                // ao meio. Agora a que ainda não cabe sai em duas linhas inteiras, crescendo para cima: o fundo fica nos mesmos
-                // cy + 70u de antes, e a barra e o texto do segurar (e os do Tratamento e o XP, que ficam ali) não mudam
-                float largura = Mathf.Min(900f * u, Screen.width - 32f * u);
-                if (_dica != _dicaMedida || largura != _larguraDaDica || Screen.height != _telaDaDica)
-                {
-                    _dicaMedida = _dica;
-                    _larguraDaDica = largura;
-                    _telaDaDica = Screen.height;
-                    _conteudoDaDica.text = _dica;
-                    _alturaDaDica = Mathf.Max(30f * u, dica.CalcHeight(_conteudoDaDica, largura));
-                }
-                // (sem subir até a mira, que vai até cy + 13u: com três linhas, numa janela estreita, ela desce)
-                var caixa = new Rect(cx - largura / 2f, Mathf.Max(cy + 16f * u, cy + 70f * u - _alturaDaDica), largura, _alturaDaDica);
-                dica.normal.textColor = new Color(0f, 0f, 0f, 0.8f);
-                float s = Mathf.Max(1f, Mathf.Round(1.5f * u));
-                GUI.Label(new Rect(caixa.x + s, caixa.y + s, caixa.width, caixa.height), SemCor(_dica), dica);
-                dica.normal.textColor = new Color(0.95f, 0.93f, 0.85f);
-                GUI.Label(caixa, _dica, dica);
-                // segurando o E: a barra do tempo (e o que está fazendo)
-                if (_segurando != null && _segurarTempo > 0f && !AindaPodeSerToque)
-                {
-                    // (26/11/2026) depois do tempo do toque, a barra começa vazia e enche no que falta
-                    float atraso = _segurarComToque && !_segurarPeloClique ? ToqueCurto : 0f;
-                    float k = Mathf.Clamp01((Time.time - _segurarDesde - atraso) / Mathf.Max(0.05f, _segurarTempo - atraso));
-                    float w = 220 * u, h = Mathf.Max(3f, Mathf.Round(6 * u));
-                    // (logo embaixo da dica: nos cy + 74u de sempre, só mais embaixo se ela tiver descido)
-                    var barra = new Rect(cx - w / 2, Mathf.Max(cy + 74 * u, caixa.yMax + 4 * u), w, h);
-                    Retangulo(barra.x - 1, barra.y - 1, barra.width + 2, barra.height + 2, new Color(0f, 0f, 0f, 0.6f));
-                    Retangulo(barra.x, barra.y, barra.width * k, barra.height, new Color(0.95f, 0.85f, 0.45f, 0.95f));
-                    string texto = _segurando.Segurando(this);
-                    if (texto != null)
-                    {
-                        var pequeno = EstilosDoHud.Rotulo(Mathf.RoundToInt(14 * u), FontStyle.Normal, TextAnchor.UpperCenter);
-                        // (26/11/2026, o teste da mesa: "Desmontando a mesa" sumia no tampo claro) com a sombra, como a dica
-                        float sombra = Mathf.Max(1f, Mathf.Round(1.5f * u));
-                        pequeno.normal.textColor = new Color(0f, 0f, 0f, 0.8f);
-                        GUI.Label(new Rect(cx - 300 * u + sombra, barra.y + 10 * u + sombra, 600 * u, 24 * u), texto, pequeno);
-                        pequeno.normal.textColor = new Color(0.9f, 0.88f, 0.8f);
-                        GUI.Label(new Rect(cx - 300 * u, barra.y + 10 * u, 600 * u, 24 * u), texto, pequeno);
-                    }
-                }
-            }
+            // o que se usa com E (pegar um item ou uma arma do painel, abrir a porta, acender a luz): desde 04/12/2026 (a etapa 2
+            // do Docs/28), as bolinhas e a lista de opções presa à coisa, com a barra do segurar embaixo (ArmaJogador.ListaDoE.cs)
+            DesenharOE(cx, cy, u);
         }
 
         // o texto sem as marcas de cor do texto rico (<color=...> e </color>)
@@ -1861,7 +2109,24 @@ namespace ZombieCityCleaner.Player
         /// A luneta na tela: o círculo do tamanho da altura da tela, preto em volta (com a borda escurecendo para dentro)
         /// e o retículo: as linhas grossas vêm da borda e afinam perto do meio, com um ponto vermelho no centro.
         /// </summary>
-        static void Luneta(float cx, float cy, float u)
+        /// <summary>
+        /// (05/12/2026, os textos sobrepostos) até onde sobe, no canto de baixo à direita, o que o <see cref="OnGUI"/> desenha da
+        /// arma na mão: a munição, o nome dela e os avisos (sem munição, emperrou, quebrada); <see cref="Screen.height"/> sem
+        /// nada (o script desligado, a tela aberta, sem arma). O velocímetro do piloto armado da moto sobe para cima disto.
+        /// </summary>
+        public float TopoDoHudDaArma(float u)
+        {
+            if (!isActiveAndEnabled || MenuOnline.Aberto || MenuOnline.ComTela || MenuOnline.Cinema || (ModoVideo.Ligado && !ModoVideo.MostrarMira)
+                || GravacaoNoMundo.SemMira || MaosOcupadas || !ComArma) return Screen.height;   // (o pneu nas mãos não entra no veículo)
+            int desgaste = Inventario != null ? Inventario.DesgasteDe(_id) : 0;
+            if (desgaste >= 100 || Time.time < _emperrouAte) return Screen.height - 122f * u;
+            if (Time.time < _semMunicaoAte) return Screen.height - 98f * u;
+            return Screen.height - 74f * u;
+        }
+
+        // o círculo fica no meio da tela; a cruz, em (rx, ry): para onde o tiro vai (com o tremor, um pouco fora do meio).
+        // 'bloqueada': algo perto da cabeça no caminho do tiro, a cruz laranja (05/12/2026)
+        static void Luneta(float cx, float cy, float u, float rx, float ry, bool bloqueada)
         {
             if (_texturaDaLuneta == null) _texturaDaLuneta = TexturaDaLuneta();
             float lado = Screen.height;
@@ -1869,16 +2134,21 @@ namespace ZombieCityCleaner.Player
             GUI.DrawTexture(r, _texturaDaLuneta);
             Retangulo(0f, 0f, r.x + 1f, Screen.height, Color.black);
             Retangulo(r.xMax - 1f, 0f, Screen.width - r.xMax + 1f, Screen.height, Color.black);
-            var preto = new Color(0f, 0f, 0f, 0.92f);
+            var preto = bloqueada ? new Color(0.95f, 0.5f, 0.15f, 0.92f) : new Color(0f, 0f, 0f, 0.92f);
             float fino = Mathf.Max(1f, Mathf.Round(1.5f * u)), grosso = Mathf.Round(5f * u), raio = lado * 0.47f, vao = lado * 0.15f;
-            Retangulo(cx - raio, cy - fino / 2f, raio * 2f, fino, preto);
-            Retangulo(cx - fino / 2f, cy - raio, fino, raio * 2f, preto);
-            Retangulo(cx - raio, cy - grosso / 2f, raio - vao, grosso, preto);
-            Retangulo(cx + vao, cy - grosso / 2f, raio - vao, grosso, preto);
-            Retangulo(cx - grosso / 2f, cy + vao, grosso, raio - vao, preto);
-            Retangulo(cx - grosso / 2f, cy - raio, grosso, raio - vao, preto);
+            // (05/12/2026, a revisão) as linhas vão de borda a borda do círculo (preso no meio da tela) na altura e na coluna
+            // da cruz: com a cruz fora do meio, elas não entram mais na moldura preta (laranja, apareciam por cima dela)
+            float hx = Mathf.Sqrt(Mathf.Max(0f, raio * raio - (ry - cy) * (ry - cy)));
+            float hy = Mathf.Sqrt(Mathf.Max(0f, raio * raio - (rx - cx) * (rx - cx)));
+            float esq = cx - hx, dir = cx + hx, cima = cy - hy, baixo = cy + hy;
+            Retangulo(esq, ry - fino / 2f, dir - esq, fino, preto);
+            Retangulo(rx - fino / 2f, cima, fino, baixo - cima, preto);
+            Retangulo(esq, ry - grosso / 2f, Mathf.Max(0f, rx - vao - esq), grosso, preto);
+            Retangulo(rx + vao, ry - grosso / 2f, Mathf.Max(0f, dir - rx - vao), grosso, preto);
+            Retangulo(rx - grosso / 2f, ry + vao, grosso, Mathf.Max(0f, baixo - ry - vao), preto);
+            Retangulo(rx - grosso / 2f, cima, grosso, Mathf.Max(0f, ry - vao - cima), preto);
             float ponto = Mathf.Max(2f, Mathf.Round(3f * u));
-            Retangulo(cx - ponto / 2f, cy - ponto / 2f, ponto, ponto, new Color(0.85f, 0.12f, 0.08f, 0.95f));
+            Retangulo(rx - ponto / 2f, ry - ponto / 2f, ponto, ponto, bloqueada ? new Color(1f, 0.6f, 0.2f, 0.95f) : new Color(0.85f, 0.12f, 0.08f, 0.95f));
         }
 
         // o círculo da luneta: transparente no meio, escurecendo perto da borda e preto fora

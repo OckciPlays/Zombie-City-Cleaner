@@ -30,7 +30,7 @@ namespace ZombieCityCleaner.Sobreviventes
     ///    cidade os grupos dela esperam a primeira emboscada (<see cref="EmboscadasDoMundo.PrimeiraEmCurso"/>).
     /// O F1 põe o grupo perto e tira todos.
     /// </summary>
-    public class SobreviventesDoMundo : NetworkBehaviour
+    public partial class SobreviventesDoMundo : NetworkBehaviour
     {
         public static SobreviventesDoMundo Instancia { get; private set; }
 
@@ -98,6 +98,7 @@ namespace ZombieCityCleaner.Sobreviventes
             if (GetComponent<EmboscadasDoMundo>() == null) gameObject.AddComponent<EmboscadasDoMundo>();
             // os moradores do bunker (06/11/2026, a parte 6 do Plano_NPCs_Bunker.md), também daqui
             if (GetComponent<Moradores.MoradoresDoBunker>() == null) gameObject.AddComponent<Moradores.MoradoresDoBunker>();
+            CriarAsListasDaParteB();   // (10/12/2026, a Parte B do Docs/32: SobreviventesDoMundo.ParteB.cs)
             // as falas já prontas (16/11/2026: a tabela delas era montada na primeira fala, 9 ms no meio da partida)
             System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(FalasDosSobreviventes).TypeHandle);
         }
@@ -115,6 +116,7 @@ namespace ZombieCityCleaner.Sobreviventes
             _ativos.Clear();
             _aNascer.Clear();
             _proximoNascimento = 0f;
+            if (IsServer) ZerarAsListasDaParteB();
         }
 
         public override void OnNetworkDespawn()

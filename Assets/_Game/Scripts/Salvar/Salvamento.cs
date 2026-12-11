@@ -246,6 +246,14 @@ namespace ZombieCityCleaner.Salvar
             if (ItensNoMundo.Instancia != null)
                 foreach (var it in ItensNoMundo.Instancia.Copia())
                     m.itens.Add(new ItemNoChaoSalvo { item = (int)it.item, apoio = it.apoio, giro = it.giro, qtd = it.qtd, desgaste = it.desgaste, cores = unchecked((long)it.cores) });
+            // (05/12/2026, a revisão do Docs/29) o pneu que um golpe forte derrubou e ainda rola (até 7 s) não é item do chão
+            // ainda: vai no save onde está agora (ele continua rolando; quando parar, vira o item do chão do save seguinte)
+            foreach (var (apoio, giro, estado) in PneuRolando.ParaSalvar())
+                m.itens.Add(new ItemNoChaoSalvo { item = (int)Item.Pneu, apoio = apoio, giro = giro, qtd = estado });
+            // (05/12/2026, Docs/30) o machado cravado num zumbi vivo: os zumbis não voltam do save, e ele fica no chão, no pé dele
+            if (Zombies.ZombieManager.Instancia != null)
+                foreach (var (item, apoio, giro, desgaste, cores) in Zombies.ZombieManager.Instancia.MachadosParaOSave())
+                    m.itens.Add(new ItemNoChaoSalvo { item = (int)item, apoio = apoio, giro = giro, qtd = Itens.QuantidadePadrao(item), desgaste = desgaste, cores = unchecked((long)cores) });
 
             m.construcoes.Clear();
             if (ConstrucoesNoMundo.Instancia != null)
@@ -258,6 +266,8 @@ namespace ZombieCityCleaner.Salvar
             foreach (var k in Caiaque.Todos)
                 if (k != null && k.IsSpawned) m.caiaques.Add(new CaiaqueSalvo { pos = k.transform.position, giro = k.transform.rotation });
             m.carros.Clear();
+            // (10/12/2026, a etapa 3 do Docs/32) os veículos do mapa que já nasceram (a sobrevivência)
+            if (_mundo == null && LakewoodNaCena.Instancia != null) m.veiculosDoMapa = LakewoodNaCena.Instancia.VeiculosDoMapaPostos;
             foreach (var carro in Carro.Todos)
             {
                 if (carro == null || !carro.IsSpawned) continue;
@@ -279,6 +289,8 @@ namespace ZombieCityCleaner.Salvar
 
             m.arvoresCortadas = _mundo != null ? _mundo.ArvoresCortadas() : _lakewood.ArvoresCortadas();   // (06/11/2026)
             m.troncosNoChao = _lakewood != null ? _lakewood.TroncosNoChao() : new List<World.TroncoNoChao>();   // (18/11/2026)
+            m.tocosDasArvores = _lakewood != null ? _lakewood.TocosDasArvores() : new List<World.TocoDaArvore>();   // (05/12/2026)
+            m.machadosCravados = _lakewood != null ? _lakewood.MachadosCravados() : new List<World.MachadoCravado>();   // (05/12/2026, Docs/30)
             if (_lakewood != null)
             {
                 m.primeiraMissao = m.primeiraMissao || _lakewood.PrimeiraMissaoCumprida;   // (24/11/2026, a primeira missão)
@@ -362,13 +374,22 @@ namespace ZombieCityCleaner.Salvar
 
             m.carrosQuebrados.Clear();
             if (Sobreviventes.CarrosQuebradosDoMundo.Instancia != null)
+            {
+                var vagas = Sobreviventes.CarrosQuebradosDoMundo.Instancia.CopiaDasVagas();
                 foreach (var c in Sobreviventes.CarrosQuebradosDoMundo.Instancia.Copia())
-                    m.carrosQuebrados.Add(new CarroQuebradoSalvo { estado = (int)c.estado, mortos = c.mortos, pneu = c.pneu, falta = c.falta });
+                {
+                    var salvo = new CarroQuebradoSalvo { estado = (int)c.estado, mortos = c.mortos, pneu = c.pneu, falta = c.falta };
+                    int q = m.carrosQuebrados.Count;
+                    if (q < vagas.Count) (salvo.vaga, salvo.resolvido, salvo.espera) = (vagas[q].vaga + 1, vagas[q].resolvido, vagas[q].espera);
+                    m.carrosQuebrados.Add(salvo);
+                }
+            }
 
             m.basesMilitares.Clear();
             if (Sobreviventes.BasesMilitaresDoMundo.Instancia != null)
                 foreach (var (indice, mortos, geracao, dia) in Sobreviventes.BasesMilitaresDoMundo.Instancia.Copia())
                     m.basesMilitares.Add(new BaseMilitarSalva { indice = indice, mortos = mortos, geracao = geracao, diaDoReforco = dia });
+            Sobreviventes.SobreviventesDoMundo.Instancia?.CopiarAParteB(m);   // (10/12/2026, a Parte B do Docs/32)
 
             m.marcas.Clear();
             var marcasDoMundo = _mundo != null ? _mundo.CopiaDasMarcas() : _lakewood != null ? _lakewood.CopiaDasMarcas() : null;
@@ -524,6 +545,19 @@ namespace ZombieCityCleaner.Salvar
             IrParaRpc(pos.pos, pos.giro, RpcTarget.Single(j.OwnerClientId, RpcTargetUse.Temp));
         }
 
+        /// <summary>
+        /// No anfitrião (05/12/2026, a revisão do Docs/29): onde o personagem que está entrando vai aparecer (a mesma regra do
+        /// <see cref="AoCarregarPersonagem"/>), ou null se ele fica onde nasceu. O que não coube na mochila dele (e os pneus a
+        /// mais de um save antigo) cai lá, aos pés dele, e não no nascimento.
+        /// </summary>
+        public Vector3? OndeVaiAparecer(JogadorRede j)
+        {
+            if (!IsServer || j == null || Atual == null) return null;
+            if (_lakewood != null && _lakewood.Antes) return null;
+            var pos = Atual.PosicaoDe(j.Chave.Value);
+            return pos == null || pos.antes ? (Vector3?)null : pos.pos;
+        }
+
         [Rpc(SendTo.SpecifiedInParams)]
         void IrParaRpc(Vector3 pos, float giro, RpcParams parametros = default) => StartCoroutine(IrPara(pos, giro));
 
@@ -650,8 +684,10 @@ namespace ZombieCityCleaner.Salvar
             }
             else if (_lakewood != null)
             {
+                _lakewood.RestaurarTocos(m.tocosDasArvores);   // as alturas dos tocos, antes das cortadas (05/12/2026)
                 _lakewood.RestaurarArvores(m.arvoresCortadas);
                 _lakewood.RestaurarTroncos(m.troncosNoChao);   // as árvores caídas (18/11/2026)
+                _lakewood.RestaurarMachados(m.machadosCravados);   // os machados cravados na madeira (05/12/2026: depois das árvores e dos troncos)
                 _lakewood.RestaurarACampanha(m.faseDaCampanha, m.passoDaCampanha, m.primeiraMissao, m.campanhaComDiaZero, m.campanhaComOBunker);   // o caderno das missões (25/11/2026)
                 _lakewood.RestaurarPaineis(m.paineisDesmontados);
             }
@@ -702,6 +738,13 @@ namespace ZombieCityCleaner.Salvar
                         pneu = (byte)Mathf.Clamp(c.pneu, 0, 100), falta = (byte)Mathf.Clamp(c.falta, 0, 250),
                     });
                 Sobreviventes.CarrosQuebradosDoMundo.Instancia?.Restaurar(quebrados);
+                // (10/12/2026) as vagas do Lakewood: só com todas no save (um save de antes não tem; as cenas recomeçam)
+                if (m.carrosQuebrados.TrueForAll(c => c.vaga > 0))
+                {
+                    var vagas = new List<(int, float, float)>(m.carrosQuebrados.Count);
+                    foreach (var c in m.carrosQuebrados) vagas.Add((c.vaga - 1, c.resolvido, c.espera));
+                    Sobreviventes.CarrosQuebradosDoMundo.Instancia?.RestaurarAsVagas(vagas);
+                }
             }
 
             if (m.marcas != null && m.marcas.Count > 0 && (_mundo != null || _lakewood != null))
@@ -718,6 +761,7 @@ namespace ZombieCityCleaner.Salvar
                 foreach (var b in m.basesMilitares) bases.Add((b.indice, b.mortos, b.geracao, b.diaDoReforco));
                 Sobreviventes.BasesMilitaresDoMundo.Instancia?.Restaurar(bases);
             }
+            Sobreviventes.SobreviventesDoMundo.Instancia?.RestaurarAParteB(m);   // (10/12/2026, a Parte B do Docs/32)
 
             var mochilas = new List<(MochilaNoChao, List<ItemNaMochila>)>(m.mochilas.Count);
             foreach (var s in m.mochilas)

@@ -157,13 +157,15 @@ namespace ZombieCityCleaner.Player
             InventarioJogador.AvisoLocal($"Tocando {Titulos[t.musica]}");
         }
 
-        void Parar()
+        /// <summary>No dono: para de tocar (o pneu chegou às mãos, 05/12/2026).</summary>
+        public void Parar()
         {
             if (_rede != null && _rede.IsOwner && _rede.Tocando.Value.instrumento != 0) _rede.Tocando.Value = default;
         }
 
         bool PodeTocar() =>
             (_rede.Vida == null || !_rede.Vida.Caido.Value) && (_rede.Passageiro == null || !_rede.Passageiro.NoCarro)
+            && (_rede.Inventario == null || !_rede.Inventario.CarregandoPneu)   // (com o pneu nas mãos, não: 05/12/2026)
             && !(_rede.TryGetComponent<MovimentoPrimeiraPessoa>(out var mov) && mov.Nadando);
 
         /// <summary>

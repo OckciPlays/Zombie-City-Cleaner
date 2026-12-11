@@ -382,7 +382,8 @@ namespace ZombieCityCleaner.Fauna
                 if (!_temDestino) Ir(p + Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward * 400f, Dados.correr * 0.6f);
                 return;
             }
-            Vector3 resto = g.resto;
+            // (02/12/2026) o resto dele, no bando da horda (se o dele sumiu, outro do bando)
+            Vector3 resto = f.PratoDo(this, g);
             // gente perto: sobe e roda
             bool genteNoResto = FaunaDoMundo.PertoDeAlguem(resto, 30f);
             if (genteNoResto) _semGenteDesde = agora;
@@ -409,7 +410,7 @@ namespace ZombieCityCleaner.Fauna
                 _temDestino = false;
                 _velAlvo = 0f;
                 Olhar(resto);
-                f.Bicar(g, dt);
+                f.Bicar(g, PratoDoUrubu, dt);
                 if (Random.value < 0.02f * Mathf.Max(0.3f, dt)) Tocar(SomDoBicho.Urubu);
                 return;
             }

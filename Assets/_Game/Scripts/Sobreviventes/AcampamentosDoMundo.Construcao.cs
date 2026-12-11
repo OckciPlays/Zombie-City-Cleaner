@@ -250,7 +250,8 @@ namespace ZombieCityCleaner.Sobreviventes
         }
 
         // as coisas soltas: o toco (um banco em volta da fogueira), o barril e a pilha de caixas
-        static void Coisa(PlantaDoAcampamento.CoisaSolta tipo, Vector3 pos, float giro, MalhaDeObra desenho, Transform colisoes)
+        // (10/12/2026, a Parte B: o acampamento da mata usa também, AcampamentosDaMata.Construcao.cs)
+        internal static void Coisa(PlantaDoAcampamento.CoisaSolta tipo, Vector3 pos, float giro, MalhaDeObra desenho, Transform colisoes)
         {
             var M = Matrix4x4.TRS(pos, Quaternion.Euler(0f, giro, 0f), Vector3.one);
             switch (tipo)
@@ -272,8 +273,8 @@ namespace ZombieCityCleaner.Sobreviventes
             }
         }
 
-        // a barraca: a lona em A, de 2,6 × 3,2 m
-        static void Barraca(Vector3 pos, float giro, MalhaDeObra desenho, Transform colisoes)
+        // a barraca: a lona em A, de 2,6 × 3,2 m (10/12/2026, a Parte B: a cor da lona é parâmetro, para a mata; sem ela, a verde)
+        internal static void Barraca(Vector3 pos, float giro, MalhaDeObra desenho, Transform colisoes, string lona = null)
         {
             var R = Quaternion.Euler(0f, giro, 0f);
             var a = new List<Vector3>();
@@ -283,7 +284,7 @@ namespace ZombieCityCleaner.Sobreviventes
                 a.Add(pos + R * (v + new Vector3(0f, 0f, -1.6f)));
                 b.Add(pos + R * (v + new Vector3(0f, 0f, 1.6f)));
             }
-            desenho.Solido(a, b, "CarroVerde");
+            desenho.Solido(a, b, lona ?? "CarroVerde");
             Caixa(colisoes, Matrix4x4.TRS(pos, R, Vector3.one), new Vector3(0f, 0.6f, 0f), new Vector3(2.4f, 1.2f, 3.2f));
         }
 

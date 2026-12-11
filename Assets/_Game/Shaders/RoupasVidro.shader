@@ -16,6 +16,7 @@ Shader "ZombieCityCleaner/RoupasVidro"
         _Ambiente("Ambiente do retrato", Range(0, 1)) = 0.42
         _Luz("Luz do retrato", Range(0, 2)) = 0.72
         _DirecaoDaLuz("Direção da luz do retrato (mundo)", Vector) = (0.45, 0.8, 0.55, 0)
+        [HideInInspector] _Desbotar("Desbotar (o dono, com a câmera encostada)", Range(0, 1)) = 0
     }
 
     SubShader
@@ -56,6 +57,7 @@ Shader "ZombieCityCleaner/RoupasVidro"
                 half _Ambiente;
                 half _Luz;
                 float4 _DirecaoDaLuz;
+                half _Desbotar;
             CBUFFER_END
 
             TEXTURE2D_ARRAY(_Cores);      SAMPLER(sampler_Cores);
@@ -144,7 +146,8 @@ Shader "ZombieCityCleaner/RoupasVidro"
 
                 half4 color = UniversalFragmentPBR(inputData, surface);
                 color.rgb = MixFog(color.rgb, inputData.fogCoord);
-                return half4(color.rgb, saturate(alfa));
+                // (04/12/2026) o dono com a câmera encostada: o vidro some junto com o corpo (Roupas.Desbotado)
+                return half4(color.rgb, saturate(alfa) * (1.0 - _Desbotar));
             }
             ENDHLSL
         }

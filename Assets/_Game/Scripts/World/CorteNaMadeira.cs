@@ -69,22 +69,43 @@ namespace ZombieCityCleaner.World
         /// </summary>
         /// <param name="raioNoAngulo">O raio da casca na altura do corte em cada ângulo (radianos, como o atan2(x, z) no
         /// espaço do corte), para a boca e a borda acompanharem as faces do tronco; null ou menor que 1 cm, o 'raio'.</param>
-        public static Mesh Malha(int lado, float fundura, float altura, float raio, int semente, System.Func<float, float> raioNoAngulo = null)
+        public static Mesh Malha(int lado, float fundura, float altura, float raio, int semente, System.Func<float, float> raioNoAngulo = null) =>
+            Malha((lado & 3) * 90f, fundura, altura, raio, semente, raioNoAngulo);
+
+        /// <summary>
+        /// O mesmo entalhe num ângulo livre (05/12/2026, o corte onde o fio bate: Docs/30-O-Machado-na-Madeira.md): 'graus' é o
+        /// lado do tronco onde o fio entrou (como o atan2(x, z) no espaço do corte, a partir do +Z).
+        /// </summary>
+        /// <param name="raioNaAltura">(10/12/2026) O raio da casca num ângulo e numa altura (m, do pé, ao longo do tronco): a
+        /// beira de cima do corte (a boca, a borda do alto inclinado e as lascas de lá), até uns 30 cm acima do fundo, fica na
+        /// casca daquela altura. Perto do pé o tronco engrossa rápido para baixo, e com o raio do fundo a beira de cima ficava
+        /// até 8 cm no ar. Null: o raioNoAngulo.</param>
+        public static Mesh Malha(float graus, float fundura, float altura, float raio, int semente, System.Func<float, float> raioNoAngulo = null,
+                                 System.Func<float, float, float> raioNaAltura = null)
         {
             fundura = Mathf.Clamp01(fundura);
             float R = Mathf.Max(0.05f, raio);
             float D = Mathf.Max(0.04f, fundura) * 0.75f * R;
             float H = Mathf.Clamp(R * 0.9f, 0.10f, 0.32f) * Mathf.Lerp(0.35f, 1f, fundura);
             float tmax = Mathf.Acos(Mathf.Clamp((R - D) / R, -1f, 1f));
-            float fi = (lado & 3) * 90f * Mathf.Deg2Rad;
+            float fi = graus * Mathf.Deg2Rad;
             var d = new Vector3(Mathf.Sin(fi), 0f, Mathf.Cos(fi));
             var e = new Vector3(Mathf.Cos(fi), 0f, -Mathf.Sin(fi));
             Vector3 Fora(float t) => d * Mathf.Cos(t) + e * Mathf.Sin(t);
             // o raio da casca no ângulo t do corte (o ângulo do mundo é o do lado mais t)
+            // (10/12/2026, as placas soltas no tronco deitado) um medido muito maior que o raio do lado (um galho na medida) põe a
+            // boca no ar, e a madeira de dentro aparece sobre o que estiver atrás: fica o raio do lado (a boca entra na madeira
+            // e some, o que não se vê). Menor vale (o tronco torto, com o eixo fora do centro)
             float Casca(float t)
             {
                 float medido = raioNoAngulo != null ? raioNoAngulo(fi + t) : -1f;
-                return medido > 0.01f ? medido : R;
+                return medido > 0.01f && medido < R * 1.3f + 0.03f ? medido : R;
+            }
+            // na altura y (a beira de cima do corte); sem a medida, o de cima
+            float CascaEm(float t, float y)
+            {
+                float medido = raioNaAltura != null ? raioNaAltura(fi + t, y) : -1f;
+                return medido > 0.01f && medido < R * 1.3f + 0.03f ? medido : Casca(t);
             }
             var sombra = new List<Vector2>();   // (o y fica no uv2.y; o uv2.x e o uv3 levam o ponto de fora, para a sombra)
             var sombraXZ = new List<Vector2>();
@@ -146,7 +167,7 @@ namespace ZombieCityCleaner.World
             for (int k = 0; k <= N; k++)
             {
                 float t = Mathf.Lerp(-tmax, tmax, k / (float)N);
-                float rc = Casca(t);
+                float rc = CascaEm(t, altura + Mathf.Max(0f, Alto(R * Mathf.Cos(t))));   // (a borda de fora, lá em cima)
                 float sCasca = rc * Mathf.Cos(t);
                 for (int j = 0; j <= J; j++)
                 {
@@ -180,8 +201,9 @@ namespace ZombieCityCleaner.World
                 float t = Mathf.Lerp(-tmax, tmax, k / (float)N);
                 float topo = Mathf.Max(0f, Alto(R * Mathf.Cos(t)));
                 float rb = Casca(t) + 0.012f;   // (a casca passa do calculado até uns 3 mm nas quinas)
+                float rbCima = CascaEm(t, altura + topo) + 0.012f;
                 v.Add(Fora(t) * rb + cima * (altura - 0.008f));
-                v.Add(Fora(t) * rb + cima * (altura + topo + 0.008f));
+                v.Add(Fora(t) * rbCima + cima * (altura + topo + 0.008f));
                 c.Add(Color.white);
                 c.Add(Color.white);
                 Sombra(t, altura);
@@ -203,7 +225,7 @@ namespace ZombieCityCleaner.World
                 var fora = Fora(t);
                 var ao = Vector3.Cross(cima, fora).normalized;   // ao longo da borda
                 float topo = Mathf.Max(0f, Alto(R * Mathf.Cos(t)));
-                var base0 = fora * (Casca(t) + 0.004f) + cima * (altura + (noAlto ? topo : 0f));
+                var base0 = fora * ((noAlto ? CascaEm(t, altura + topo) : Casca(t)) + 0.004f) + cima * (altura + (noAlto ? topo : 0f));
                 float comprido = Mathf.Lerp(0.025f, 0.07f, Sorte()) * Mathf.Lerp(0.6f, 1f, fundura);
                 float largo = Mathf.Lerp(0.010f, 0.024f, Sorte());
                 // a lasca sai da borda para fora e se curva: do alto, para baixo (ela pende); do fundo, para cima

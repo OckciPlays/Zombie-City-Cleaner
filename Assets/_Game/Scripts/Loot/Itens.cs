@@ -105,13 +105,23 @@ namespace ZombieCityCleaner.Loot
         // barricada (Itens.EhArmadilha; os números no Player/ArmadilhasDoJogador.cs)
         AlarmeLatas = 156, TapetePregos = 157, Estacas = 158, CercaFogo = 159,
         // as roupas (31/10/2026, a parte 4 do Plano_Personagem.md da pasta de arte): uma por peça do catálogo das roupas,
-        // daqui em diante (Itens.Roupa; 73 hoje: até o 232)
+        // daqui em diante (Itens.Roupa; 73 hoje: até o 232; desde 06/12/2026 só podem crescer até o 240 (241–246 são os kits do refúgio, 10/12/2026): o 247 é a amanita)
         PrimeiraRoupa = 160,
         // as iscas da pesca (28/11/2026, a etapa 3 do Docs/25-Os-Peixes.md; Player.IscasDaPesca): nos últimos 5 números livres
         // antes das roupas, e as 2 que não couberam no fim da lista (o 254 e o 255 são marcadores do código; as roupas, que
         // crescem a partir do 160, só chegam aqui com mais 19 peças)
         Ovas = 14, Colher = 15, CarneDeUrso = 95, CarneDeOco = 111, CarneDeLong = 149,
         CarneDeBrutamonte = 252, CarneDeChefe = 253,
+        // os lanches da lanchonete do Dia 0 (02/12/2026, a etapa 1 do Docs/27-O-D0-Cheio-e-o-Drey-Rey.md): do fim dos números livres
+        // para trás (as roupas crescem do 160 para a frente; os modelos são caixinhas do Loot/ItensDaCaca.Lanchonete.cs)
+        Hamburguer = 251, CachorroQuente = 250,
+        // a colheita da mata (06/12/2026, a etapa 5 do Docs/31-A-Vegetacao-Nova.md): o punhado dos pés de mirtilo, os
+        // cogumelos comestíveis (dos cachos nos troncos caídos, do boleto e da macrolepiota) e a amanita venenosa. Seguem os
+        // lanches, do fim para trás; as roupas, que crescem do 160 para a frente, agora só vão até o 240 (241–246 são os kits do refúgio, 10/12/2026) (os modelos são
+        // caixinhas do Loot/ItensDaCaca.Colheita.cs)
+        PunhadoDeMirtilos = 249, Cogumelos = 248, Amanita = 247,
+        // o refúgio (10/12/2026, a Parte B do Docs/32: ConstrucoesNoMundo.Refugio.cs), do fim para trás
+        BancadaDeConserto = 246, Deposito = 245, Horta = 244, Enfermaria = 243, TorreDeVigia = 242, Gerador = 241,
     }
 
     /// <summary>Uma coisa da sinuca (a caixa das bolas e os tacos): o nome do modelo (Sinuca.fbx, Icone_ e Foto_), o tamanho na mochila e o resumo.</summary>
@@ -215,7 +225,7 @@ namespace ZombieCityCleaner.Loot
         static readonly DadosDaBranca[] _brancas =
         {
             new DadosDaBranca { nome = "faca", nomeComArtigo = "a faca", dano = 15f, alcance = 1.35f, raio = 0.12f, intervalo = 0.5f, impacto = SomDoSoco.Impacto },
-            new DadosDaBranca { nome = "machado", nomeComArtigo = "o machado", dano = 25f, alcance = 1.6f, raio = 0.18f, intervalo = 0.9f, impacto = 7 / 24f, porRegiao = true, corte = 2f },
+            new DadosDaBranca { nome = "machado", nomeComArtigo = "o machado", dano = 25f, alcance = 1.6f, raio = 0.18f, intervalo = 1f, impacto = 11 / 30f, porRegiao = true, corte = 2f },   // (08/12/2026: o acerto da v2 é no quadro 11; FioDoMachado.Acerto)
             // os da fabricação (31/10/2026): o bastão com pregos (a pancada do machado, no tronco: 5 no corpo, 2 na cabeça),
             // a lança (a estocada, mais longe e fina, na parte onde pega) e a tocha (o soco direito com ela: pouco dano; ela
             // ilumina)
@@ -449,7 +459,7 @@ namespace ZombieCityCleaner.Loot
             // pregadas, as BarricadaPorta e BarricadaJanela do Armadilhas.fbx, todas do Resources/ItensDasArmadilhas; no fim da
             // lista, para os índices dos outros não mudarem)
             Material(Item.TabuasBarricada, "Tabuas", "tábuas para barricada", "as tábuas para barricada", "feixes de tábuas para barricada",
-                     "Tábuas cortadas na medida e um punhado de pregos. Mire uma porta ou uma janela de casa e segure E: pregadas, ela não abre.", 1, TipoDeLoot.Construcao),
+                     "Tábuas cortadas na medida e um punhado de pregos. Mire uma porta ou uma janela de casa, escolha \"Barricar com as tábuas\" na lista do E (a roda do mouse) e segure E: pregadas, ela não abre.", 1, TipoDeLoot.Construcao),
             // a caça (12/11/2026, a fauna; no fim da lista, para os índices dos outros não mudarem). Os modelos são provisórios,
             // caixinhas feitas no Play com o ícone e a foto desenhados delas (Loot/ItensDaCaca.cs), até o Pedro trocar; sem o
             // nome do modelo, o item ficava sem tamanho e não cabia na mochila
@@ -467,9 +477,9 @@ namespace ZombieCityCleaner.Loot
             // são do índice daqui) e o assar na fogueira (a etapa 2 da fogueira): caixinhas do Loot/ItensDaCaca.cs
             Material(Item.Gravetos, "Gravetos", "graveto", "o graveto", "gravetos", "Galhos finos de uma árvore pequena. Lenha pequena (+1 min de fogo) e o espeto.", 10),
             Material(Item.Espeto, "Espeto", "espeto", "o espeto", "espetos",
-                     "Um graveto com a ponta afiada. Com um peixe ou uma carne crua na mão, clique na fogueira acesa: assa ali, e o espeto volta.", 4),
+                     "Um graveto com a ponta afiada. Com um peixe ou uma carne crua na mão, use o E na fogueira acesa: assa ali, e o espeto volta.", 4),
             Material(Item.Panela, "Panela", "panela", "a panela", "panelas",
-                     "Uma panela velha. Com uma lata na mão, clique na fogueira acesa: a comida quente acalma a cabeça.", 1),
+                     "Uma panela velha. Com uma lata na mão, use o E na fogueira acesa: a comida quente acalma a cabeça.", 1),
             // o salmão (18/11/2026, a etapa 3 da fogueira): o do rio, pego com a lança
             Comer(Item.Salmao, "Salmao", "salmão", "o salmão", "salmões",
                   "Do rio, na ponta da lança. Cru pode fazer mal: no espeto, rende 3 filés.", 2, 30f, 4f),
@@ -552,6 +562,33 @@ namespace ZombieCityCleaner.Loot
                      "Um naco duro do Brutamonte. Isca do black bass mutante.", 4),
             Material(Item.CarneDeChefe, "CarneDeChefe", "carne de chefe", "a carne de chefe", "carnes de chefe",
                      "A carne escura de um chefe. Isca do Velho Contaminado, o místico da água contaminada.", 2),
+            // os lanches da lanchonete do Dia 0 (02/12/2026; no fim, como os outros novos)
+            Comer(Item.Hamburguer, "Hamburguer", "hambúrguer", "o hambúrguer", "hambúrgueres",
+                  "Da lanchonete da vila, embrulhado no papel. Mata bem a fome.", 4, 35f, 0f),
+            Comer(Item.CachorroQuente, "CachorroQuente", "cachorro-quente", "o cachorro-quente", "cachorros-quentes",
+                  "Da lanchonete da vila, com mostarda e ketchup. Mata a fome.", 4, 25f, 0f),
+            // a colheita da mata (06/12/2026, o Docs/31-A-Vegetacao-Nova.md; no fim, para os índices dos outros não mudarem).
+            // Os cogumelos e a amanita podem cair mal (o sorteio no InventarioJogador.ConsumirRpc; VidaJogador.Enjoo.cs)
+            Comer(Item.PunhadoDeMirtilos, "Mirtilos", "punhado de mirtilos", "o punhado de mirtilos", "punhados de mirtilos",
+                  "Mirtilos do mato, colhidos no pé. Doces e um pouco de água.", 10, 5f, 3f),
+            Comer(Item.Cogumelos, "Cogumelos", "cogumelos", "os cogumelos", "cogumelos",
+                  "Do mato. Crus, às vezes caem mal.", 5, 10f, 0f),
+            Comer(Item.Amanita, "Amanita", "amanita", "a amanita", "amanitas",
+                  "Chapéu vermelho de pintas brancas. Dizem que faz muito mal.", 4, 6f, 0f),
+            // o refúgio (10/12/2026, a Parte B do Docs/32: ConstrucoesNoMundo.Refugio.cs; no fim, para os índices dos outros não
+            // mudarem): kits como os da base, montados só na área de um núcleo
+            Material(Item.BancadaDeConserto, "BancadaDeConserto", "bancada de conserto", "a bancada de conserto", "bancadas de conserto",
+                     "Uma bancada com morsa e ferramentas. Na área do núcleo, conserta a arma da mão com sucata.", 1, TipoDeLoot.Construcao),
+            Material(Item.Deposito, "Deposito", "depósito", "o depósito", "depósitos",
+                     "Prateleiras e caixotes. Na área do núcleo, guarda muita coisa, e os moradores do refúgio comem dele.", 1, TipoDeLoot.Construcao),
+            Material(Item.Horta, "Horta", "horta", "a horta", "hortas",
+                     "Um canteiro de milho. Na área de um núcleo de nível 2, dá 3 latas de milho por dia.", 1, TipoDeLoot.Construcao),
+            Material(Item.Enfermaria, "Enfermaria", "enfermaria", "a enfermaria", "enfermarias",
+                     "Uma maca com remédios e um toldo. Na área de um núcleo de nível 2, trata os ferimentos com uma atadura.", 1, TipoDeLoot.Construcao),
+            Material(Item.TorreDeVigia, "TorreDeVigia", "torre de vigia", "a torre de vigia", "torres de vigia",
+                     "Uma plataforma alta de toras. Na área de um núcleo de nível 3: de lá, o guarda vê longe.", 1, TipoDeLoot.Construcao),
+            Material(Item.Gerador, "Gerador", "gerador", "o gerador", "geradores",
+                     "Um gerador a gasolina com um poste de luz. Na área de um núcleo de nível 3, acende a base à noite. Faz barulho.", 1, TipoDeLoot.Construcao),
         };
         static int[] _indiceDoLoot;
         static int[] _comModelo;
@@ -603,9 +640,11 @@ namespace ZombieCityCleaner.Loot
         }
         /// <summary>Um kit de montar no mundo (a fogueira, a cama, a barricada).</summary>
         public static bool EhConstrucao(Item i) => (i >= Item.Fogueira && i <= Item.Barricada) || i == Item.KitFogueira || EhArmadilha(i) || EhDaBase(i)
-                                                   || i == Item.MesaDeFerramentas;
+                                                   || i == Item.MesaDeFerramentas || EhDoRefugio(i);
         /// <summary>(24/11/2026) Uma construção da base: o núcleo, o muro e o portão de toras (ConstrucoesNoMundo.Base.cs).</summary>
         public static bool EhDaBase(Item i) => i >= Item.NucleoDaBase && i <= Item.PortaoDeToras;
+        /// <summary>(10/12/2026) Uma construção do refúgio (só na área do núcleo; ConstrucoesNoMundo.Refugio.cs).</summary>
+        public static bool EhDoRefugio(Item i) => i >= Item.Gerador && i <= Item.BancadaDeConserto;
         /// <summary>(24/11/2026) Um troféu dos zumbis especiais: sobe o nível do núcleo da base.</summary>
         public static bool EhTrofeu(Item i) => i >= Item.OlhoDoBrutamonte && i <= Item.CabecaDeChefe;
         /// <summary>Uma armadilha (11/11/2026, a etapa 5a): o alarme de latas, o tapete de pregos, as estacas e a cerca de fogo.</summary>
@@ -935,6 +974,7 @@ namespace ZombieCityCleaner.Loot
             if (i == Item.NucleoDaBase || i == Item.CabecaDeChefe) return new UnityEngine.Vector2Int(2, 2);
             if (i == Item.MuroDeToras || i == Item.PortaoDeToras) return new UnityEngine.Vector2Int(3, 2);
             if (i == Item.MesaDeFerramentas) return new UnityEngine.Vector2Int(3, 2);   // (o kit da mesa, 25/11/2026)
+            if (EhDoRefugio(i)) return new UnityEngine.Vector2Int(3, 2);   // (os kits do refúgio, 10/12/2026: o caixote)
             // os peixes novos (27/11/2026): pelo comprimento
             if (i == Item.PercaAmarela || i == Item.Crappie || i == Item.TrutaDeRiacho) return new UnityEngine.Vector2Int(1, 1);
             if (i == Item.Smallmouth || i == Item.TrutaMarrom || i == Item.Walleye || i == Item.Carpa || i == Item.Steelhead) return new UnityEngine.Vector2Int(2, 1);

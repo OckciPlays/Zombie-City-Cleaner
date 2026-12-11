@@ -1,3 +1,4 @@
+using UnityEngine;
 using ZombieCityCleaner.Player;
 
 namespace ZombieCityCleaner.Vehicles
@@ -6,6 +7,7 @@ namespace ZombieCityCleaner.Vehicles
     /// O capô do carro que se dirige: o colisor (um gatilho em cima do capô fechado) é o que a mira procura. E leva a
     /// cabeça para dentro do capô (<see cref="TelaDoCapo"/>), com as peças do motor do <see cref="Carro"/> em 3D; o capô
     /// sobe enquanto alguém olha.
+    /// Na lista do E (04/12/2026, a etapa 2 do Docs/28), uma opção só, "Abrir o capô" (as peças são trocadas dentro da tela).
     /// </summary>
     public class CapoDoCarro : Interagivel
     {
@@ -24,5 +26,8 @@ namespace ZombieCityCleaner.Vehicles
             var tela = quem.GetComponent<TelaDoCapo>();
             if (tela != null && carro != null) tela.Abrir(carro);
         }
+
+        // (04/12/2026, a etapa 2 do Docs/28) o capô é do carro: de longe, uma bolinha só
+        public override Object Grupo => carro != null ? carro : this;
     }
 }

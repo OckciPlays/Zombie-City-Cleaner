@@ -65,7 +65,7 @@ namespace ZombieCityCleaner.Sobreviventes
         /// Até onde ele atira nos zumbis: o guarda e o vigia, 30 m (os que chegam na cerca, os que vêm na troca do pneu); o
         /// mecânico ajoelhado, 6 m (ele continua o trabalho: quem protege é o vigia e o jogador); os outros, 16 m.
         /// </summary>
-        float AlcanceDosZumbis => DeGuarda || Papel == PapelDoSobrevivente.Vigia ? 30f
+        float AlcanceDosZumbis => DoRefugio && NaTorre ? 60f : DoRefugio && EhGuarda ? 30f : DeGuarda || Papel == PapelDoSobrevivente.Vigia ? 30f
             : Papel == PapelDoSobrevivente.Mecanico && _ajoelhado.Value ? 6f : ComBranca ? 9f : 16f;
 
         // para o F1 e os testes (no anfitrião)
@@ -166,10 +166,12 @@ namespace ZombieCityCleaner.Sobreviventes
                 return;
             }
             if (AlcancarOsJogadores()) return;   // (24/11/2026: o aliado que ficou para trás, Sobrevivente.Escolta.cs)
+            if (Partindo) { Partir(Time.time); return; }   // (10/12/2026, a Parte B: M6, antes do !agente.enabled; Sobrevivente.Partida.cs)
             if (!agente.enabled)
             {
                 // o militar longe do NavMesh dos jogadores (aparece a 170 m): parado no posto, vê e atira de longe
-                if (DaBase || naEmboscada) PensarParado();   // (e a emboscada no telhado sem o NavMesh, 18/11/2026)
+                if (DoRefugio && NaTorre) VigiarDaTorre();   // (10/12/2026, a Parte B: M8, o guarda na torre; a plataforma não tem NavMesh)
+                else if (DaBase || naEmboscada) PensarParado();   // (e a emboscada no telhado sem o NavMesh, 18/11/2026)
                 return;
             }
             float agora = Time.time;
@@ -196,7 +198,7 @@ namespace ZombieCityCleaner.Sobreviventes
             bool naRoda = combate && grupo.inimigo.AlvoValido && (grupo.inimigo.transform.position - transform.position).sqrMagnitude < 10f * 10f;
             // a lanterna: explorando à noite; no tiroteio, só com um zumbi perto (para afastá-lo). No acampamento, só os
             // guardas (o resto fica na luz das fogueiras e das bancas)
-            bool luz = noite && (!combate || zumbiPerto) && !_fugindo && (!DoAcampamento || DeGuarda || zumbiPerto);
+            bool luz = noite && (!combate || zumbiPerto) && !_fugindo && (!(DoAcampamento || DaMata || DoRefugio) || DeGuarda || zumbiPerto);
             if (_luz.Value != luz) _luz.Value = luz;
 
             _mirandoEm = null;
@@ -204,6 +206,7 @@ namespace ZombieCityCleaner.Sobreviventes
             _querInclinar = 0;
             _querAgachar = 0;
             _soltarOPente = false;
+            _querAtividade = AtividadeDoNpc.Nada;   // (10/12/2026, a Parte B: a pose parada, Sobrevivente.Atividade.cs)
             if (_fugindo) Fugir(agora);
             else if (Escondido && !naRoda) Esconder(agora);
             else if (SairDoFogo(agora)) { }   // o fogo do molotov (11/11/2026, a etapa 4: Sobrevivente.Fogo.cs)
@@ -212,15 +215,19 @@ namespace ZombieCityCleaner.Sobreviventes
             // (18/11/2026) no tiroteio, com o inimigo visto há pouco, só o zumbi colado (a 6 m) tira ele da luta
             else if (_zumbi != null && ZumbiAmeaca(_zumbi)
                      && (!combate || agora - grupo.viuEm > 3f || (_zumbi.transform.position - transform.position).sqrMagnitude < 6f * 6f)) LutarComZumbi(agora);
+            else if (DoRefugio && InvasorPerto(out var invasor)) CombaterOInvasor(agora, invasor);   // (10/12/2026, a Parte B: M8, antes do Aliado)
+            else if (DoRefugio) TrabalharNaBase(agora);   // (10/12/2026, a Parte B: M8, Sobrevivente.Refugio.cs)
             else if (Aliado) PensarComoAliado(agora);   // (24/11/2026: o Capitão, Sobrevivente.Escolta.cs)
             else if (combate) Combater(agora);
             else if (naEmboscada) Aguardar(agora);   // (a emboscada, 18/11/2026: Sobrevivente.Emboscada.cs)
             else if (NaEstrada) FicarNaEstrada(agora);
+            else if (DaMata) FicarNaMata(agora);   // (10/12/2026, a Parte B: o acampamento da mata, Sobrevivente.Mata.cs)
             else if (DoAcampamento || DaBase) FicarNoPosto(agora);
             else Explorar(agora);
             Mirar();
             if (_ajoelhado.Value != _querAjoelhar) _ajoelhado.Value = _querAjoelhar;
             AplicarAPose();
+            AplicarAAtividade();   // (10/12/2026, a Parte B)
         }
 
         // o militar sem o NavMesh embaixo (longe dos jogadores): não anda, mas olha, vira, atira e recarrega
@@ -309,7 +316,7 @@ namespace ZombieCityCleaner.Sobreviventes
             if (zm == null) return;
             float alcanceZ = AlcanceDosZumbis, menor = alcanceZ * alcanceZ;
             // (o guarda atira em qualquer um no alcance; os outros, no que vem atrás dele ou está a menos de 9 m)
-            float semAlvo = DeGuarda ? alcanceZ : 9f;
+            float semAlvo = DeGuarda || (DoRefugio && EhGuarda) ? alcanceZ : 9f;   // (10/12/2026, a Parte B: M8, o guarda do refúgio também, no chão e na torre)
             foreach (var z in zm.Ativos)
             {
                 if (z == null || z.Morto || z.Petrificado || z.NivelAtual == Zumbi.Nivel.Longe) continue;
@@ -1079,7 +1086,12 @@ namespace ZombieCityCleaner.Sobreviventes
         bool Recarregar()
         {
             _recarregando = true;
-            _recarregaAte = Time.time + Random.Range(1.8f, 2.6f);
+            // (08/12/2026) com o rifle e a submetralhadora, o tempo da recarga nova do corpo (o pente entra aos 1,88 s; mais
+            // cedo, o próximo tiro cortaria a animação com o pente ainda na mão)
+            var real = Armas.Real(Arma);
+            _recarregaAte = Time.time + (real == TipoDeArma.Rifle || real == TipoDeArma.Submetralhadora
+                ? DadosDaArma.tempoRecarga + Random.Range(0f, 0.25f)
+                : Random.Range(1.8f, 2.6f));
             Falar(Frase.Recarregando);
             RecargaRpc();   // (29/11/2026: o corpo recarrega para todos, Sobrevivente.Recarga.cs)
             return true;
@@ -1109,7 +1121,10 @@ namespace ZombieCityCleaner.Sobreviventes
             // ferir alguém do acampamento deixa o acampamento inteiro contra os jogadores
             if (autor != null && DoAcampamento) AcampamentosDoMundo.Instancia?.TornarHostil(acampamento, autor);
             if (autor != null && NaEstrada) CarrosQuebradosDoMundo.Instancia?.TornarHostil(cena, autor);
-            if (autor != null) grupo?.Ver(autor, autor.transform.position, this);
+            // (10/12/2026, a Parte B) o fogo amigo na mata: o primeiro acerto só avisa; o grupo só parte para cima com o acampamento hostil
+            if (autor != null && DaMata) AcampamentosDaMata.Instancia?.AoFerir(mata, autor, vida <= 0f);
+            if (autor != null && DoRefugio) RefugioDoMundo.Instancia?.AoFerirORecrutado(this, autor);   // (10/12/2026, a Parte B: M8, o "Sou eu!")
+            if (autor != null && !DoRefugio && !(DaMata && !SobreviventesDoMundo.MataHostil(mata))) grupo?.Ver(autor, autor.transform.position, this);
             else if (vida > 0f && Random.value < 0.3f) Falar(Frase.Zumbis);
             VozDoNpc(vida > 0f ? TipoDeVoz.Golpe : TipoDeVoz.Dor);   // (19/11/2026: a voz)
             if (vida > 0f)
@@ -1121,7 +1136,7 @@ namespace ZombieCityCleaner.Sobreviventes
             matador = autor;   // (o Abutre: a mochila que ele larga leva mais coisas)
             // o XP (06/11/2026, a árvore de habilidades)
             bool militar = Identidade.Value.papel == PapelDoSobrevivente.Militar;
-            autor?.Inventario?.GanharXp(militar ? Habilidades.XpDoMilitar : Habilidades.XpDoSobrevivente, militar ? "militar" : "sobrevivente");
+            if (!DoRefugio) autor?.Inventario?.GanharXp(militar ? Habilidades.XpDoMilitar : Habilidades.XpDoSobrevivente, militar ? "militar" : "sobrevivente");   // (M8: o morador do refúgio não dá XP)
             // o empurrão da queda: para longe de quem atirou (ou de quem golpeou)
             Vector3 dir = autor != null ? de - autor.transform.position : transform.position - de;
             dir.y = 0f;
@@ -1146,10 +1161,14 @@ namespace ZombieCityCleaner.Sobreviventes
             }
             ZombieManager.OutrosAlvos.Remove(this);
             grupo?.Morreu(this);
+            if (Partindo) RefugioDoMundo.Instancia?.AoMorrerNoCaminho(this);   // (10/12/2026, a Parte B: M6; não é else: o carro também registra)
             if (DoAcampamento) AcampamentosDoMundo.Instancia?.AoMorrer(this);
             else if (NaEstrada) CarrosQuebradosDoMundo.Instancia?.AoMorrer(this);
+            else if (DaMata) AcampamentosDaMata.Instancia?.AoMorrer(this);   // (10/12/2026, a Parte B)
+            else if (DoRefugio) RefugioDoMundo.Instancia?.AoMorrerNaBase(this);   // (10/12/2026, a Parte B: M8)
             else if (DaBase) BasesMilitaresDoMundo.Instancia?.AoMorrer(this);
             else SobreviventesDoMundo.Instancia?.AoMorrer(this);
+            Debug.Assert(!(DaMata && DoRefugio), "[Refúgio] Um NPC da mata e do refúgio ao mesmo tempo");   // (M8)
         }
     }
 }

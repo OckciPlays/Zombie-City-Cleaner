@@ -28,7 +28,11 @@ namespace ZombieCityCleaner.Loot
                                                 Item.EsturjaoDoLago, Item.EsturjaoBranco, Item.LucioOco, Item.Guardiao,
                                                 // (28/11/2026, as iscas novas da pesca: ItensDaCaca.Iscas.cs)
                                                 Item.Ovas, Item.Colher, Item.CarneDeUrso, Item.CarneDeOco, Item.CarneDeLong,
-                                                Item.CarneDeBrutamonte, Item.CarneDeChefe };
+                                                Item.CarneDeBrutamonte, Item.CarneDeChefe,
+                                                // (02/12/2026, os lanches da lanchonete do Dia 0: ItensDaCaca.Lanchonete.cs)
+                                                Item.Hamburguer, Item.CachorroQuente,
+                                                // (06/12/2026, a colheita da mata: ItensDaCaca.Colheita.cs)
+                                                Item.PunhadoDeMirtilos, Item.Cogumelos, Item.Amanita, Item.BancadaDeConserto, Item.Deposito, Item.Horta, Item.Enfermaria, Item.TorreDeVigia, Item.Gerador };
 
         struct Caixa
         {
@@ -166,7 +170,8 @@ namespace ZombieCityCleaner.Loot
             Item.PortaoDeToras => KitDoMuro(true),
             Item.MesaDeFerramentas => KitDaMesa(),
             // os peixes novos (27/11/2026: ItensDaCaca.Peixes.cs) e as iscas (28/11/2026: ItensDaCaca.Iscas.cs); null para o resto
-            _ => PecasDoPeixe(i) ?? PecasDaIsca(i),
+            // (e os lanches, 02/12/2026: ItensDaCaca.Lanchonete.cs; a colheita da mata, 06/12/2026: ItensDaCaca.Colheita.cs)
+            _ => PecasDoPeixe(i) ?? PecasDaIsca(i) ?? PecasDaLanchonete(i) ?? PecasDaColheita(i) ?? PecasDoRefugio(i),
         };
 
         static int Indice(Item i)
@@ -303,6 +308,11 @@ namespace ZombieCityCleaner.Loot
             (5, 13) => new Color32(0xe0, 0xe0, 0xd8, 255),
             (0, 9) => new Color32(0x6e, 0x7b, 0x6a, 255),
             (15, 11) => new Color32(0xd0, 0xd0, 0xc8, 255),
+            // (06/12/2026, a colheita da mata: ItensDaCaca.Colheita.cs) o azul do mirtilo, o azul fosco, a folha e o bege claro
+            (4, 0) => new Color32(0x1a, 0x3a, 0x7a, 255),
+            (12, 1) => new Color32(0x2f, 0x4a, 0x6a, 255),
+            (1, 0) => new Color32(0x2a, 0x6a, 0x2a, 255),
+            (9, 3) => new Color32(0xd2, 0xcb, 0xb2, 255),
             _ => new Color32(0x80, 0x80, 0x80, 255),
         };
 

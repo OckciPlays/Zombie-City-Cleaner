@@ -136,6 +136,7 @@ namespace ZombieCityCleaner.Zombies
             // na cena de vídeo, todos fazem sombra: vistos de longe, sem ela, eles pareciam flutuar
             var sombra = perto || ModoVideo.Ligado ? ShadowCastingMode.On : ShadowCastingMode.Off;
             foreach (var r in renderers) r.shadowCastingMode = sombra;
+            SombraDosMachados(sombra);   // (05/12/2026: o machado cravado nele, Zumbi.Machado.cs)
             AtualizarRenderers();
         }
 
@@ -194,6 +195,7 @@ namespace ZombieCityCleaner.Zombies
             bool ligado = _visivel && (!Morto || (EhChefe && !_afundou)) && _boneco == null;   // (o chefe morto fica até afundar)
             foreach (var r in renderers) r.enabled = ligado;
             MostrarAMochila(ligado);   // (o zumbi de mochila, 24/11/2026: Zumbi.Mochila.cs)
+            MostrarOsMachados(ligado);   // (o machado cravado nele, 05/12/2026: Zumbi.Machado.cs)
         }
 
         // hitboxes só no nível Perto; morto (ou o boneco caindo no lugar dele), nada leva tiro; um membro que caiu não leva mais
@@ -486,6 +488,7 @@ namespace ZombieCityCleaner.Zombies
             ZerarPedra();
             ZerarVoz();
             TirarAMochila();   // (24/11/2026: Zumbi.Mochila.cs)
+            TirarOsMachados();   // (05/12/2026: Zumbi.Machado.cs)
             Golpes = 0; Reacoes = 0; Velocidade = 0f; _velAnimacao = 0f; _qtd = 0;
             Atual = Estado.Parado;
             if (agente.enabled)

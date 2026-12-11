@@ -164,46 +164,87 @@ namespace ZombieCityCleaner.Sobreviventes
     /// <summary>
     /// Os dois do carro quebrado na mira (de perto): E fala com eles; com um pneu bom na mochila (30% ou mais), E dá o pneu.
     /// Quem chega com a arma na mão ouve que é para guardar.
+    /// Desde 04/12/2026 (a etapa 2 do Docs/28), na lista do E: com o pneu bom, "Dar o pneu (n%)" primeiro e "Falar com eles"
+    /// embaixo (antes, com o pneu bom, o E só dava o pneu); trocando, quanto falta.
     /// </summary>
     public class CarroQuebradoNaMira : Interagivel
     {
         public Sobrevivente sobrevivente;
 
-        public override string Dica(ArmaJogador quem)
-        {
-            var s = sobrevivente;
-            var m = CarrosQuebradosDoMundo.Instancia;
-            if (s == null || s.Morto || m == null || quem == null || quem.Inventario == null) return null;
-            int q = s.CenaNaRede;
-            switch (m.Estado(q))
-            {
-                case EstadoDoCarroQuebrado.Esperando:
-                    var j = quem.GetComponent<JogadorRede>();
-                    if (j != null && CarrosQuebradosDoMundo.Armado(j)) return "Guarde a arma para falar com eles";
-                    if (Vehicles.PortaMalasDoCarro.AcharPneu(quem.Inventario, out int estado, out _) && estado >= CarrosQuebradosDoMundo.PneuMinimo)
-                        return $"[E] Dar o pneu ({estado}%)";
-                    return "[E] Falar";
-                case EstadoDoCarroQuebrado.Trocando:
-                    return $"Trocando o pneu... ({m.Falta(q)} s)";
-                case EstadoDoCarroQuebrado.Ajudados:
-                    return "[E] Falar";
-                default:
-                    return null;
-            }
-        }
+        // ------------------------------------------------------------------ a lista do E (04/12/2026, a etapa 2 do Docs/28)
 
-        public override void Usar(ArmaJogador quem)
+        public const int DarOPneu = 0, Falar = 1, Convidar = 2;   // (Convidar: 10/12/2026, a Parte B: M6)
+
+        string _dicaDe, _dica;
+        // os textos que mudam (o estado do pneu, os segundos da troca), guardados enquanto não mudam
+        int _pneuDe = -1, _faltaDe = -1;
+        string _darOPneu, _trocando;
+
+        // a primeira opção, no jeito de antes (a mira e as bolinhas só perguntam se há o que fazer)
+        public override string Dica(ArmaJogador quem) => Vehicles.PrimeiraDaLista.Dica(this, quem, ref _dicaDe, ref _dica);
+
+        public override void Opcoes(ArmaJogador quem, List<OpcaoDoE> lista)
         {
             var s = sobrevivente;
             var m = CarrosQuebradosDoMundo.Instancia;
             if (s == null || s.Morto || m == null || quem == null || quem.Inventario == null) return;
             int q = s.CenaNaRede;
+            switch (m.Estado(q))
+            {
+                case EstadoDoCarroQuebrado.Esperando:
+                    var j = quem.GetComponent<JogadorRede>();
+                    if (j != null && CarrosQuebradosDoMundo.Armado(j))
+                    {
+                        lista.Add(new OpcaoDoE { texto = "Guarde a arma para falar com eles", pronto = true, dono = this, id = -1 });
+                        return;
+                    }
+                    if (Vehicles.PortaMalasDoCarro.AcharPneu(quem.Inventario, out int estado, out _) && estado >= CarrosQuebradosDoMundo.PneuMinimo)
+                    {
+                        if (estado != _pneuDe)
+                        {
+                            _pneuDe = estado;
+                            _darOPneu = $"Dar o pneu ({estado}%)";
+                        }
+                        lista.Add(new OpcaoDoE { texto = _darOPneu, dono = this, id = DarOPneu });
+                    }
+                    lista.Add(new OpcaoDoE { texto = "Falar com eles", dono = this, id = Falar });
+                    return;
+                case EstadoDoCarroQuebrado.Trocando:
+                    int falta = m.Falta(q);
+                    if (falta != _faltaDe)
+                    {
+                        _faltaDe = falta;
+                        _trocando = $"Trocando o pneu... ({falta} s)";
+                    }
+                    lista.Add(new OpcaoDoE { texto = _trocando, pronto = true, dono = this, id = -1 });
+                    return;
+                case EstadoDoCarroQuebrado.Ajudados:
+                    // (10/12/2026, a Parte B: M6) o convite para o refúgio (ConversaDeRecrutar.cs)
+                    if (s.PodeSerConvidado && RegrasDaParteB.Ligada) lista.Add(new OpcaoDoE { texto = "Conversar (convidar para o refúgio)", dono = this, id = Convidar });
+                    lista.Add(new OpcaoDoE { texto = "Falar com eles", dono = this, id = Falar });
+                    return;
+            }
+        }
+
+        /// <summary>A principal (a primeira da lista): com o pneu bom, dar o pneu; sem ele, falar.</summary>
+        public override void Usar(ArmaJogador quem) => Vehicles.PrimeiraDaLista.Usar(this, quem);
+
+        public override void UsarOpcao(ArmaJogador quem, int id)
+        {
+            var s = sobrevivente;
+            var m = CarrosQuebradosDoMundo.Instancia;
+            if (id < 0 || s == null || s.Morto || m == null || quem == null || quem.Inventario == null) return;
+            int q = s.CenaNaRede;
             var estadoDaCena = m.Estado(q);
-            if (estadoDaCena == EstadoDoCarroQuebrado.Esperando
-                && Vehicles.PortaMalasDoCarro.AcharPneu(quem.Inventario, out int estado, out ushort id) && estado >= CarrosQuebradosDoMundo.PneuMinimo)
-                m.PedirDarPneu(q, id);
-            else if (estadoDaCena == EstadoDoCarroQuebrado.Esperando || estadoDaCena == EstadoDoCarroQuebrado.Ajudados)
+            if (id == DarOPneu)
+            {
+                if (estadoDaCena == EstadoDoCarroQuebrado.Esperando
+                    && Vehicles.PortaMalasDoCarro.AcharPneu(quem.Inventario, out int estado, out ushort pneu) && estado >= CarrosQuebradosDoMundo.PneuMinimo)
+                    m.PedirDarPneu(q, pneu);
+            }
+            else if (id == Falar && (estadoDaCena == EstadoDoCarroQuebrado.Esperando || estadoDaCena == EstadoDoCarroQuebrado.Ajudados))
                 m.PedirConversa(q);
+            else if (id == Convidar && estadoDaCena == EstadoDoCarroQuebrado.Ajudados) ConversaDoCarro.Abrir(s);   // (10/12/2026, a Parte B: M6)
         }
     }
 }

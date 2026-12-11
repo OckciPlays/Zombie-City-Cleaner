@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using ZombieCityCleaner.Loot;
 using ZombieCityCleaner.Player;
@@ -8,11 +9,11 @@ namespace ZombieCityCleaner.Vehicles
     /// O porta-malas do carro que se dirige: um gatilho na frente da tampa traseira (para fora da caixa de colisão de
     /// baixo, que tapava o que fica dentro), o que a mira procura. Fechado, E abre a tampa; aberto, E pega o que a mira
     /// aponta lá dentro (o macaco ou o estepe), guarda no lugar vazio o que o jogador leva, ou fecha a tampa.
-    /// O macaco e o estepe não têm colisor: a mira é conferida contra a caixa da malha de cada um.
     /// Na caminhonete (15/11/2026), é a caçamba aberta (<see cref="Carro.cacamba"/>): um gatilho em volta dela, sempre
-    /// aberta. Mirando o estepe ou o macaco (a caixa da malha, sem folga: "está um pouco difícil de entrar na caçamba, pois
-    /// toda vez aparece a opção de pegar o estepe ou o macaco"), pega ou guarda; fora deles, sobe na caçamba pela subida
-    /// do lado onde o jogador está (a <see cref="PortaDoCarro"/> da caçamba).
+    /// aberta, e a subida é a do lado onde o jogador está (a <see cref="PortaDoCarro"/> da caçamba).
+    /// Desde 04/12/2026 (a etapa 2 do Docs/28), tudo vem na lista do E (subir, guardar itens, o macaco, o estepe; abrir e
+    /// fechar o porta-malas), e a roda escolhe: antes, valia a peça na mira (a caixa da malha do macaco e do estepe) e o lado
+    /// onde se estava, e era difícil subir na caçamba ("toda vez aparece a opção de pegar o estepe ou o macaco").
     /// </summary>
     public class PortaMalasDoCarro : Interagivel
     {
@@ -20,95 +21,156 @@ namespace ZombieCityCleaner.Vehicles
 
         public const int Macaco = 0, Estepe = 1;
 
+        // ------------------------------------------------------------------ a lista do E (04/12/2026, a etapa 2 do Docs/28)
+        // A pedido do Pedro: "Chego perto da caçamba aparece as opções: E - Montar (Ai em baixo parece como um subtítulo -
+        // Guardar itens, Macaco, Pneu.)". Saíram a escolha pelo lado onde se está (o "DeTras") e pela peça na mira (o
+        // "Alvo"): tudo vem na lista, e a roda escolhe.
+
+        public const int AbrirOuFechar = 0, OMacaco = 1, OEstepe = 2, GuardarItens = 3, SubirNaCacamba = 4;
+
+        /// <summary>
+        /// (05/12/2026, a decisão do Pedro, Docs/29) todo pneu fica nas mãos, e a caçamba guarda vários: "Guardar o pneu na
+        /// caçamba" e "Pegar um pneu da caçamba". O porta-malas dos outros carros continua só com o estepe.
+        /// </summary>
+        public const int GuardarPneuNaCacamba = 5, PegarPneuDaCacamba = 6;
+
+        static readonly List<OpcaoDoE> _paraADica = new List<OpcaoDoE>();
+
+        // a primeira opção, no jeito de antes (a mira e as bolinhas só perguntam se há o que fazer)
         public override string Dica(ArmaJogador quem)
         {
-            if (!Pode(quem)) return null;
-            if (!carro.PortaMalasAberto) return carro.Velocidade > 1.5f || carro.cacamba ? null : "[E] Abrir o porta-malas";
-            var inv = quem.Inventario;
-            int alvo = Alvo(quem);
-            if (alvo == Macaco)
+            _paraADica.Clear();
+            Opcoes(quem, _paraADica);
+            if (_paraADica.Count == 0) return null;
+            var o = _paraADica[0];
+            return o.pronto ? o.texto : "[E] " + o.texto;
+        }
+
+        /// <summary>
+        /// A caçamba: subir, guardar itens, o macaco e o estepe (nessa ordem). O porta-malas: fechado, abrir; aberto, fechar, o
+        /// macaco e o estepe (o fechar primeiro: depois de abrir, a escolha fica nele, como nas gavetas).
+        /// </summary>
+        public override void Opcoes(ArmaJogador quem, List<OpcaoDoE> lista)
+        {
+            if (!Pode(quem)) return;
+            if (!carro.cacamba)
             {
-                if (carro.TemMacaco) return inv.PodeReceber(Item.Macaco, out var motivo) ? "[E] Pegar o macaco" : motivo;
-                if (Achar(inv, Item.Macaco, out _)) return "[E] Guardar o macaco";
-            }
-            else if (alvo == Estepe)
-            {
-                int e = carro.Estepe;
-                if (e >= 0) return inv.PodeReceber(Item.Pneu, out var motivo)
-                    ? $"[E] Pegar o estepe ({e}%){(inv.PneuVaiParaAsMaos ? " nas mãos (pesado)" : "")}" : motivo;
-                if (AcharPneu(inv, out int estado, out _)) return $"[E] Guardar o pneu ({estado}%)";
-            }
-            // a caçamba (a caminhonete) não fecha: fora do estepe e do macaco, de trás dela, o que está guardado nela (as compras
-            // do Dia 0, 22/11/2026); dos lados, a subida (sem lugar livre, nada, e a mira passa para o que está atrás)
-            if (carro.cacamba)
-            {
-                if (DeTras(quem))
+                if (!carro.PortaMalasAberto)
                 {
-                    // (25/11/2026, a revisão: o bug 82) na fuga, a caçamba da família fica para trás: a dica diz o porquê
-                    if (World.EstantesDoBunker.FechadaNaFuga(carro.CacambaDeGuardar)) return World.EstantesDoBunker.MotivoNaFuga(carro.CacambaDeGuardar);
-                    int n = Guardadas();
-                    return n == 0 ? "[E] Abrir a caçamba (vazia)" : $"[E] Abrir a caçamba ({n} {(n == 1 ? "coisa" : "coisas")})";
+                    if (carro.Velocidade <= 1.5f) lista.Add(new OpcaoDoE { texto = "Abrir o porta-malas", dono = this, id = AbrirOuFechar });
+                    return;
                 }
-                var subida = Subida(quem);
-                return subida != null ? subida.Dica(quem) : null;
+                lista.Add(new OpcaoDoE { texto = "Fechar o porta-malas", dono = this, id = AbrirOuFechar });
             }
-            return "[E] Fechar o porta-malas";
+            else
+            {
+                // a subida do lado onde o jogador está (sem lugar livre, ou com o macaco na roda: o porquê, ou nada)
+                var subida = Subida(quem);
+                string d = subida != null ? subida.Dica(quem) : null;
+                if (d != null)
+                {
+                    string t = SemATecla(d, out bool pronto);
+                    lista.Add(new OpcaoDoE { texto = t, pronto = pronto, dono = this, id = SubirNaCacamba, ponto = subida });
+                }
+                // o que está guardado na caçamba (as compras do Dia 0, 22/11/2026)
+                var e = World.EstantesDoBunker.Instancia;
+                if (e != null && e.IsSpawned && carro.CacambaDeGuardar >= 0)
+                {
+                    // (25/11/2026, a revisão: o bug 82) na fuga, a caçamba da família fica para trás: o porquê
+                    if (World.EstantesDoBunker.FechadaNaFuga(carro.CacambaDeGuardar))
+                        lista.Add(new OpcaoDoE { texto = World.EstantesDoBunker.MotivoNaFuga(carro.CacambaDeGuardar), pronto = true, dono = this, id = -1 });
+                    else
+                    {
+                        // (05/12/2026, Docs/29) com o pneu nas mãos, guardar ele vem primeiro (a escolha cai nele); sem, pegar um
+                        // dos que estão nela
+                        int pneus = e.PneusNa(carro.CacambaDeGuardar, out _, out int melhor);
+                        var maos = quem.Inventario;
+                        if (maos.CarregandoPneu)
+                            lista.Insert(0, e.CabePneu(carro.CacambaDeGuardar)
+                                ? new OpcaoDoE { texto = $"Guardar o pneu na caçamba ({maos.EstadoDoPneuNasMaos}%)", dono = this, id = GuardarPneuNaCacamba }
+                                : new OpcaoDoE { texto = "Não cabe mais um pneu na caçamba", pronto = true, dono = this, id = -1 });
+                        else if (pneus > 0)
+                            lista.Add(new OpcaoDoE
+                            {
+                                texto = pneus == 1 ? $"Pegar o pneu da caçamba ({melhor}%)" : $"Pegar um pneu da caçamba ({melhor}%; {pneus} pneus)",
+                                dono = this, id = PegarPneuDaCacamba,
+                            });
+                        int n = Guardadas();
+                        lista.Add(new OpcaoDoE
+                        {
+                            texto = n == 0 ? "Guardar itens na caçamba (vazia)" : $"Guardar itens na caçamba ({n} {(n == 1 ? "coisa" : "coisas")})",
+                            dono = this, id = GuardarItens,
+                        });
+                    }
+                }
+            }
+            var inv = quem.Inventario;
+            // o macaco e o estepe: a bolinha de cada um fica na malha dele
+            if (carro.TemMacaco)
+            {
+                bool cabe = inv.PodeReceber(Item.Macaco, out var motivo);
+                lista.Add(new OpcaoDoE { texto = cabe ? "Pegar o macaco" : motivo, pronto = !cabe, dono = this, id = OMacaco, ponto = carro.macacoNoPortaMalas });
+            }
+            else if (Achar(inv, Item.Macaco, out _))
+                lista.Add(new OpcaoDoE { texto = "Guardar o macaco", dono = this, id = OMacaco, ponto = carro.macacoNoPortaMalas });
+            int estepe = carro.Estepe;
+            if (estepe >= 0)
+            {
+                bool cabe = inv.PodeReceber(Item.Pneu, out var motivo);
+                lista.Add(new OpcaoDoE
+                {
+                    texto = cabe ? $"Pegar o estepe ({estepe}%)" : motivo,   // (sempre nas mãos, desde 05/12/2026)
+                    pronto = !cabe, dono = this, id = OEstepe, ponto = carro.estepeNoPortaMalas,
+                });
+            }
+            else if (AcharPneu(inv, out int estado, out _))
+                lista.Add(new OpcaoDoE { texto = carro.cacamba ? $"Pôr como estepe ({estado}%)" : $"Guardar o pneu ({estado}%)", dono = this, id = OEstepe, ponto = carro.estepeNoPortaMalas });
         }
 
         public override void Usar(ArmaJogador quem)
         {
-            if (!Pode(quem)) return;
-            if (!carro.PortaMalasAberto)
-            {
-                if (!carro.cacamba) carro.PedirPortaMalas(true);
-                return;
-            }
-            var inv = quem.Inventario;
-            int alvo = Alvo(quem);
-            if (alvo == Macaco)
-            {
-                if (carro.TemMacaco) { carro.PedirDoPortaMalas(Macaco); return; }
-                if (Achar(inv, Item.Macaco, out var m)) { carro.PedirGuardar(Macaco, m.id); return; }
-            }
-            else if (alvo == Estepe)
-            {
-                if (carro.Estepe >= 0) { carro.PedirDoPortaMalas(Estepe); return; }
-                if (AcharPneu(inv, out _, out ushort id)) { carro.PedirGuardar(Estepe, id); return; }
-            }
-            if (carro.cacamba)
-            {
-                if (DeTras(quem))
-                {
-                    quem.GetComponent<TelaDoInventario>()?.AbrirEstante(carro.CacambaDeGuardar);
-                    return;
-                }
-                var subida = Subida(quem);
-                if (subida != null && subida.Dica(quem) != null) subida.Usar(quem);
-                return;
-            }
-            carro.PedirPortaMalas(false);
+            _paraADica.Clear();
+            Opcoes(quem, _paraADica);
+            if (_paraADica.Count > 0) UsarOpcao(quem, _paraADica[0].id);
         }
 
-        // quem está atrás da caminhonete (na tampa de trás), com as estantes na cena: abre o que está guardado na caçamba.
-        // (26/11/2026, a pedido do Pedro: "está mais difícil de subir na caçamba dela e montar, precisamos mirar bem lá atrás
-        // para poder sentar") antes, "atrás" era qualquer ponto depois do meio da caçamba (o z do carro abaixo de -1,1): de pé
-        // ao lado dela, quase toda a lateral dava "Abrir a caçamba", e a subida só aparecia mirando bem embaixo, na lateral
-        // atrás da roda. Agora, atrás é só quem passou da tampa mais do que passou da lateral (pela caixa deste gatilho, que
-        // envolve a caçamba toda): ao lado dela, a caçamba inteira é a subida
-        bool DeTras(ArmaJogador quem)
+        public override void UsarOpcao(ArmaJogador quem, int id)
         {
-            var e = World.EstantesDoBunker.Instancia;
-            if (e == null || !e.IsSpawned || carro.CacambaDeGuardar < 0) return false;
-            if (_caixa == null) _caixa = GetComponent<BoxCollider>();
-            if (_caixa == null) return carro.transform.InverseTransformPoint(quem.transform.position).z < carro.pontoDoPortaMalas.z - 0.9f;
-            var p = transform.InverseTransformPoint(quem.transform.position) - _caixa.center;
-            var meia = _caixa.size * 0.5f;
-            float passouDaTampa = -meia.z - p.z;              // (para trás da tampa: positivo)
-            float passouDoLado = Mathf.Abs(p.x) - meia.x;     // (para fora da lateral: positivo)
-            return passouDaTampa > -0.3f && passouDaTampa >= passouDoLado;
+            if (!Pode(quem)) return;
+            var inv = quem.Inventario;
+            switch (id)
+            {
+                case AbrirOuFechar:
+                    if (!carro.cacamba) carro.PedirPortaMalas(!carro.PortaMalasAberto);
+                    break;
+                case OMacaco:
+                    if (!carro.cacamba && !carro.PortaMalasAberto) break;
+                    if (carro.TemMacaco) { if (inv.PodeReceber(Item.Macaco, out _)) carro.PedirDoPortaMalas(Macaco); }
+                    else if (Achar(inv, Item.Macaco, out var m)) carro.PedirGuardar(Macaco, m.id);
+                    break;
+                case OEstepe:
+                    if (!carro.cacamba && !carro.PortaMalasAberto) break;
+                    if (carro.Estepe >= 0) { if (inv.PodeReceber(Item.Pneu, out _)) carro.PedirDoPortaMalas(Estepe); }
+                    else if (AcharPneu(inv, out _, out ushort pneu)) carro.PedirGuardar(Estepe, pneu);
+                    break;
+                case GuardarItens:
+                    if (carro.cacamba && carro.CacambaDeGuardar >= 0 && !World.EstantesDoBunker.FechadaNaFuga(carro.CacambaDeGuardar))
+                        quem.GetComponent<TelaDoInventario>()?.AbrirEstante(carro.CacambaDeGuardar);
+                    break;
+                case GuardarPneuNaCacamba:
+                    if (carro.cacamba && carro.CacambaDeGuardar >= 0 && inv.CarregandoPneu && !World.EstantesDoBunker.FechadaNaFuga(carro.CacambaDeGuardar))
+                        World.EstantesDoBunker.Instancia?.GuardarPneuDasMaos(carro.CacambaDeGuardar);
+                    break;
+                case PegarPneuDaCacamba:
+                    if (carro.cacamba && carro.CacambaDeGuardar >= 0 && !inv.CarregandoPneu && !World.EstantesDoBunker.FechadaNaFuga(carro.CacambaDeGuardar))
+                        World.EstantesDoBunker.Instancia?.PegarPneu(carro.CacambaDeGuardar);
+                    break;
+                case SubirNaCacamba:
+                    var subida = Subida(quem);
+                    if (subida != null && subida.Dica(quem) != null) subida.Usar(quem);
+                    break;
+            }
         }
-
-        BoxCollider _caixa;
 
         // quantas coisas estão guardadas na caçamba
         int Guardadas()
@@ -134,22 +196,6 @@ namespace ZombieCityCleaner.Vehicles
             if (carro == null || !carro.IsSpawned || carro.Virado || quem == null || quem.Inventario == null) return false;
             var p = quem.GetComponent<PassageiroDoCarro>();
             return p == null || !p.NoCarro;
-        }
-
-        // o que a mira aponta dentro do porta-malas (pela caixa da malha do macaco e do estepe, mesmo sem eles lá), ou -1
-        int Alvo(ArmaJogador quem)
-        {
-            var rede = quem.GetComponent<JogadorRede>();
-            if (rede == null || rede.cameraMundo == null) return -1;
-            var olho = rede.Olho;
-            var raio = new Ray(olho.position, olho.forward);
-            int alvo = -1;
-            float menor = float.MaxValue;
-            // na caçamba, a caixa da malha sem folga e mais perto (antes, a folga de 8 cm tapava a subida)
-            float folga = carro.cacamba ? 0f : 0.08f, alcance = carro.cacamba ? 2.4f : 3f;
-            if (Na(carro.macacoNoPortaMalas, raio, out float tm, folga, alcance) && tm < menor) { menor = tm; alvo = Macaco; }
-            if (Na(carro.estepeNoPortaMalas, raio, out float te, folga, alcance) && te < menor) { alvo = Estepe; }
-            return alvo;
         }
 
         internal static bool Na(MeshRenderer r, Ray raio, out float t, float folga = 0.08f, float alcance = 3f)

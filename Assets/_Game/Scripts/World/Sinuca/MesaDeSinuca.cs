@@ -224,6 +224,8 @@ namespace ZombieCityCleaner.World
             if (!ComBolas)
                 return inventario.Primeiro(Item.CaixaDeBolas) != 0 ? "[E] Pôr as bolas na mesa"
                     : inventario.Primeiro(Item.CaixaDeBolasVazia) != 0 ? "A sua caixa de bolas está vazia" : "Mesa sem as bolas: ache uma caixa de bolas";
+            // (05/12/2026, a segunda revisão do Docs/29) com o pneu nas mãos, o taco está guardado: nem jogar nem recolher
+            if (inventario.CarregandoPneu) return "Largue o pneu (G) para jogar sinuca";
             if (taco) return "[E] Jogar sinuca";
             if (inventario.Primeiro(Item.CaixaDeBolasVazia) != 0) return "[E] Recolher as bolas   ·   segure um taco para jogar";
             return "Segure um taco para jogar";
@@ -244,6 +246,7 @@ namespace ZombieCityCleaner.World
                 }
                 return;
             }
+            if (inventario.CarregandoPneu) return;   // (o taco está guardado: a segunda revisão do Docs/29)
             if (Itens.EhTaco(inventario.NaMao))
             {
                 _armaQuePediu = quem;

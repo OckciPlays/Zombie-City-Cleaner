@@ -80,6 +80,9 @@ namespace ZombieCityCleaner.Player
             var conteudo = new GUIContent(nome);
             var t = _estilo.CalcSize(conteudo);
             var r = new Rect(p.x - t.x / 2f, p.y - t.y, t.x, t.y);
+            // (05/12/2026, os textos sobrepostos) por baixo da lista do E, o nome fica bem apagado
+            var lista = ArmaJogador.AreaDaListaDoEAgora;
+            if (lista.width > 0f && lista.Overlaps(r)) alfa *= 0.2f;
             var antes = GUI.color;
             GUI.color = new Color(1f, 1f, 1f, alfa);
             GUI.Label(new Rect(r.x + 1f * u, r.y + 1f * u, r.width, r.height), conteudo, _sombra);

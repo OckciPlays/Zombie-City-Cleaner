@@ -96,10 +96,23 @@ lista da seção 2 e apague à mão o que ainda existir aí (uma cópia local, o
     ficaram de fora.
   - Os gritos de sempre da fuga saíam de 13 a 24 m de altura (a altura multiplicava pela distância): agora saem da
     altura de uma pessoa.
+- **O ganso, o urubu e o nado (02/12/2026, a pedido: "o som de nadar é o padrão ainda, o som dos urubus é o mesmo som dos
+  gansos ... o som dos gansos ... está um pouco poluído"):** gravações do Pixabay (licença do Pixabay: uso comercial
+  livre, sem dar crédito; não é CC0), cortadas e medidas com o espectrograma, com o volume igual ao dos sons de antes como
+  tocavam no jogo:
+  - `Bichos/Ganso`: saíram os `ganso_pedro_1..5`; entraram `ganso_1..7` (do "Goose honking");
+  - `Bichos/Urubu` volta: `urubu_chiado_1..4` (2 cortes do "Vulture" e duas cópias, 7% mais grave e 7% mais aguda) e
+    `urubu_asas_1..4` (o bater de asas do "flapping" e do "Wing Flap 1"). O urubu baixo, uns 5 dB abaixo do ganso;
+  - `Agua/Agua_Bracada_0..3`: 4 braçadas do "Swimming Sounds" (0,6 a 0,85 s, as de menos pico), com o `normalize`
+    desligado no `.meta` (o volume já vem certo do arquivo);
+  - o urubu e o peru decolavam grasnando como o ganso (o `Bicho.Decolar` tocava o ganso em toda ave que não era o pato):
+    agora cada ave decola com o seu (o pato, o ganso, o urubu e o glu-glu);
+  - os de antes e os originais ficaram em `Trabalho-Claude/sons_02_12` (`antigos`, `originais`, com os endereços em
+    `lista.txt`), e a prévia "antes e depois" em `Sons novos 02-12.mp3`.
 
 - **Não volte os sons antigos** dos arquivos que foram trocados com o mesmo nome. A versão nova é a certa:
   `Audio/Carro/Alarme_01..03`, `Audio/Hospital/*`, `Audio/Motos/Cross_Pegar` e `FatBoy_Pegar`,
-  `Audio/Resources/Agua/Agua_Entrar`, `Clima/chuva*`, `Clima/poca_1..5`, `Clima/zumbido` e
+  `Audio/Resources/Agua/Agua_Entrar`, `Agua/Agua_Bracada_0..3`, `Clima/chuva*`, `Clima/poca_1..5`, `Clima/zumbido` e
   `Audio/Trilha/vento/vento_dia_*` e `vento_noite_*` (com as rajadas medidas de novo no `trilha.json` e no
   `TrilhaDoJogo.asset`).
 - **Se um merge der conflito** num desses arquivos, fique com a versão da `develop`. Se a Unity mostrar um som
@@ -140,8 +153,14 @@ Os sons que ainda são feitos em código (não há gravação) ou que não exist
 - **A sinuca:** a tacada, a tabela, a caçapa e as bolas.
 - **A interface:** o bipe do ping e o das falas dos NPCs.
 - **Os passos:** o carpete (feito em código); não há terra, cascalho, folhas nem metal.
-- **Os bichos:** o guaxinim (o chiado e o lixo: a lata, a sacola, remexer e a tampa da caçamba), o peru e o urubu (os
-  gravados tinham ruído e saíram); a mordida, o guincho do coelho, a patada do urso e o espirro do gambá.
+- **Os bichos:** o guaxinim (o chiado e o lixo: a lata, a sacola, remexer e a tampa da caçamba) e o peru (os gravados
+  tinham ruído e saíram; o urubu voltou em 02/12/2026); a mordida, o guincho do coelho, a patada do urso e o espirro do
+  gambá.
 - **A árvore:** os estalos dela começando a cair (os gravados tinham ruído e saíram).
+- **O mato:** o galho estalando, para o Pedro fazer. Os 3 gravados (`Ambiente/Galhos/galho_1..3`) saíram do sorteio do
+  ambiente em 08/12/2026, a pedido: irritavam, e um parecia um saco de salgadinho abrindo. Os arquivos ficaram. O som
+  tocava sozinho no mato (de dia, 20% dos sons de ambiente; à noite, 30%) e, em 25% das vezes, logo depois de uma
+  rajada do vento. Para voltar, troque os arquivos e devolva o "galho" ao `Pesar` e à rajada em
+  `MaestroDaTrilha.Ambiente.cs`.
 - **O Dia 0:** o carro passando (hoje é o motor da perua em laço).
 - **O corpo:** o baque da queda (o gravado tinha ruído e saiu).

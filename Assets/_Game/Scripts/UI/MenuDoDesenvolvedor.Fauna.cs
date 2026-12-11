@@ -39,11 +39,16 @@ namespace ZombieCityCleaner.UI
             _conteudoDaFauna.text = (f != null ? f.Resumo(transform.position) : "A fauna liga com o mundo gerado pronto.")
                 + "\n" + ZombieCityCleaner.Combat.SomDasChamas.Resumo() + "\n" + ZombieCityCleaner.World.SomDaAgua.Resumo()
                 + $"\neco do último tiro: {ZombieCityCleaner.Combat.EcoDoTiro.UltimoLugar} (volume {ZombieCityCleaner.Combat.EcoDoTiro.Volume:0.##})";
+            // (06/12/2026) os números da mata do teste do E (as peças, os lotes, a colheita), na cena dela
+            var mata = CenaDeTesteDoE.Instancia;
+            string resumoDaMata = mata != null ? mata.ResumoDaMata() : null;
+            if (resumoDaMata != null) _conteudoDaFauna.text += "\n" + resumoDaMata;
             float alturaDoTexto = _texto.CalcHeight(_conteudoDaFauna, w);
             // (23/11/2026: mais a linha da caçamba; 24/11, a da base. 26/11/2026, a pedido do Pedro: os textos cortados pela
             // metade: a conta tinha uma fileira a menos, e a trilha cobria a última; mais 3 fileiras com os botões compridos na
             // linha inteira: o zumbi de mochila, os sons e a amplitude do golpe)
-            int linhas = (BotoesDaFauna.Length + 1) / 2 + 37;
+            // (06/12/2026: mais as 7 fileiras da mata do teste do E)
+            int linhas = (BotoesDaFauna.Length + 1) / 2 + 37 + 7;
             // (os dois botões dos sons com duas linhas de letra e os 9 ajustes com a barra embaixo do nome)
             float altura = 8 * u + 28 * u + alturaDoTexto + 8 * u + 18 * u + linhas * passo * u
                            + 2 * (AltoDeDuasLinhas - alto) * u + 9 * AlturaExtraDoAjuste * u + 6 * u;
@@ -133,6 +138,43 @@ namespace ZombieCityCleaner.UI
                 else Avisar("Sem caçamba a até 400 m (só no Lakewood, atrás das lojas).");
             }
             if (GUI.Button(new Rect(x2, y, meio, alto * u), "Guaxinim na caçamba", BotaoQueCabe("Guaxinim na caçamba", meio))) TesteDaFaunaRpc(24, 0);
+            // (06/12/2026, Docs/31-A-Vegetacao-Nova.md) a mata do teste do E: ir até ela, a colheita de volta, os mirtilos e os
+            // cogumelos na mochila, o cogumelo que sempre faz mal (no anfitrião, pelo Rpc) e, só nesta máquina, as folhas sem a
+            // correção do piscar, o vento calmo e a mata desligada (para comparar o FPS). Os nomes compridos na linha inteira
+            y += passo * u;
+            if (GUI.Button(new Rect(x, y, meio, alto * u), "Ir para a mata", BotaoQueCabe("Ir para a mata", meio))) IrParaAMata(0);
+            if (GUI.Button(new Rect(x2, y, meio, alto * u), "Ir para os mirtilos", BotaoQueCabe("Ir para os mirtilos", meio))) IrParaAMata(1);
+            y += passo * u;
+            if (GUI.Button(new Rect(x, y, w, alto * u), "Ir para o tronco com cogumelos", _botao)) IrParaAMata(2);
+            y += passo * u;
+            if (GUI.Button(new Rect(x, y, w, alto * u), "Ir para a toca do guaxinim", _botao)) IrParaAMata(3);
+            y += passo * u;
+            if (GUI.Button(new Rect(x, y, meio, alto * u), "Colheita de volta", BotaoQueCabe("Colheita de volta", meio))) TesteDaFaunaRpc(25, 0);
+            string vento = mata != null && mata.VentoCalmo ? "Vento: calmo" : "Vento: normal";
+            if (GUI.Button(new Rect(x2, y, meio, alto * u), vento, BotaoQueCabe(vento, meio)))
+            {
+                if (mata != null) mata.VentoCalmo = !mata.VentoCalmo;
+                else Avisar("Só na cena do teste do E.");
+            }
+            y += passo * u;
+            if (GUI.Button(new Rect(x, y, w, alto * u), "Mirtilos e cogumelos na mochila", _botao)) TesteDaFaunaRpc(26, 0);
+            y += passo * u;
+            string sempreMal = VidaJogador.CogumeloSempreFazMal ? "Cogumelo sempre faz mal: sim" : "Cogumelo sempre faz mal: não";
+            if (GUI.Button(new Rect(x, y, w, alto * u), sempreMal, BotaoQueCabe(sempreMal, w))) TesteDaFaunaRpc(27, 0);
+            y += passo * u;
+            string semCorrecao = mata != null && mata.SemCorrecao ? "Folhas sem a correção: sim" : "Folhas sem a correção: não";
+            if (GUI.Button(new Rect(x, y, w, alto * u), semCorrecao, BotaoQueCabe(semCorrecao, w)))
+            {
+                if (mata != null && mata.Camadas != null) mata.SemCorrecao = !mata.SemCorrecao;
+                else Avisar("Só na cena do teste do E, com as camadas da mata.");
+            }
+            y += passo * u;
+            string ligada = mata == null || mata.MataLigada ? "Mata: ligada (desligar)" : "Mata: desligada (ligar)";
+            if (GUI.Button(new Rect(x, y, w, alto * u), ligada, BotaoQueCabe(ligada, w)))
+            {
+                if (mata != null) mata.LigarAMata(!mata.MataLigada);
+                else Avisar("Só na cena do teste do E.");
+            }
             // (24/11/2026) a base (os kits e os troféus na mochila) e o saque dos zumbis (um Oco de mochila na frente); cada um
             // na linha inteira (26/11/2026: "Zumbi de mochila na frente" não cabe no meio botão nem com a letra menor)
             y += passo * u;
@@ -370,6 +412,16 @@ namespace ZombieCityCleaner.UI
             return GUI.HorizontalSlider(new Rect(x, y + 6f * u, w, 14f * u), valor, min, max);
         }
 
+        // (06/12/2026) a mata do teste do E: 0 a entrada da trilha, 1 os mirtilos, 2 o tronco com os cogumelos, 3 a toca do
+        // guaxinim (só aqui)
+        void IrParaAMata(int qual)
+        {
+            var mata = CenaDeTesteDoE.Instancia;
+            if (mata != null && mata.LugarNaMata(qual, out var onde, out float giro))
+                GetComponent<MovimentoPrimeiraPessoa>()?.Teleportar(onde + Vector3.up * 0.1f, giro);
+            else Avisar(mata == null ? "Só na cena do teste do E." : "A mata não saiu nesta cena (veja o Console).");
+        }
+
         void IrParaOLugar(TipoDeLugarDoBicho tipo)
         {
             if (FaunaDoMundo.LugarDeTeste(GetComponent<JogadorRede>(), tipo, out var onde, out float giro))
@@ -482,6 +534,37 @@ namespace ZombieCityCleaner.UI
                     break;
                 case 30:
                     aviso = f != null ? f.UivoDeTeste(j) : "Sem a fauna neste mundo.";
+                    break;
+                case 25:
+                    {
+                        // (06/12/2026) a colheita de volta: os colhidos esquecidos no anfitrião, e a lista nova a todos
+                        if (f == null)
+                        {
+                            aviso = "Sem a fauna neste mundo (a colheita fica nela).";
+                            break;
+                        }
+                        int colhidos = FaunaDoMundo.QuantosColhidos;
+                        FaunaDoMundo.RestaurarColheita(null);
+                        aviso = colhidos > 0 ? $"A colheita voltou: {colhidos} ponto(s) com frutos e cogumelos de novo." : "Nada tinha sido colhido.";
+                    }
+                    break;
+                case 26:
+                    {
+                        // (06/12/2026) para comer sem colher: 2 punhados de mirtilos, 2 cogumelos e 1 amanita
+                        var mochila = GetComponent<InventarioJogador>();
+                        if (mochila != null)
+                        {
+                            mochila.EntregarItem(Item.PunhadoDeMirtilos, 2);
+                            mochila.EntregarItem(Item.Cogumelos, 2);
+                            mochila.EntregarItem(Item.Amanita, 1);
+                        }
+                        aviso = "Dois punhados de mirtilos, os cogumelos e a amanita na mochila (o que não coube está aos seus pés).";
+                    }
+                    break;
+                case 27:
+                    // (06/12/2026) o sorteio do enjoo é no anfitrião: ligado, todo cogumelo comido faz mal
+                    VidaJogador.CogumeloSempreFazMal = !VidaJogador.CogumeloSempreFazMal;
+                    aviso = VidaJogador.CogumeloSempreFazMal ? "Todo cogumelo comido faz mal agora (a amanita, muito)." : "Os cogumelos voltaram ao sorteio (15% os do mato, 80% a amanita).";
                     break;
                 case 31:
                     {

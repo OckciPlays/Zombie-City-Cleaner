@@ -109,6 +109,34 @@ namespace ZombieCityCleaner.Mundo
         /// <summary>O carro quebrado com este número, ou null.</summary>
         public CarroQuebrado QuebradoDe(int indice) => _quebradoDe.TryGetValue(indice, out var q) ? q : null;
 
+        /// <summary>
+        /// As vagas de carro quebrado (10/12/2026, Docs/32, a etapa 4; só o Lakewood): os carros do acostamento das rodovias e
+        /// das secundárias onde pode cair um quebrado. Quais estão quebrados agora o anfitrião sorteia por partida
+        /// (<c>Sobreviventes/CarrosQuebradosDoMundo</c>) e manda para todos (<see cref="PorOsQuebrados"/>). Vazia: os
+        /// <see cref="Quebrados"/> são fixos, do plano.
+        /// </summary>
+        public readonly List<CarroQuebrado> Candidatos = new List<CarroQuebrado>();
+
+        /// <summary>
+        /// Os quebrados de agora, pelas vagas (o índice em <see cref="Candidatos"/>, um por carro quebrado, na ordem das
+        /// cenas). Igual em todas as máquinas: quem decide é o anfitrião.
+        /// </summary>
+        public void PorOsQuebrados(IReadOnlyList<int> vagas)
+        {
+            foreach (var q in Quebrados)
+                if (q.Indice >= 0 && q.Indice < Todos.Count) Todos[q.Indice].Quebrado = false;
+            Quebrados.Clear();
+            _quebradoDe.Clear();
+            foreach (int v in vagas)
+            {
+                if (v < 0 || v >= Candidatos.Count) continue;
+                var q = Candidatos[v];
+                Quebrados.Add(q);
+                _quebradoDe[q.Indice] = q;
+                if (q.Indice >= 0 && q.Indice < Todos.Count) Todos[q.Indice].Quebrado = true;
+            }
+        }
+
         ObjetosDaEstrada(DadosDoMundo d)
         {
             _d = d;
@@ -132,10 +160,11 @@ namespace ZombieCityCleaner.Mundo
         /// apontam para o índice do carro na lista.
         /// </summary>
         public static ObjetosDaEstrada DeUmMapa(List<ObjetoDaEstrada> objetos, List<CarroQuebrado> quebrados,
-            System.Func<float, float, Vector2Int> blocoDe, int blocosX, int blocosZ)
+            System.Func<float, float, Vector2Int> blocoDe, int blocosX, int blocosZ, List<CarroQuebrado> candidatos = null)
         {
             var o = new ObjetosDaEstrada(blocoDe, blocosX, blocosZ);
             o.Todos.AddRange(objetos);
+            if (candidatos != null) o.Candidatos.AddRange(candidatos);
             if (quebrados != null)
                 foreach (var q in quebrados)
                 {

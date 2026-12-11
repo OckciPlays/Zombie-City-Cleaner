@@ -4046,6 +4046,12 @@ MonoBehaviour:
       intervaloDoNascimento: 180
       voltaParaATerra: 120
       tempoSemNinguem: 60
+      chanceDoSalto: 0.5
+      saltoMinimo: 5
+      saltoMaximo: 12
+      alcanceDoTapa: 2.2
+      danoDoTapa: 30
+      empurraoDoTapa: 7
     chefes:
       vidaDoBlindado: 5000
       vidaDoAgregado: 1500

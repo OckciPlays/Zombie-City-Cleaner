@@ -98,7 +98,7 @@ namespace ZombieCityCleaner.DiaZero
             else
             {
                 j.Aparencia.Value = a.ComDaLoja(lugar, valor);
-                Avisar($"Provando {Nome(peca)} ({PrecosDoDiaZero.Dinheiro(PrecosDoDiaZero.PrecoDaRoupa(peca))})  ·  V: ver de fora  ·  pague no caixa");
+                Avisar($"Provando {Nome(peca)} ({PrecosDoDiaZero.Dinheiro(PrecosDoDiaZero.PrecoDaRoupa(peca))})  ·  pague no caixa");   // (05/12/2026: sem o V a pé, ele já se vê de fora)
             }
         }
 

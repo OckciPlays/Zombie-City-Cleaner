@@ -109,6 +109,12 @@ namespace ZombieCityCleaner.UI
         readonly System.Collections.Generic.Dictionary<string, System.Collections.Generic.List<long>> _quemJogouNoMundo =
             new System.Collections.Generic.Dictionary<string, System.Collections.Generic.List<long>>();
         ModoDeSalvar _modoNovo = ModoDeSalvar.Automatico;
+        // (10/12/2026, a etapa 1 do Docs/32) o modo de jogo do Novo jogo do Lakewood: a campanha ou a sobrevivência
+        ModoDeJogo _jogoNovo = ModoDeJogo.Campanha;
+        // a lista dos personagens do modo da tela (os de um modo não aparecem no outro): feita do _personagens, que tem todos
+        [System.NonSerialized] System.Collections.Generic.List<PersonagemSalvo> _personagensDoModo;
+        [System.NonSerialized] System.Collections.Generic.List<PersonagemSalvo> _personagensDoModoDe;
+        int _modoDaListaDosPersonagens = -2;
         // o fogo amigo do mundo novo (03/11/2026): desligado de começo
         bool _fogoAmigoNovo;
         Vector2 _rolagemDosMundos;
@@ -333,8 +339,10 @@ namespace ZombieCityCleaner.UI
             // o Novo jogo e o Continuar (repaginados em 06/11/2026: MenuOnline.NovoJogo.cs); também enquanto conecta
             if (doJogo && !_opcoes)
             {
-                if (NoLakewood) TelaDoNovoJogoNoLakewood();
-                else if (_continuar) TelaDoContinuar();
+                // (10/12/2026, o bug do Pedro: "não está salvando o mapa e nem os personagens") o Continuar vem antes: no
+                // Lakewood ele caía na tela do Novo jogo (desde a b5e3711b), com um personagem novo e um mundo novo
+                if (_continuar) TelaDoContinuar();
+                else if (NoLakewood) TelaDoNovoJogoNoLakewood();
                 else TelaDoNovoJogo();
                 return;
             }
@@ -718,7 +726,38 @@ namespace ZombieCityCleaner.UI
 
         // ------------------------------------------------------------------ o save (02/11/2026)
 
-        System.Collections.Generic.List<PersonagemSalvo> Personagens() => _personagens ??= PersonagemSalvo.Todos();
+        System.Collections.Generic.List<PersonagemSalvo> TodosOsPersonagens() => _personagens ??= PersonagemSalvo.Todos();
+
+        /// <summary>
+        /// Os personagens que a tela mostra (10/12/2026, a etapa 1 do Docs/32, a pedido do Pedro: os personagens não passam de um
+        /// modo para o outro). No Lakewood, só os do modo da tela: no Continuar, o do mundo escolhido; no Novo jogo, o escolhido
+        /// ali. No mundo sorteado, todos.
+        /// </summary>
+        System.Collections.Generic.List<PersonagemSalvo> Personagens()
+        {
+            var todos = TodosOsPersonagens();
+            int modo = ModoDaTela();
+            if (modo < 0) return todos;
+            if (_personagensDoModo == null || _personagensDoModoDe != todos || _modoDaListaDosPersonagens != modo)
+            {
+                _personagensDoModo = todos.FindAll(p => (int)p.Jogo == modo);
+                _personagensDoModoDe = todos;
+                _modoDaListaDosPersonagens = modo;
+            }
+            return _personagensDoModo;
+        }
+
+        // o modo de jogo da tela de agora (-1: todos, fora do Lakewood ou sem mundo escolhido no Continuar)
+        int ModoDaTela()
+        {
+            if (!NoLakewood) return -1;
+            if (_continuar)
+            {
+                foreach (var m in Mundos()) if (m.id == _mundoEscolhido) return (int)m.Jogo;
+                return -1;
+            }
+            return (int)_jogoNovo;
+        }
         // (12/11/2026: os do Lakewood só na cena dele, e os do mundo sorteado só na dele)
         System.Collections.Generic.List<MundoSalvo> Mundos() => _mundos ??= MundoSalvo.Todos().FindAll(m => m.lakewood == NoLakewood);
 
@@ -727,7 +766,13 @@ namespace ZombieCityCleaner.UI
         {
             var lista = Personagens();
             if (_indiceDoPersonagem >= 0 && _indiceDoPersonagem < lista.Count) EscolhaDoPersonagem.Escolher(lista[_indiceDoPersonagem]);
-            else EscolhaDoPersonagem.NovoPersonagem();
+            else
+            {
+                EscolhaDoPersonagem.NovoPersonagem();
+                // (10/12/2026, o Docs/32) o personagem novo é do modo da tela (no mundo sorteado, da campanha)
+                int modo = ModoDaTela();
+                if (modo > 0) EscolhaDoPersonagem.Atual.modoDeJogo = modo;
+            }
         }
 
         // entrando no mundo de um amigo: o personagem escolhido, e nada de mundo salvo nesta máquina (o mundo é dele)

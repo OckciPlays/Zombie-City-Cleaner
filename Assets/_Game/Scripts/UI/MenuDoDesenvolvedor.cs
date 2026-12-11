@@ -320,8 +320,11 @@ namespace ZombieCityCleaner.UI
             // a quarta: os zumbis (teste: criar um na frente, a pedra do sol), o clima (02/11/2026: a chuva, os raios e o
             // tornado), os sobreviventes, o corpo, as habilidades, a fauna ou o bunker, pelas abas do canto, e, embaixo, a
             // trilha sonora (teste); as abas ficam numa faixa logo acima do painel, fora da rolagem (a Area também a cobre)
-            AbrirColuna(3, coluna.xMax + 8 * u, area.y, u);
-            var zumbis = _abaDosChefes ? PainelDosChefes(u, coluna) : _abaDoBunker ? PainelDoBunker(u, coluna) : _abaDaFauna ? PainelDaFauna(u, coluna) : _abaDasHabilidades ? PainelDasHabilidades(u, coluna)
+            // (10/12/2026, a Parte B: a coluna e os painéis 19 mais baixo, para a 3ª fileira das abas, a 9ª aba, caber em cima;
+            // os painéis desenham a partir do y do "aoLado", por isso ele desce junto)
+            coluna.y = area.y + 19 * u;
+            AbrirColuna(3, coluna.xMax + 8 * u, coluna.y, u);
+            var zumbis = _abaDoRefugio ? PainelDoRefugio(u, coluna) : _abaDosChefes ? PainelDosChefes(u, coluna) : _abaDoBunker ? PainelDoBunker(u, coluna) : _abaDaFauna ? PainelDaFauna(u, coluna) : _abaDasHabilidades ? PainelDasHabilidades(u, coluna)
                        : _abaDoCorpo ? PainelDoCorpo(u, coluna) : _abaDosSobreviventes ? PainelDosSobreviventes(u, coluna)
                        : _abaDoClima ? PainelDoClima(u, coluna) : PainelDosZumbis(u, coluna);
             var trilha = PainelDaTrilha(u, zumbis);

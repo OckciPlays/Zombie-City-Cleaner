@@ -12,23 +12,29 @@ namespace ZombieCityCleaner.Mundo
     ///    tortos) ou batidos fora dela, no barranco;
     ///  - nas ruas das cidades, de 30 m a 80 m: parados junto da calçada, de um lado e do outro;
     ///  - nunca nas pontes, nos cruzamentos, perto da casa da partida, na água nem em cima de outro;
-    ///  - e os quebrados (os sobreviventes, a parte 5): uns do acostamento das rodovias, com o macaco na roda de fora.
+    ///  - e os quebrados (os sobreviventes, a parte 5): uns do acostamento das rodovias e das secundárias, com o macaco na
+    ///    roda de fora. Desde 10/12/2026 (Docs/32, a etapa 4) o plano só dá as vagas (<see cref="ObjetosDaEstrada.Candidatos"/>):
+    ///    quais <see cref="QuebradosPorPartida"/> estão quebrados o anfitrião sorteia por partida.
     /// Quem desenha é o ObjetosDoMundo (a beira das estradas do sorteado), pela fonte do Lakewood.
     /// </summary>
     public static class BeiraDeLakewood
     {
-        /// <summary>Quantos carros quebrados (com os dois sobreviventes trocando o pneu) o Lakewood tem.</summary>
-        public const int Quebrados = 3;
+        /// <summary>Quantos carros quebrados (com os dois sobreviventes trocando o pneu) o Lakewood tem: de 10 a 12, por partida.</summary>
+        public static readonly Vector2Int QuebradosPorPartida = new Vector2Int(10, 12);
+        /// <summary>A distância mínima entre dois carros quebrados ao mesmo tempo (m).</summary>
+        public const float EntreQuebrados = 900f;
+        /// <summary>A distância mínima de um carro quebrado até a casa da partida (m).</summary>
+        public const float LongeDaPartida = 400f;
 
         public static ObjetosDaEstrada Planejar(ChaoDeLakewood chao)
         {
             var objetos = new List<ObjetoDaEstrada>();
-            var quebrados = new List<CarroQuebrado>();
+            var candidatos = new List<CarroQuebrado>();
             var ocupados = new List<Vector2>();
             var s = Sorteio.Da(chao.Mapa.semente, "beira-do-lakewood");
             int variantes = ModelosDaEstrada.NomesDosCarros.Length;
             Vector2 partida = chao.Mapa.partida;
-            // os do acostamento das rodovias (onde pode cair um quebrado)
+            // os do acostamento das rodovias e das secundárias (onde pode cair um quebrado)
             var noAcostamento = new List<(int indice, Vector2 c, Vector2 frente, Vector2 fora)>();
 
             bool Livre(Vector2 p, float raio)
@@ -109,33 +115,26 @@ namespace ZombieCityCleaner.Mundo
                     if (o.NaEstrada && (!chao.EstradaPerto(p.x, p.y, 0f, out _, out _, out bool ponte, out _) || ponte)) continue;
                     o.Posicao = p;
                     o.Giro = Mathf.Repeat(o.Giro, 360f);
-                    if (acostamento && est.Via.tipo == TipoDeVia.Rodovia) noAcostamento.Add((objetos.Count, p, frente, direita));
+                    if (acostamento && (est.Via.tipo == TipoDeVia.Rodovia || est.Via.tipo == TipoDeVia.Secundaria))
+                        noAcostamento.Add((objetos.Count, p, frente, direita));
                     objetos.Add(o);
                     ocupados.Add(p);
                 }
             }
 
-            // os quebrados: uns do acostamento das rodovias, espalhados (longe uns dos outros e da casa da partida)
+            // as vagas dos quebrados: todo carro do acostamento das rodovias e das secundárias longe da casa da partida (a
+            // roda sem pneu sai da semente; quais estão quebrados agora, o anfitrião sorteia: CarrosQuebradosDoMundo)
             var sq = Sorteio.Da(chao.Mapa.semente, "quebrados-do-lakewood");
-            for (int k = noAcostamento.Count - 1; k > 0; k--)
-            {
-                int j = sq.Entre(0, k + 1);
-                (noAcostamento[k], noAcostamento[j]) = (noAcostamento[j], noAcostamento[k]);
-            }
             foreach (var c in noAcostamento)
             {
-                if (quebrados.Count >= Quebrados) break;
-                if (Vector2.Distance(c.c, partida) < 400f) continue;
-                bool longe = true;
-                foreach (var q in quebrados) if (Vector2.Distance(q.Posicao, c.c) < 1500f) longe = false;
-                if (!longe) continue;
-                objetos[c.indice].Quebrado = true;
-                quebrados.Add(new CarroQuebrado { Indice = c.indice, Roda = sq.Fracao() < 0.5f ? 1 : 3, Posicao = c.c, Frente = c.frente, Fora = c.fora });
+                bool roda1 = sq.Fracao() < 0.5f;
+                if (Vector2.Distance(c.c, partida) < LongeDaPartida) continue;
+                candidatos.Add(new CarroQuebrado { Indice = c.indice, Roda = roda1 ? 1 : 3, Posicao = c.c, Frente = c.frente, Fora = c.fora });
             }
 
-            return ObjetosDaEstrada.DeUmMapa(objetos, quebrados,
+            return ObjetosDaEstrada.DeUmMapa(objetos, new List<CarroQuebrado>(),
                 (x, z) => new Vector2Int(Mathf.FloorToInt(x / ChaoDeLakewood.TamanhoDoBloco), Mathf.FloorToInt(z / ChaoDeLakewood.TamanhoDoBloco)),
-                chao.BlocosX, chao.BlocosZ);
+                chao.BlocosX, chao.BlocosZ, candidatos);
         }
     }
 }

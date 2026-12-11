@@ -1,6 +1,5 @@
 ﻿using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using ZombieCityCleaner.Loot;
 using ZombieCityCleaner.UI;
 using ZombieCityCleaner.Video;
@@ -9,28 +8,38 @@ namespace ZombieCityCleaner.Player
 {
     /// <summary>
     /// O curativo no amigo (05/11/2026, a fase 3 do sistema de vida, a pedido: "Mirar e segurar E"), só no dono. Mirando
-    /// num amigo machucado a até <see cref="Tratamento.AlcanceDoAmigo"/>, embaixo da mira aparece o que dá para fazer nele
-    /// com o que está na SUA mochila ("Enfaixar o braço esquerdo de Fulano (atadura)"); tocar o E troca a opção, segurar o E
-    /// começa o curativo (<see cref="Tratamento.ComecarNoAmigo"/>: a barra, os sons, a pose; o amigo é avisado). As opções
-    /// saem das mesmas regras do próprio corpo (<see cref="PartesDoCorpo.PodeTratar"/>, com o corpo do amigo que vem pela
-    /// rede): o sangue primeiro, depois o osso, a infecção (o antibiótico), a febre (o xarope), o resto.
+    /// num amigo machucado a até <see cref="Tratamento.AlcanceDoAmigo"/>, aparece o que dá para fazer nele com o que está na
+    /// SUA mochila ("Enfaixar o braço esquerdo de Ana com a atadura"); segurar o E começa o curativo
+    /// (<see cref="Tratamento.ComecarNoAmigo"/>: a barra, os sons, a pose; o amigo é avisado). As opções saem das mesmas
+    /// regras do próprio corpo (<see cref="PartesDoCorpo.PodeTratar"/>, com o corpo do amigo que vem pela rede): o sangue
+    /// primeiro, depois o osso, a infecção (o antibiótico), a febre (o xarope), o resto.
+    /// Desde 04/12/2026 (a etapa 2 do Docs/28), as opções vêm na lista do E e a roda escolhe: este componente põe um
+    /// <see cref="AmigoNaMira"/> em cada outro jogador (a cápsula dele é o que a mira do E pega) e guarda as regras. Antes,
+    /// ele lia o E sozinho e desenhava a própria lista embaixo da mira (tocar o E trocava a opção, segurar começava).
     /// </summary>
     public class TratarOAmigo : MonoBehaviour
     {
-        const float SegurarPor = 0.35f;     // s: menos que isso é um toque (troca a opção)
-        const float RefazerACada = 0.25f;   // s: as opções são refeitas de tempos em tempos (não a cada quadro)
+        /// <summary>Segurar o E por tanto (s) começa o curativo ou acorda o amigo.</summary>
+        internal const float SegurarPor = 0.35f;
+        /// <summary>As opções são refeitas de tempos em tempos (s), e não a cada quadro.</summary>
+        internal const float RefazerACada = 0.25f;
+        const float ProcurarAmigosACada = 0.5f;   // s: quem entrou no jogo depois ganha o AmigoNaMira
 
-        JogadorRede _rede, _alvo;
+        JogadorRede _rede;
         VidaJogador _vida;
         InventarioJogador _inventario;
         TelaDoInventario _tela;
-        ArmaJogador _arma;
-        InputAction _interagir;   // o E (ou o botão do controle), o mesmo de interagir
-        readonly List<(ushort id, Item item, ParteDoCorpo parte, int prioridade)> _opcoes = new List<(ushort, Item, ParteDoCorpo, int)>();
-        int _escolhida;
-        float _proximaRefeita, _apertouEm = -1f;
-        bool _comecou;
-        readonly GUIContent _conteudo = new GUIContent();
+        float _proximaProcura;
+        static readonly HashSet<Item> _vistos = new HashSet<Item>();
+
+        /// <summary>Um curativo que dá para fazer no amigo: a primeira pilha do item na mochila e a parte dele.</summary>
+        internal struct Curativo
+        {
+            public ushort id;
+            public Item item;
+            public ParteDoCorpo parte;
+            public int prioridade;
+        }
 
         void Awake()
         {
@@ -38,112 +47,60 @@ namespace ZombieCityCleaner.Player
             _vida = GetComponent<VidaJogador>();
             _inventario = GetComponent<InventarioJogador>();
             _tela = GetComponent<TelaDoInventario>();
-            _arma = GetComponent<ArmaJogador>();
-            _interagir = InputSystem.actions != null ? InputSystem.actions.FindAction("Player/Interact", false) : null;
         }
 
-        bool PodeMirar => _rede != null && _rede.IsSpawned && _rede.IsOwner && MenuOnline.Controla && !MenuOnline.Cinema && !ModoVideo.Ligado
-                          && (_tela == null || !_tela.Aberta) && _vida != null && !_vida.Caido.Value && !_vida.Desmaiado.Value && !_vida.Dormindo.Value
-                          && (_rede.Passageiro == null || !_rede.Passageiro.NoCarro)
-                          && (Tratamento.Local == null || !Tratamento.Local.Ativo);
-
+        // (04/12/2026, a etapa 2 do Docs/28) cada outro jogador ganha o AmigoNaMira, que a mira do E acha na cápsula dele; a
+        // cada 0,5 s, para quem chegou depois (o E, a lista e a barra do segurar são do ArmaJogador)
         void Update()
         {
-            if (!PodeMirar)
+            if (Time.time < _proximaProcura) return;
+            _proximaProcura = Time.time + ProcurarAmigosACada;
+            var todos = JogadorRede.Todos;
+            for (int i = 0; i < todos.Count; i++)
             {
-                _alvo = null;
-                _apertouEm = -1f;
-                return;
-            }
-            var alvo = AmigoNaMira();
-            if (alvo != _alvo)
-            {
-                _alvo = alvo;
-                _escolhida = 0;
-                _proximaRefeita = 0f;
-            }
-            if (_alvo == null)
-            {
-                _apertouEm = -1f;
-                return;
-            }
-            if (Time.time >= _proximaRefeita) RefazerAsOpcoes();
-            // desmaiado (06/11/2026, a mente): segurar o E acorda, antes de qualquer curativo
-            if (_alvo.Vida.Desmaiado.Value || _alvo.Vida.Dormindo.Value)
-            {
-                if (_interagir == null) return;
-                if (_interagir.WasPressedThisFrame())
-                {
-                    _apertouEm = Time.time;
-                    _comecou = false;
-                }
-                if (_apertouEm >= 0f && _interagir.IsPressed() && !_comecou && Time.time - _apertouEm >= SegurarPor)
-                {
-                    _comecou = true;
-                    _inventario.AcordarOAmigo(_alvo);
-                }
-                if (_interagir.WasReleasedThisFrame()) _apertouEm = -1f;
-                return;
-            }
-            if (_interagir == null || _opcoes.Count == 0) return;
-            // tocar troca a opção; segurar começa o curativo
-            if (_interagir.WasPressedThisFrame())
-            {
-                _apertouEm = Time.time;
-                _comecou = false;
-            }
-            if (_apertouEm >= 0f && _interagir.IsPressed() && !_comecou && Time.time - _apertouEm >= SegurarPor)
-            {
-                _comecou = true;
-                var o = _opcoes[Mathf.Clamp(_escolhida, 0, _opcoes.Count - 1)];
-                Tratamento.Local?.ComecarNoAmigo(o.id, o.parte, _alvo);
-            }
-            if (_interagir.WasReleasedThisFrame())
-            {
-                if (_apertouEm >= 0f && !_comecou && _opcoes.Count > 1) _escolhida = (_escolhida + 1) % _opcoes.Count;
-                _apertouEm = -1f;
+                var j = todos[i];
+                if (j == null || j == _rede || j.TryGetComponent<AmigoNaMira>(out _)) continue;
+                j.gameObject.AddComponent<AmigoNaMira>();
             }
         }
 
-        // o amigo vivo na frente da mira, a até o alcance (as paredes tapam)
-        JogadorRede AmigoNaMira()
-        {
-            var olho = _rede.Olho;
-            if (olho == null) return null;
-            // o E já tem outra coisa na mira (a janela aberta, o item no chão, a mochila): ela ganha
-            if (_arma != null && _arma.TemAlvoDoE) return null;
-            var acertos = Physics.RaycastAll(olho.position, olho.forward, Tratamento.AlcanceDoAmigo + 0.4f, ~0, QueryTriggerInteraction.Ignore);
-            System.Array.Sort(acertos, (a, b) => a.distance.CompareTo(b.distance));
-            foreach (var h in acertos)
-            {
-                var j = h.collider.GetComponentInParent<JogadorRede>();
-                if (j == _rede) continue;   // o próprio corpo
-                if (j == null) return null;   // uma parede, um móvel
-                if (!j.AlvoValido || j.Vida == null || Tratamento.NoCarro(j)) return null;
-                if ((j.transform.position - transform.position).sqrMagnitude > Tratamento.AlcanceDoAmigo * Tratamento.AlcanceDoAmigo) return null;
-                return j;
-            }
-            return null;
-        }
+        /// <summary>
+        /// O jogador local pode cuidar de um amigo agora: no controle, sem a tela do inventário, de pé (nem caído, nem
+        /// desmaiado, nem dormindo), fora do carro e sem outro curativo correndo.
+        /// </summary>
+        internal bool PodeCuidar => _rede != null && _rede.IsSpawned && _rede.IsOwner && MenuOnline.Controla && !MenuOnline.Cinema && !ModoVideo.Ligado
+                                    && (_tela == null || !_tela.Aberta) && _vida != null && !_vida.Caido.Value && !_vida.Desmaiado.Value && !_vida.Dormindo.Value
+                                    && (_rede.Passageiro == null || !_rede.Passageiro.NoCarro)
+                                    && (Tratamento.Local == null || !Tratamento.Local.Ativo);
 
-        // o que dá para fazer no amigo com o que está na mochila (a primeira pilha de cada curativo), o pior primeiro
-        void RefazerAsOpcoes()
+        /// <summary>O amigo serve para o curativo: outro jogador, vivo, fora do carro e a até o alcance.</summary>
+        internal bool Alcanca(JogadorRede j) =>
+            j != null && j != _rede && j.AlvoValido && j.Vida != null && !Tratamento.NoCarro(j)
+            && (j.transform.position - transform.position).sqrMagnitude <= Tratamento.AlcanceDoAmigo * Tratamento.AlcanceDoAmigo;
+
+        /// <summary>
+        /// O que dá para fazer no amigo com o que está na mochila (a primeira pilha de cada curativo), o pior primeiro (e, no
+        /// empate, sempre na mesma ordem: a lista não pula de um quadro para o outro).
+        /// </summary>
+        internal void Curativos(JogadorRede alvo, List<Curativo> lista)
         {
-            _proximaRefeita = Time.time + RefazerACada;
-            var antes = _opcoes.Count > 0 ? _opcoes[Mathf.Clamp(_escolhida, 0, _opcoes.Count - 1)] : default;
-            _opcoes.Clear();
-            var e = _alvo.Vida.Corpo.Value;
-            float vida = _alvo.Vida.Vida.Value, maxima = _alvo.Vida.vidaMaxima;
-            var vistos = new HashSet<Item>();
-            foreach (var it in _inventario.Mochila)
+            lista.Clear();
+            if (alvo == null || alvo.Vida == null || _inventario == null || _inventario.Mochila == null) return;
+            var e = alvo.Vida.Corpo.Value;
+            float vida = alvo.Vida.Vida.Value, maxima = alvo.Vida.vidaMaxima;
+            _vistos.Clear();
+            var mochila = _inventario.Mochila;
+            for (int i = 0; i < mochila.Count; i++)
             {
-                if (!PartesDoCorpo.EhTratamento(it.item) || !vistos.Add(it.item)) continue;
+                var it = mochila[i];
+                if (!PartesDoCorpo.EhTratamento(it.item) || !_vistos.Add(it.item)) continue;
                 // o calmante (06/11/2026): só para o amigo abalado (a mente abaixo de 70)
-                if (it.item == Item.Calmante && _alvo.Vida.Sanidade.Value >= 70f) continue;
+                if (it.item == Item.Calmante && alvo.Vida.Sanidade.Value >= 70f) continue;
                 if (PartesDoCorpo.CorpoTodo(it.item) || PartesDoCorpo.PelaBoca(it.item))
                 {
                     var p = PartesDoCorpo.Sortear;
-                    if (PartesDoCorpo.PodeTratar(e, vida, maxima, it.item, ref p, out _)) _opcoes.Add((it.id, it.item, p, Prioridade(e, it.item, p)));
+                    if (PartesDoCorpo.PodeTratar(e, vida, maxima, it.item, ref p, out _))
+                        lista.Add(new Curativo { id = it.id, item = it.item, parte = p, prioridade = Prioridade(e, it.item, p) });
                     continue;
                 }
                 for (int k = 0; k < PartesDoCorpo.Quantas; k++)
@@ -151,14 +108,25 @@ namespace ZombieCityCleaner.Player
                     var p = (ParteDoCorpo)k;
                     if (it.item == Item.Tala && !PartesDoCorpo.EhMembro(p)) continue;
                     var aqui = p;
-                    if (PartesDoCorpo.PodeTratar(e, vida, maxima, it.item, ref aqui, out _)) _opcoes.Add((it.id, it.item, p, Prioridade(e, it.item, p)));
+                    if (PartesDoCorpo.PodeTratar(e, vida, maxima, it.item, ref aqui, out _))
+                        lista.Add(new Curativo { id = it.id, item = it.item, parte = p, prioridade = Prioridade(e, it.item, p) });
                 }
             }
-            _opcoes.Sort((a, b) => a.prioridade != b.prioridade ? a.prioridade.CompareTo(b.prioridade) : ((int)a.item).CompareTo((int)b.item));
-            // a opção escolhida continua a mesma, se ainda existir
-            _escolhida = 0;
-            for (int i = 0; i < _opcoes.Count; i++)
-                if (_opcoes[i].item == antes.item && _opcoes[i].parte == antes.parte) _escolhida = i;
+            lista.Sort(PelaOrdem);
+        }
+
+        static readonly System.Comparison<Curativo> PelaOrdem = (a, b) =>
+            a.prioridade != b.prioridade ? a.prioridade.CompareTo(b.prioridade)
+            : a.item != b.item ? ((int)a.item).CompareTo((int)b.item)
+            : ((int)a.parte).CompareTo((int)b.parte);
+
+        /// <summary>Começa o curativo no amigo (o mesmo de antes, no E segurado: o Tratamento confere tudo de novo).</summary>
+        internal bool Comecar(JogadorRede alvo, in Curativo c) => Tratamento.Local != null && Tratamento.Local.ComecarNoAmigo(c.id, c.parte, alvo);
+
+        /// <summary>Acorda o amigo desmaiado ou dormindo (o anfitrião confere).</summary>
+        internal void Acordar(JogadorRede alvo)
+        {
+            if (_inventario != null) _inventario.AcordarOAmigo(alvo);
         }
 
         static int Prioridade(in EstadoDoCorpo e, Item item, ParteDoCorpo p)
@@ -173,56 +141,42 @@ namespace ZombieCityCleaner.Player
             return 7;
         }
 
-        void OnGUI()
+        // ------------------------------------------------------------------ os textos da lista (04/12/2026)
+
+        /// <summary>O nome do amigo, ou null (sem nome: "o amigo" nas frases).</summary>
+        internal static string NomeDe(JogadorRede j)
         {
-            if (_alvo == null || !PodeMirar) return;
-            float u = Screen.height / 720f;
-            string nome = _alvo.Aparencia.Value.nome.ToString();
-            if (string.IsNullOrEmpty(nome)) nome = "o amigo";
-            string linha1, linha2;
-            if (_alvo.Vida.Desmaiado.Value || _alvo.Vida.Dormindo.Value)
-            {
-                linha1 = $"Segure E: acordar {nome} ({(_alvo.Vida.Desmaiado.Value ? "desmaiado" : "dormindo")})";
-                linha2 = null;
-            }
-            else if (_opcoes.Count == 0)
-            {
-                linha1 = _alvo.Vida.Corpo.Value.AlgoErrado || _alvo.Vida.Vida.Value < _alvo.Vida.vidaMaxima - 0.5f
-                    ? $"{nome}: nenhum curativo da sua mochila serve agora" : $"{nome} está inteiro";
-                linha2 = null;
-            }
-            else
-            {
-                var o = _opcoes[Mathf.Clamp(_escolhida, 0, _opcoes.Count - 1)];
-                linha1 = $"Segure E: {Acao(o.item, o.parte)} de {nome} ({Itens.Nome(o.item)})";
-                linha2 = _opcoes.Count > 1 ? $"toque E: outra opção ({_escolhida + 1} de {_opcoes.Count})" : null;
-            }
-            float cx = Screen.width * 0.5f, cy = Screen.height * 0.5f;
-            var estilo = EstilosDoHud.Rotulo(Mathf.RoundToInt(15 * u), FontStyle.Bold, TextAnchor.UpperCenter);
-            Sombreado(new Rect(cx - 360 * u, cy + 40 * u, 720 * u, 22 * u), linha1, estilo, new Color(0.98f, 0.82f, 0.36f));
-            if (linha2 != null)
-            {
-                var menor = EstilosDoHud.Rotulo(Mathf.RoundToInt(13 * u), FontStyle.Normal, TextAnchor.UpperCenter);
-                Sombreado(new Rect(cx - 360 * u, cy + 62 * u, 720 * u, 20 * u), linha2, menor, new Color(0.9f, 0.88f, 0.8f));
-            }
+            string nome = j != null ? j.Aparencia.Value.nome.ToString() : null;
+            return string.IsNullOrEmpty(nome) ? null : nome;
         }
 
-        static void Sombreado(Rect r, string texto, GUIStyle estilo, Color cor)
+        /// <summary>
+        /// "Enfaixar o braço esquerdo de Ana com a atadura", "Pôr a tala na perna direita de Ana", "Borrifar o spray no braço
+        /// esquerdo de Ana", "Usar o kit médico em Ana", "Dar o antibiótico para Ana" (sem o nome: "do amigo", "no amigo",
+        /// "para o amigo").
+        /// </summary>
+        internal static string Acao(Item item, ParteDoCorpo p, string nome)
         {
-            estilo.normal.textColor = new Color(0f, 0f, 0f, 0.75f);
-            GUI.Label(new Rect(r.x + 1f, r.y + 1f, r.width, r.height), texto, estilo);
-            estilo.normal.textColor = cor;
-            GUI.Label(r, texto, estilo);
+            string de = nome != null ? "de " + nome : "do amigo";
+            if (PartesDoCorpo.PelaBoca(item))
+                return $"Dar {(item == Item.Comprimidos ? "o analgésico" : Itens.NomeComArtigo(item))} para {nome ?? "o amigo"}";
+            if (PartesDoCorpo.CorpoTodo(item)) return $"Usar o kit médico {(nome != null ? "em " + nome : "no amigo")}";
+            if (item == Item.Tala) return $"Pôr a tala {PartesDoCorpo.NaParte(p)} {de}";
+            if (item == Item.SprayAntisseptico) return $"Borrifar o spray {PartesDoCorpo.NaParte(p)} {de}";
+            return $"Enfaixar {PartesDoCorpo.NomeComArtigo(p)} {de} com {Itens.NomeComArtigo(item)}";
         }
 
-        // "enfaixar o braço esquerdo", "pôr a tala na perna direita", "dar o antibiótico"
-        static string Acao(Item item, ParteDoCorpo p)
+        /// <summary>"Acordar Ana (desmaiada)", "Acordar o amigo (dormindo)".</summary>
+        internal static string TextoDeAcordar(JogadorRede j, string nome)
         {
-            if (PartesDoCorpo.PelaBoca(item)) return $"dar {Itens.NomeComArtigo(item)}";
-            if (PartesDoCorpo.CorpoTodo(item)) return "usar o kit médico";
-            if (item == Item.Tala) return $"pôr a tala {PartesDoCorpo.NaParte(p)}";
-            if (item == Item.SprayAntisseptico) return $"limpar {PartesDoCorpo.NomeComArtigo(p)}";
-            return $"enfaixar {PartesDoCorpo.NomeComArtigo(p)}";
+            bool desmaiado = j != null && j.Vida != null && j.Vida.Desmaiado.Value;
+            // (sem o nome, a frase diz "o amigo", e o estado concorda com ele: nada de "o amigo (desmaiada)")
+            bool feminino = nome != null && j.Aparencia.Value.EhMulher;
+            string estado = !desmaiado ? "dormindo" : feminino ? "desmaiada" : "desmaiado";
+            return $"Acordar {nome ?? "o amigo"} ({estado})";
         }
+
+        /// <summary>O amigo machucado, sem nada da mochila que sirva.</summary>
+        internal static string SemCurativo(string nome) => $"Nenhum curativo da sua mochila serve para {nome ?? "o amigo"} agora";
     }
 }

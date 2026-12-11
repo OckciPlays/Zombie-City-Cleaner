@@ -116,12 +116,20 @@ namespace ZombieCityCleaner.Player
             if (tipo != TipoDeGolpe.Nenhum && CorpoAnda) Ferir(valor, de, tipo, ref parte, lesao, out abriu, out nova);
             else parte = PartesDoCorpo.Sortear;
             MenteNoGolpe(nova);   // a mente (06/11/2026): o golpe abala um pouco, a fratura mais
+            // (05/12/2026, a decisão do Pedro, Docs/29) o golpe forte derruba o pneu das mãos, e ele sai rolando: o Brutamonte
+            // (o esmagamento), a queda, o tornado, o raio e o que quebra ou torce um osso. A mordida comum de um Oco, não
+            if (GolpeForte(tipo, lesao, nova) && _inventario != null) _inventario.DerrubarPneu(de);
             AcordarDoSono(true);   // (e acorda quem dormia)
             // a vida geral sai das partes (06/11/2026): o Ferir já pôs o golpe na parte; sem ela, ele vai para o tronco
             if (PartesDoCorpo.Valida(parte)) ConferirAVida(causa);
             else Perder(valor, causa);
             GolpeRpc(de, (byte)parte, (byte)tipo, (byte)nova, abriu);
         }
+
+        /// <summary>O golpe que derruba o pneu das mãos (05/12/2026, Docs/29).</summary>
+        public static bool GolpeForte(TipoDeGolpe tipo, Lesao pedida, Lesao feita) =>
+            tipo == TipoDeGolpe.Esmagamento || tipo == TipoDeGolpe.Queda || tipo == TipoDeGolpe.Tornado || tipo == TipoDeGolpe.Raio
+            || pedida != Lesao.Nenhuma || feita != Lesao.Nenhuma;
 
         /// <summary>
         /// Só no anfitrião: devolve vida geral, até a máxima. Como ela sai das partes (06/11/2026), o machucado delas diminui
@@ -156,6 +164,8 @@ namespace ZombieCityCleaner.Player
                 return;
             }
             Vida.Value = 0f;
+            // (05/12/2026, Docs/29) caindo ferido, o pneu das mãos sai rolando (antes da mochila da morte: ele não vai nela)
+            if (_inventario != null) _inventario.DerrubarPneu(_golpeDe);
             MarcarOGolpeQueMatou();   // (29/11/2026: antes do Caido, para ir junto pela rede)
             Caido.Value = true;
             _caiuNoServidor = Time.time;
@@ -215,7 +225,34 @@ namespace ZombieCityCleaner.Player
         public void PedirRenascer()
         {
             if (!IsOwner || !Caido.Value || Time.time < PodeRenascerEm) return;
+            // (10/12/2026, a etapa 2 do Docs/32) sem cama e sem base, no Lakewood depois do Dia 0: primeiro a escolha da região
+            if (TelaDoLugarDeNascer.Aberta) return;
+            if (TelaDoLugarDeNascer.PrecisaEscolher(this, Dono(), out bool comBunker))
+            {
+                TelaDoLugarDeNascer.AbrirAoRenascer(this, comBunker);
+                return;
+            }
+            _regiaoParaVoltar = SemRegiao;
             RenascerRpc();
+        }
+
+        // a região escolhida na tela do lugar de nascer, para a volta (VoltarRpc); SemRegiao: a cama, a base ou o nascimento
+        const int SemRegiao = -2;
+        int _regiaoParaVoltar = SemRegiao;
+
+        /// <summary>No dono (a tela do lugar de nascer): renasce na região (ou no bunker: <see cref="TelaDoLugarDeNascer.OBunker"/>).</summary>
+        public void RenascerNaRegiao(int regiao)
+        {
+            if (!IsOwner || !Caido.Value) return;
+            _regiaoParaVoltar = regiao;
+            RenascerRpc();
+        }
+
+        // a chave do personagem (a das construções dele: a cama e o núcleo)
+        ulong Dono()
+        {
+            var rede = GetComponent<JogadorRede>();
+            return rede != null && rede.Chave.Value != 0 ? rede.Chave.Value : OwnerClientId;
         }
 
         [Rpc(SendTo.Server)]
@@ -245,13 +282,18 @@ namespace ZombieCityCleaner.Player
             VoltarRpc();
         }
 
-        // anfitrião → dono: renasce na cama dele (a última que montou), ou no ponto de nascimento
+        // anfitrião → dono: renasce na cama dele (a última que montou), na base (o núcleo: 10/12/2026), na região escolhida
+        // na tela do lugar de nascer (10/12/2026, a etapa 2 do Docs/32), ou no ponto de nascimento
         [Rpc(SendTo.Owner)]
         void VoltarRpc()
         {
-            var rede = GetComponent<JogadorRede>();
-            ulong dono = rede != null && rede.Chave.Value != 0 ? rede.Chave.Value : OwnerClientId;
-            var ponto = Loot.ConstrucoesNoMundo.CamaDe(dono, out var cama) ? cama : PontosDeNascimento.Ponto(OwnerClientId);
+            ulong dono = Dono();
+            int regiao = _regiaoParaVoltar;
+            _regiaoParaVoltar = SemRegiao;
+            Pose ponto;
+            if (Loot.ConstrucoesNoMundo.CamaDe(dono, out var cama)) ponto = cama;
+            else if (Loot.ConstrucoesNoMundo.NucleoDe(dono, out var nucleo)) ponto = nucleo;
+            else ponto = PontosDeNascimento.Ponto(OwnerClientId);
             GetComponent<PassageiroDoCarro>().Soltar();
             var movimento = GetComponent<MovimentoPrimeiraPessoa>();
             // renasce livre (15/11/2026): sem a gosma do Long e do Longo (antes ele voltava ainda preso, até segurar E) e fora
@@ -259,6 +301,7 @@ namespace ZombieCityCleaner.Player
             movimento.SoltarDaGosma();
             movimento.SoltarDoChefe(Vector3.zero);
             movimento.Teleportar(ponto.position, ponto.rotation.eulerAngles.y);
+            if (regiao >= 0) TelaDoLugarDeNascer.IrParaARegiao(regiao);
         }
 
         void Update()

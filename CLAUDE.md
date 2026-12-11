@@ -1926,6 +1926,49 @@ a caminhonete (onde ela estará totalmente danificada, precisando trocar as roda
   perto de quem está a mais de 70 m); dois jogadores; o conserto de verdade, peça por peça (no teste, as peças foram postas
   pelo save).
 
+### As lojas novas do Dia 0, a gente nelas e os especiais fora dele (02/12/2026, as etapas 0 a 2 do `Docs/27-O-D0-Cheio-e-o-Drey-Rey.md`)
+
+O pedido do Pedro: "No D0, precisamos colocar mais lojas, hoje existem bastante lojas que não tem nada lá dentro [...] uma
+loja de pesca (lá teria o caiaque por uns 5000 e algumas iscas, alguns trofeis de peixe), uma loja de moveis só para
+demonstração"; e "No D0 spawnou simplesmente um boss (o long) [...] os outros bosses também (o condutor..)". O plano
+inteiro (8 etapas, com o amigo Drey Rey e a noite do colapso de verdade) e as decisões dele estão no `Docs/27`.
+
+- **Os especiais fora do Dia 0 e da fuga:** o `ZombieManager.SemChefesAgora` (o dos chefes, de 27/11) agora também prende o
+  Long (`EspeciaisNoServidor`), o Brutamonte enterrado e o Long da fogueira. Os zumbis postos pela cena da fuga
+  (`NascerEspecial`) e o menu do desenvolvedor continuam.
+- **A garagem da família sem o carro parado** (`LakewoodNaCena.Obras`, `EhACasaDaFamilia`): ele atrapalhava o armazém e a
+  caminhonete.
+- **As lojas novas** (`LojaDoDia`: Pesca, Moveis, Camping, Eletronicos, Lanchonete, Brinquedos, no fim do enum):
+  - o sorteio (`WoodcreekDoDiaZero.SortearOsTipos`, estático: o mesmo em todas as máquinas e depois dos 5 anos) só usa as
+    lojas da cidade da casa da família (`CidadeDaFamilia`). O chão do mapa tem a cidade de Lakewood inteira: sem isso, as
+    ~690 lojas comuns dela viravam lojas do Dia 0, com 730 NPCs. As comuns, na ordem: roupas, ferragens, pesca, lanchonete,
+    camping, eletrônicos, móveis, brinquedos;
+  - os produtos em `PrecosDoDiaZero`; os móveis e os brinquedos são só vitrine (`SoVitrine`). Os itens novos: o
+    `Hamburguer` (251) e o `CachorroQuente` (250), do fim dos números livres para trás (as roupas crescem do 160), com os
+    modelos de caixinhas no `Loot/ItensDaCaca.Lanchonete.cs`;
+  - as vitrines (`DiaZero/WoodcreekDoDiaZero.Vitrines.cs`): os conjuntos da `MobiliaNova` pelo `MobiliaNova.Pecas` e o
+    `MobiliaNovaDoMundo.Novo` (sem a cama de dormir e sem as partes que abrem), com a colisão do `MobiliaNova.Caixas`; as
+    peças de caixas (o cavalete do caiaque, os troféus, a barraca, a fogueira de mentira) numa `Obra`. As peças da parede
+    ficam a meia espessura dela (`MeiaParede`): o meio da parede é a beira do cômodo. O meio do salão fica livre das
+    gôndolas no tamanho da vitrine (`MeioReservado`), e o showroom e a lanchonete ficam sem as prateleiras do salão
+    (`SemPrateleiras`; a lanchonete ganha a geladeira, a vitrine e uma prateleira perto do caixa: `BalcaoDaLanchonete`);
+  - os brinquedos: as caixas coloridas em todas as fileiras, numa malha só (`LojaDoDiaZero.Brinquedos`);
+  - o caiaque: `CaiaqueNaVitrine` → `DiaZeroDaPartida.ComprarOCaiaqueRpc` (o anfitrião cobra os $5.000 da carteira do Dia
+    0) → `CaiaqueRpc` (quem comprou marca o `PersonagemSalvo.caiaque` e grava). Depois dos 5 anos, a loja que era a de pesca
+    tem o caiaque de borco no chão (`World/LakewoodNaCena.Caiaque.cs`, no `PorOResto` fora do antes).
+- **Conferido no Play** (4 testes, 0 erro): as fotos das seis lojas, a compra do caiaque, a lanchonete com os 9 produtos, a
+  conversa dos atendentes novos e o caiaque destruído. No teste, o limite do tutorial do Gus (300 m do bunker) segura o
+  jogador: para passar dele, o `MovimentoPrimeiraPessoa.Voando`.
+- **A gente nas lojas** (a etapa 2; o Pedro: "npcs entrando nas lojas, fazendo compras, na lanchonete por exemplo"):
+  o `DiaZero/ClientesDasLojas.cs` põe, quando a obra da loja entra, os clientes como filhos dela (saem com ela), pelo
+  relógio da partida e sem nada pela rede, como os outros NPCs do Dia 0. Quem compra (`Rotina.Cliente`) entra pela porta,
+  para em 2 ou 3 prateleiras (o "Estante_*" do controlador dos moradores, pela altura da fileira), para no caixa e sai com
+  a sacola; nos móveis, 2 olham o showroom; na lanchonete, de 4 a 6 comem sentados (`Rotina.Comendo`, com o lanche na
+  mesa). Os lugares vêm da `LojaDoDiaZero` (`PontosDeCompra`, `PontosDoCaixa`, `Assentos`, `PontosDeOlhar`, as portas
+  e as calçadas) e o andar com paradas do `NpcDoDiaZero.AndarComParadas`. Cuidado: o "Estante_*" toca uma vez e volta
+  sozinho para a "Locomocao"; por isso o `Tocar` do morador põe o Speed em 0 em todo estado parado. Conferido no Play
+  (2 testes, 0 erro, fotos da prateleira e da sacola); saem na noite do colapso.
+
 ### A cidade de Lakewood (23/11/2026, a parte C do `Docs/23-Campanha-e-Mapa.md`: a parte 1, o desenho)
 
 O pedido do Pedro (22/11): "manter o padrão das cidades como era no mapa antigo, porém agora as cidades estão maiores e

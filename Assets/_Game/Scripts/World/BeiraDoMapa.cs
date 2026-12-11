@@ -137,7 +137,11 @@ namespace ZombieCityCleaner.World
                 var quebrados = new List<CarroQuebrado>(m.Quebrados.Count);
                 foreach (var q in m.Quebrados)
                     quebrados.Add(new CarroQuebrado { Indice = q.Indice, Roda = q.Roda, Posicao = OrigemDeLakewood.NoMundo(q.Posicao), Frente = q.Frente, Fora = q.Fora });
-                return ObjetosDaEstrada.DeUmMapa(lista, quebrados, BlocoDe, Chao.BlocosX, Chao.BlocosZ);
+                // (10/12/2026, Docs/32, a etapa 4) as vagas dos quebrados sorteados por partida
+                var candidatos = new List<CarroQuebrado>(m.Candidatos.Count);
+                foreach (var q in m.Candidatos)
+                    candidatos.Add(new CarroQuebrado { Indice = q.Indice, Roda = q.Roda, Posicao = OrigemDeLakewood.NoMundo(q.Posicao), Frente = q.Frente, Fora = q.Fora });
+                return ObjetosDaEstrada.DeUmMapa(lista, quebrados, BlocoDe, Chao.BlocosX, Chao.BlocosZ, candidatos);
             }
         }
     }

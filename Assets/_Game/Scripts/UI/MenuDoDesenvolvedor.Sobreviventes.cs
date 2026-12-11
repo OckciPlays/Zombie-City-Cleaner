@@ -10,7 +10,7 @@ namespace ZombieCityCleaner.UI
     /// O painel de teste dos sobreviventes (02/11/2026), na terceira aba do canto ("Gente", ao lado de "Zumbis" e
     /// "Clima"): quantos estão no mundo, pôr o grupo da cidade (ou um de teste) a uns 20 m, tirar todos, e ligar ou
     /// desligar os grupos que aparecem sozinhos. Os acampamentos (a etapa 3): ir ao portão do mais perto, deixá-lo amigo ou
-    /// hostil e repor o estoque agora. O carro quebrado (a etapa 4): ir até ele, recomeçar a cena, um pneu de 80% na mochila
+    /// hostil e repor o estoque agora. O carro quebrado (a etapa 4): ir até ele, recomeçar a cena, um pneu de 80% nas mãos
     /// e acabar a troca agora. A base militar (03/11/2026): ir até a estrada na frente do portão e recomeçar (todos
     /// vivos). A morte (a etapa 4): morrer agora (a tela de morte) e ligar ou desligar o fogo amigo do mundo. Os pedidos
     /// vão para o anfitrião; o ir ao portão, ao carro e à base é aqui (o movimento é do dono).
@@ -43,7 +43,8 @@ namespace ZombieCityCleaner.UI
             var area = new Rect(x0, aoLado.y, largura, 8 * u + 28 * u + 58 * u + 30 * u * 3 + 10 * u + 22 * u + 40 * u + 30 * u * 2
                                                      + 10 * u + 22 * u + 40 * u + 30 * u * 2 + 10 * u + 22 * u + 40 * u + 30 * u
                                                      + 10 * u + 22 * u + 30 * u + 6 * u + 30 * u
-                                                     + (alturaDoResumo - 54 * u) + 14 * u);
+                                                     + (alturaDoResumo - 54 * u) + 14 * u
+                                                     + 30 * u);   // (10/12/2026) o "Mudar de lugar agora" do carro quebrado
             var antes = GUI.color;
             GUI.color = new Color(0.08f, 0.08f, 0.075f, 0.92f);
             GUI.DrawTexture(area, Texture2D.whiteTexture);
@@ -104,7 +105,8 @@ namespace ZombieCityCleaner.UI
             float dq = 0f;
             if (quebrados != null) q = quebrados.MaisPerto(transform.position, out dq);
             GUI.Label(new Rect(x, y, w, 36 * u), q < 0 ? "Nenhum neste mundo." :
-                      $"A {dq:0} m: {NomeDoEstado(quebrados.Estado(q))}{(quebrados.Trocando(q) ? $" ({quebrados.Falta(q)} s)" : "")}, {quebrados.Vivos(q)} de 2 vivos.", _texto);
+                      $"A {dq:0} m: {NomeDoEstado(quebrados.Estado(q))}{(quebrados.Trocando(q) ? $" ({quebrados.Falta(q)} s)" : "")}, {quebrados.Vivos(q)} de 2 vivos" +
+                      (quebrados.DiasParaMudar(q) >= 0f ? $"; muda de lugar em {quebrados.DiasParaMudar(q):0.0} dias." : "."), _texto);
             y += 40 * u;
             GUI.enabled = q >= 0;
             if (GUI.Button(new Rect(x, y, meio, 26 * u), "Ir ao carro", _botao) && q >= 0 && quebrados.LugarParaChegar(q, out var ponto, out var giro))
@@ -116,6 +118,9 @@ namespace ZombieCityCleaner.UI
             y += 30 * u;
             if (GUI.Button(new Rect(x, y, meio, 26 * u), "Pneu de 80%", _botao)) TesteDosSobreviventesRpc(8);
             if (GUI.Button(new Rect(x2, y, meio, 26 * u), "Acabar a troca", _botao)) TesteDosSobreviventesRpc(9);
+            y += 30 * u;
+            // (10/12/2026, Docs/32, a etapa 4) o mais perto dá lugar a outro, longe, sem esperar os dias
+            if (GUI.Button(new Rect(x, y, w, 26 * u), "Mudar de lugar agora", _botao)) TesteDosSobreviventesRpc(16);
             GUI.enabled = true;
             y += 40 * u;
 
@@ -266,9 +271,17 @@ namespace ZombieCityCleaner.UI
                         aviso = quebrados.Trocando(q) ? "A troca acaba agora." : "Eles não estão trocando o pneu.";
                     }
                     break;
+                case 16:
+                    var osQuebrados = CarrosQuebradosDoMundo.Instancia;
+                    if (osQuebrados == null) break;
+                    int qm = osQuebrados.MaisPerto(transform.position, out _);
+                    aviso = osQuebrados.MudarDeLugar(qm, true)
+                        ? "O carro quebrado mais perto deu lugar a outro, em outro trecho (o carro velho ficou como estava)."
+                        : "Não há outra vaga livre para o carro quebrado (ou este mundo não tem as vagas).";
+                    break;
                 case 8:
                     var inv = GetComponent<InventarioJogador>();
-                    aviso = inv != null && inv.Receber(Loot.Item.Pneu, 80) ? "Um pneu de 80% na mochila." : "Não coube um pneu na mochila.";
+                    aviso = inv != null && inv.Receber(Loot.Item.Pneu, 80) ? "Um pneu de 80% nas mãos." : "Já há um pneu nas mãos.";   // (sempre nas mãos, 05/12/2026)
                     break;
             }
             if (aviso != null) AvisoDoTesteRpc(aviso, RpcTarget.Single(parametros.Receive.SenderClientId, RpcTargetUse.Temp));

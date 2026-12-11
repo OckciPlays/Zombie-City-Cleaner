@@ -1,3 +1,4 @@
+using UnityEngine;
 using ZombieCityCleaner.Player;
 
 namespace ZombieCityCleaner.Vehicles
@@ -7,6 +8,7 @@ namespace ZombieCityCleaner.Vehicles
     /// moto, apenas a vela estará comprometida"). O colisor (um gatilho em volta do motor, embaixo do tanque) é o que a
     /// mira procura. Em pé, a dica manda agachar (C); agachado, E leva a cabeça até o lado do motor
     /// (<see cref="TelaDoCapo"/>, no cofre da moto, que só tem o lugar da vela), com a moto parada e ninguém nela.
+    /// Na lista do E (04/12/2026, a etapa 2 do Docs/28), uma linha só: "Ver o motor (a vela)", ou o porquê (agachar).
     /// </summary>
     public class MotorDaMoto : Interagivel
     {
@@ -28,6 +30,9 @@ namespace ZombieCityCleaner.Vehicles
             var tela = quem.GetComponent<TelaDoCapo>();
             if (tela != null) tela.Abrir(carro);
         }
+
+        // (04/12/2026, a etapa 2 do Docs/28) o motor é da moto: de longe, uma bolinha só
+        public override Object Grupo => carro != null ? carro : this;
 
         static bool Agachado(ArmaJogador quem)
         {

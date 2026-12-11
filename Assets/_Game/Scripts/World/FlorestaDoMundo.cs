@@ -163,7 +163,7 @@ namespace ZombieCityCleaner.World
         static readonly int DobraId = Shader.PropertyToID("_Dobra");
         static readonly int DobradoresId = Shader.PropertyToID("_ZccDobradores");
         static readonly int QuantosDobradoresId = Shader.PropertyToID("_ZccDobradoresN");
-        // quem dobra a grama (no shader, até 24): os jogadores com o rastro (4 pontos, um a cada 0,2 s) e os carros
+        // quem dobra a grama (no shader, até 24): os jogadores com o rastro (4 pontos, um a cada rastro / 4) e os carros
         const int MaxDobradores = 24, PontosDoRastro = 4;
         readonly Vector4[] _dobradores = new Vector4[MaxDobradores];
         readonly Dictionary<JogadorRede, Rastro> _rastros = new Dictionary<JogadorRede, Rastro>();
@@ -667,8 +667,11 @@ namespace ZombieCityCleaner.World
             lista[quantas++] = m;
         }
 
-        // quem dobra a grama (Parte M9d): cada jogador no pé dele e nos 4 pontos do rastro (um a cada 0,2 s, o raio
-        // diminuindo até o fim do rastro: a grama volta aos poucos) e os carros; vai para o shader da vegetação
+        // quem dobra a grama (Parte M9d): cada jogador no pé dele e nos 4 pontos do rastro (um a cada rastro / 4, o raio
+        // diminuindo até o fim do rastro: a grama volta aos poucos) e os carros; vai para o shader da vegetação.
+        // (06/12/2026, à noite, com a pisada nova dos shaders) o raio de cada ponto também cresce nos primeiros 0,2 m longe
+        // do pé: pular os pontos a menos de 0,2 m fazia o ponto entrar de uma vez, quase cheio, e a folha saltava (até
+        // 26 cm, correndo pela taboa). O ponto em cima do pé (parado) continua sem ocupar lugar.
         void Dobrar()
         {
             int n = 0;
@@ -689,9 +692,11 @@ namespace ZombieCityCleaner.World
                 for (int k = 0; k < PontosDoRastro && n < MaxDobradores; k++)
                 {
                     float idade = agora - r.Horas[k];
-                    if (r.Horas[k] <= 0f || idade >= rastro || (r.Pontos[k] - pe).sqrMagnitude < 0.04f) continue;
+                    if (r.Horas[k] <= 0f || idade >= rastro) continue;
                     var q = r.Pontos[k];
-                    _dobradores[n++] = new Vector4(q.x, q.y, q.z, raioDoJogador * (1f - idade / rastro));
+                    float raio = raioDoJogador * (1f - idade / rastro) * Mathf.Clamp01(Vector3.Distance(q, pe) / 0.2f);
+                    if (raio < 0.01f) continue;
+                    _dobradores[n++] = new Vector4(q.x, q.y, q.z, raio);
                 }
             }
             foreach (var c in Carro.Todos)

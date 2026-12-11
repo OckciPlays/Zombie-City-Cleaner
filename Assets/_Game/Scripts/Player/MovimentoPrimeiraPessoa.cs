@@ -56,6 +56,10 @@ namespace ZombieCityCleaner.Player
         public const float GiroSentadoMaximo = 110f;
         /// <summary>Os testes (pelo MCP): o olhar a mais a cada quadro (graus: x para os lados, y para cima).</summary>
         public static Vector2 OlharNoTeste;
+        /// <summary>Os testes (pelo MCP): o andar (x para os lados, y para a frente), no lugar do teclado quando não é zero (08/12/2026).</summary>
+        public static Vector2 MoverNoTeste;
+        /// <summary>Os testes (pelo MCP): correndo, junto com o <see cref="MoverNoTeste"/>.</summary>
+        public static bool CorrerNoTeste;
 
         /// <summary>
         /// Na briga com o peixe (27/11/2026, a pesca nova: <see cref="BrigaDoPeixe"/>): a câmera não gira e o corpo não anda; o
@@ -301,6 +305,10 @@ namespace ZombieCityCleaner.Player
             _controle.enabled = !_voando;
             _yaw = yaw;
             _velocidade = Vector3.zero;
+            _ajusteResta = Vector3.zero;   // (06/12/2026: o resto do ajuste do golpe do machado não vai junto para o lugar novo)
+            _semAndarAte = _semGirarAte = _ajusteAte = -1f;   // (a revisão de 06/12: as travas do golpe também ficam para trás)
+            _giroDaCabeca = 0f;   // (e a cabeça olha para o rumo novo)
+            _giroResta = _giroDoGolpe = 0f;   // (08/12/2026: o giro do golpe até a madeira também)
         }
 
         /// <summary>
@@ -321,6 +329,9 @@ namespace ZombieCityCleaner.Player
         {
             _yaw = yaw;
             _pitch = Mathf.Clamp(pitch, -pitchMaximo, pitchMaximo);
+            // (08/12/2026, a revisão da v2) "olhe para cá" é absoluto: a cabeça desgirada pelo golpe na madeira não fica
+            _giroDaCabeca = 0f;
+            _giroResta = _giroDoGolpe = 0f;
         }
 
         /// <summary>Coice do tiro: a mira sobe um pouco e volta sozinha.</summary>
@@ -393,6 +404,7 @@ namespace ZombieCityCleaner.Player
             }
 
             olhar += OlharNoTeste;
+            if (MoverNoTeste != Vector2.zero) { mover = MoverNoTeste; correr |= CorrerNoTeste; }
             // na briga com o peixe, o olhar vai para a boia do círculo; a câmera e o corpo ficam parados
             OlharDaBriga = NaBriga ? olhar : Vector2.zero;
             if (NaBriga)
@@ -401,11 +413,28 @@ namespace ZombieCityCleaner.Player
                 correr = pular = abaixar = false;
             }
             // sentado no chão, o olhar vira só a cabeça; levantando, o corpo vira para onde ela olhava (18/11/2026)
-            if (CorpoParado) _giroDaCabeca = Mathf.Clamp(_giroDaCabeca + olhar.x, -GiroSentadoMaximo, GiroSentadoMaximo);
+            // (08/12/2026, a v2 do machado) o giro do golpe até a madeira: o corpo gira e a cabeça desgira (a câmera fica)
+            float giroDoGolpe = PassoDoGiro(dt);
+            if (giroDoGolpe != 0f)
+            {
+                _yaw += giroDoGolpe;
+                _giroDaCabeca -= giroDoGolpe;
+                _giroDoGolpe -= giroDoGolpe;
+            }
+            if (CorpoParado || SemGirarNoGolpe)
+            {
+                _giroDaCabeca = Mathf.Clamp(_giroDaCabeca + olhar.x, -GiroSentadoMaximo, GiroSentadoMaximo);   // (06/12/2026: o golpe do machado)
+                PrenderOGiroDoGolpe();
+            }
             else
             {
-                _yaw += olhar.x + _giroDaCabeca;
-                _giroDaCabeca = 0f;
+                // (08/12/2026) o que a cabeça desgirou no golpe volta devagar (o corpo vira para a câmera em ~0,25 s); o resto,
+                // na hora, como antes
+                PrenderOGiroDoGolpe();
+                float volta = VoltaDoGiro(dt);
+                _yaw += olhar.x + (_giroDaCabeca - _giroDoGolpe) + volta;
+                _giroDoGolpe -= volta;
+                _giroDaCabeca = _giroDoGolpe;
             }
             if (rede != null && rede.IsSpawned && rede.IsOwner && (rede.Passageiro == null || !rede.Passageiro.NoCarro)
                 && Mathf.Abs(rede.GiroSentado.Value - _giroDaCabeca) > 1f)
@@ -464,6 +493,13 @@ namespace ZombieCityCleaner.Player
                 else _presoFeito = Mathf.Max(0f, _presoFeito - dt * 0.5f);
                 if (_presoFeito >= _presoPrecisa) PresoNaGosma = false;
             }
+            // (06/12/2026, Docs/30) o golpe do machado na madeira: parado até o fim (MovimentoPrimeiraPessoa.Golpe.cs)
+            bool semAndar = SemAndarNoGolpe;
+            if (semAndar)
+            {
+                mover = Vector2.zero;
+                correr = pular = false;
+            }
             // com o pneu nas mãos (pesado): devagar, sem correr nem pular
             if (_inventario == null) _inventario = GetComponent<InventarioJogador>();
             bool pesado = _inventario != null && _inventario.CarregandoPneu;
@@ -499,6 +535,7 @@ namespace ZombieCityCleaner.Player
             if (FiltroDoPasso != null) desejada = FiltroDoPasso(desejada);   // (encostado na proteção, 18/11/2026)
             Vector3 horizontal = new Vector3(_velocidade.x, 0f, _velocidade.z);
             horizontal = Vector3.Lerp(horizontal, desejada, 1f - Mathf.Exp(-(_controle.isGrounded ? aceleracao : aceleracao * 0.2f) * dt));
+            if (semAndar && _controle.isGrounded) horizontal = Vector3.zero;   // (o golpe: para de uma vez)
             if (_controle.isGrounded)
             {
                 if (_velocidade.y < 0f) _velocidade.y = -2f;
@@ -506,8 +543,9 @@ namespace ZombieCityCleaner.Player
             }
             _velocidade.y += gravidade * dt;
             _velocidade = new Vector3(horizontal.x, _velocidade.y, horizontal.z);
-            // o vento de fora (o tornado puxando, World/ClimaNaTela) soma no passo, sem mexer no que o jogador quer
-            _controle.Move((_velocidade + Vento) * dt);
+            // o vento de fora (o tornado puxando, World/ClimaNaTela) soma no passo, sem mexer no que o jogador quer; e o ajuste até
+            // a madeira no começo do golpe do machado (06/12/2026)
+            _controle.Move((_velocidade + Vento) * dt + PassoDoAjuste(dt));
 
             // Caiu para fora do mapa: volta ao ponto de nascimento.
             if (transform.position.y < alturaMinima)

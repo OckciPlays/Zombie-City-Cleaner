@@ -210,6 +210,14 @@ namespace ZombieCityCleaner.Player
                 else if (motivo != null) InventarioJogador.AvisoLocal(motivo);
                 return;
             }
+            // (05/12/2026, a revisão do Docs/29) o pneu da caçamba solto na grade vai para as mãos: não pede lugar na mochila
+            // (antes, com os bolsos ou a mochila cheia, o arrasto não fazia nada)
+            if (it.item == Item.Pneu && CelulaDoArrasto(m, it.item, _girado, out _, out _))
+            {
+                if (inventario.CarregandoPneu) InventarioJogador.AvisoLocal("Você já carrega um pneu nas mãos");
+                else e.Pegar(_estante, it.id, -1, -1, false);
+                return;
+            }
             if (CelulaDoArrasto(m, it.item, _girado, out int x, out int y))
             {
                 if (inventario.Cabe(it.item, _girado, x, y)) e.Pegar(_estante, it.id, x, y, _girado);

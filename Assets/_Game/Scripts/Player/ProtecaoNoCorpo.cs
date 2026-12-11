@@ -147,7 +147,7 @@ namespace ZombieCityCleaner.Player
         // no dono, como o corpo: só a sombra na primeira pessoa (na camada do dono) e inteiras na terceira
         void Aplicar()
         {
-            bool visivel = _retrato || _rede == null || !_rede.IsOwner || _rede.CorpoVisivelNoDono;
+            bool visivel = _retrato || _rede == null || !_rede.IsOwner || (_rede.CorpoVisivelNoDono && !_rede.CorpoDesbotado);   // (04/12: e não meio transparente)
             if (_aplicado && visivel == _visivel) return;
             _aplicado = true;
             _visivel = visivel;

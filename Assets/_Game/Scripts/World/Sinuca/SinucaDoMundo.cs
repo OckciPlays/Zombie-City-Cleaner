@@ -341,7 +341,7 @@ namespace ZombieCityCleaner.World
             ulong quem = parametros.Receive.SenderClientId;
             if (!Quem(parametros, chave, centro, out var inventario, out int i)) return;
             var m = _mesas[i];
-            if (!m.comBolas || (m.jogador != Ninguem && m.jogador != quem) || !Itens.EhTaco(inventario.NaMao)) return;
+            if (!m.comBolas || (m.jogador != Ninguem && m.jogador != quem) || !Itens.EhTaco(inventario.NaMaoParaUsar)) return;
             // um jogador numa mesa só
             for (int k = 0; k < _mesas.Count; k++)
                 if (k != i && _mesas[k].jogador == quem) Liberar(k);

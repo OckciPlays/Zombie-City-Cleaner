@@ -134,7 +134,14 @@ namespace ZombieCityCleaner.World
 
         void Awake()
         {
+            // (06/12/2026) as árvores do teste, sem o mapa: LakewoodNaCena.Teste.cs
+            if (_soAsArvores)
+            {
+                AwakeSoComAsArvores();
+                return;
+            }
             Instancia = this;
+            DasArvores = this;
             // a raiz das peças no lugar do canto do mapa (16/11/2026, OrigemDeLakewood): as peças ficam com as posições locais
             // no espaço do mapa, e o meio do mapa cai na origem do mundo
             _pai = new GameObject("Lakewood (montado na hora)").transform;
@@ -185,6 +192,12 @@ namespace ZombieCityCleaner.World
 
         void OnDestroy()
         {
+            if (_soAsArvores)
+            {
+                OnDestroySoComAsArvores();
+                return;
+            }
+            if (DasArvores == this) DasArvores = null;
             // as colisões ainda cozinhando leem as malhas: esperam antes delas serem destruídas
             foreach (var b in _blocos.Values)
                 if (b.Cozinhando != null && !b.Cozinhando.IsCompleted) b.Cozinhando.Wait(2000);
@@ -441,6 +454,7 @@ namespace ZombieCityCleaner.World
 
         void Update()
         {
+            if (_soAsArvores) return;   // (as árvores do teste ficam paradas: LakewoodNaCena.Teste.cs)
             // a época da partida (22/11/2026, a Woodcreek de antes: LakewoodNaCena.Epoca.cs) e o Dia 0 (LakewoodNaCena.DiaZero.cs)
             AcompanharAEpoca();
             AcompanharODiaZero();
@@ -1049,7 +1063,7 @@ namespace ZombieCityCleaner.World
                 if (i < 0 || i >= pinheiros.Length || pinheiros[i] == null) continue;
                 if (CortadaNoBloco(b, k))
                 {
-                    PorOToco(b, pl);
+                    PorOToco(b, pl, FlorestaDoMundo.Chave(b.Chave.x, b.Chave.y, k));
                     continue;
                 }
                 // (embaixo da raiz deslocada: a posição local é a do mapa)

@@ -46,6 +46,10 @@ namespace ZombieCityCleaner.Sobreviventes
     ///  - <b>mortos</b>: as duas mochilas no chão (o pneu dado, se a troca não acabou), e o carro fica livre;
     ///  - <b>o visual</b> (em cada máquina): o pneu furado deitado no chão, do lado, e as batidas durante a troca;
     ///  - <b>o save</b>: o estado de cada cena (<see cref="Copia"/>, <see cref="Restaurar"/>).
+    /// <b>No Lakewood (10/12/2026, Docs/32, a etapa 4):</b> o plano só dá as vagas (<see cref="ObjetosDaEstrada.Candidatos"/>, o
+    /// acostamento das rodovias e das secundárias). O anfitrião sorteia de 10 a 12 por partida, a 900 m ou mais uns dos outros
+    /// (<see cref="_vagas"/>, na rede e no save). Um carro resolvido (ajudados, mortos ou hostis) dá lugar a outro, em outro
+    /// trecho, depois de 2 a 4 dias, quando ninguém está perto do velho nem do novo; o carro velho fica como estava.
     /// </summary>
     public class CarrosQuebradosDoMundo : NetworkBehaviour
     {
@@ -91,10 +95,26 @@ namespace ZombieCityCleaner.Sobreviventes
         bool _comecou;
         float _proximaConferencia, _proximoPensar, _proximoSegundo, _proximoVisual;
 
+        // (10/12/2026, Docs/32, a etapa 4) as vagas sorteadas (o índice em Objetos.Candidatos de cada cena; só no Lakewood),
+        // aplicadas em cada máquina quando mudam (ou quando os objetos do mundo são refeitos)
+        NetworkList<int> _vagas;
+        readonly List<int> _vagasLocais = new List<int>();
+        ObjetosDaEstrada _aplicadasEm;
+        int _versaoDasVagas, _versaoAplicada = -1;
+        // no anfitrião: o dia em que cada cena se resolveu (0: não resolvida) e quantos dias ela espera para mudar de lugar
+        readonly List<float> _resolvidoNoDia = new List<float>(), _esperaEmDias = new List<float>();
+        List<(int vaga, float resolvido, float espera)> _vagasDoSave;
+        float _proximaMudanca;
+        /// <summary>Quantos dias um carro resolvido espera para dar lugar a outro (de, até).</summary>
+        public Vector2 diasParaMudar = new Vector2(2f, 4f);
+        /// <summary>Ninguém a menos disto (m) do carro velho nem do novo na hora da mudança.</summary>
+        public float longeNaMudanca = 300f;
+
         void Awake()
         {
             Instancia = this;
             _cenas = new NetworkList<CenaDoCarroQuebrado>();
+            _vagas = new NetworkList<int>();
         }
 
         public override void OnDestroy()
@@ -108,14 +128,24 @@ namespace ZombieCityCleaner.Sobreviventes
         {
             Instancia = this;
             _comecou = false;
-            if (IsServer) _cenas.Clear();
+            if (IsServer)
+            {
+                _cenas.Clear();
+                _vagas.Clear();
+            }
+            _vagas.OnListChanged += AoMudarAsVagas;
+            _versaoAplicada = -1;
+            _aplicadasEm = null;
         }
 
         public override void OnNetworkDespawn()
         {
+            _vagas.OnListChanged -= AoMudarAsVagas;
             _duplas.Clear();
             ApagarVisuais();
         }
+
+        void AoMudarAsVagas(NetworkListEvent<int> _) => _versaoDasVagas++;
 
         // o mundo do jogo (12/11/2026: o sorteado ou o Lakewood) e os carros da beira das estradas dele
         static IMundoDoJogo Dados => MundoDoJogo.Pronto;
@@ -153,7 +183,8 @@ namespace ZombieCityCleaner.Sobreviventes
             var c = o?.QuebradoDe(carro);
             if (c == null) return null;
             int q = o.Quebrados.IndexOf(c);
-            if (IsSpawned && q >= 0 && q < _cenas.Count && _cenas[q].mortos == 3) return null;
+            // (10/12/2026, a Parte B: M6) também quando os dois foram para o refúgio (ou um foi e o outro morreu)
+            if (IsSpawned && q >= 0 && q < _cenas.Count && (_cenas[q].mortos == 3 || RefugioDoMundo.CarroVazio(q, _cenas[q].mortos))) return null;
             return "O carro é deles";
         }
 
@@ -212,9 +243,15 @@ namespace ZombieCityCleaner.Sobreviventes
         void Update()
         {
             if (!IsSpawned) return;
+            AplicarAsVagas();
             AtualizarVisuais();
             if (!IsServer || Dados == null) return;
             if (!_comecou) Comecar();
+            if (Time.time >= _proximaMudanca)
+            {
+                _proximaMudanca = Time.time + 5f;
+                MudarOsResolvidos();
+            }
             float agora = Time.time;
             if (agora >= _proximoPensar)
             {
@@ -238,7 +275,10 @@ namespace ZombieCityCleaner.Sobreviventes
         // o mundo ficou pronto: uma cena por carro quebrado (a do save, se veio)
         void Comecar()
         {
+            var o = Objetos;
+            if (o == null) return;   // os objetos do mundo ainda não estão prontos
             _comecou = true;
+            if (o != null && o.Candidatos.Count > 0) SortearAsVagas(o);
             int n = Quantos;
             if (_doSave != null)
             {
@@ -249,6 +289,180 @@ namespace ZombieCityCleaner.Sobreviventes
             while (_cenas.Count < n) _cenas.Add(default);
             while (_duplas.Count < n) _duplas.Add(new Dupla());
             Debug.Log($"[Carros quebrados] {n} no mundo.");
+        }
+
+        // ------------------------------------------------------------------ as vagas (10/12/2026, Docs/32, a etapa 4)
+
+        // em cada máquina: os quebrados de agora são os das vagas da rede (o pneu furado no chão vai junto)
+        void AplicarAsVagas()
+        {
+            var o = Objetos;
+            if (o == null || o.Candidatos.Count == 0) return;
+            if (o == _aplicadasEm && _versaoAplicada == _versaoDasVagas) return;
+            _aplicadasEm = o;
+            _versaoAplicada = _versaoDasVagas;
+            _vagasLocais.Clear();
+            foreach (int v in _vagas) _vagasLocais.Add(v);
+            o.PorOsQuebrados(_vagasLocais);
+            Vehicles.PecasDosCarrosDoMundo.Instancia?.EsquecerOsPadroes();
+            ApagarVisuais();
+        }
+
+        static float Hoje => CicloDoDia.Dia + CicloDoDia.Hora / 24f;
+
+        // no anfitrião: as vagas do save (com as cenas dele) ou, sem elas, de 10 a 12 sorteadas para esta partida (um save
+        // de antes de 10/12 tinha 3 quebrados fixos, em outros lugares: as cenas dele recomeçam)
+        void SortearAsVagas(ObjetosDaEstrada o)
+        {
+            bool doSave = _vagasDoSave != null && _doSave != null && _vagasDoSave.Count == _doSave.Count
+                          && _vagasDoSave.TrueForAll(v => v.vaga >= 0 && v.vaga < o.Candidatos.Count);
+            _vagas.Clear();
+            _resolvidoNoDia.Clear();
+            _esperaEmDias.Clear();
+            if (doSave)
+            {
+                foreach (var v in _vagasDoSave)
+                {
+                    _vagas.Add(v.vaga);
+                    _resolvidoNoDia.Add(v.resolvido);
+                    _esperaEmDias.Add(v.espera);
+                }
+            }
+            else
+            {
+                if (_doSave != null)
+                {
+                    Debug.Log("[Carros quebrados] O save é de antes das vagas sorteadas (10/12/2026): as cenas recomeçam em lugares novos.");
+                    _doSave = null;
+                }
+                var r = new System.Random(unchecked(Dados.SementeDaPartida * 7919 + 4111));
+                int quer = r.Next(BeiraDeLakewood.QuebradosPorPartida.x, BeiraDeLakewood.QuebradosPorPartida.y + 1);
+                var usadas = new List<int>();
+                for (int k = 0; k < quer; k++)
+                {
+                    int v = EscolherUmaVaga(o, r, usadas, null, false);
+                    if (v < 0) break;
+                    usadas.Add(v);
+                    _vagas.Add(v);
+                    _resolvidoNoDia.Add(0f);
+                    _esperaEmDias.Add(0f);
+                }
+                Debug.Log($"[Carros quebrados] {_vagas.Count} sorteados para esta partida, entre {o.Candidatos.Count} vagas no acostamento.");
+            }
+            _vagasDoSave = null;
+            _versaoAplicada = -1;
+            AplicarAsVagas();
+        }
+
+        // uma vaga livre, longe das outras em uso (900 m; sem nenhuma assim, 600 m) e, na mudança, longe da velha e dos
+        // jogadores, num carro em que ninguém mexeu; -1 sem nenhuma
+        int EscolherUmaVaga(ObjetosDaEstrada o, System.Random r, List<int> usadas, CarroQuebrado velho, bool longeDosJogadores)
+        {
+            var pecas = Vehicles.PecasDosCarrosDoMundo.Instancia;
+            var ordem = new List<int>(o.Candidatos.Count);
+            for (int i = 0; i < o.Candidatos.Count; i++) ordem.Add(i);
+            for (int k = ordem.Count - 1; k > 0; k--)
+            {
+                int j = r.Next(k + 1);
+                (ordem[k], ordem[j]) = (ordem[j], ordem[k]);
+            }
+            for (int passo = 0; passo < 2; passo++)
+            {
+                float entre = passo == 0 ? BeiraDeLakewood.EntreQuebrados : BeiraDeLakewood.EntreQuebrados * 0.66f;
+                foreach (int v in ordem)
+                {
+                    if (usadas.Contains(v)) continue;
+                    var c = o.Candidatos[v];
+                    if (velho != null && (c.Indice == velho.Indice || Vector2.Distance(c.Posicao, velho.Posicao) < 1000f)) continue;
+                    if (pecas != null && pecas.Mexido(c.Indice)) continue;
+                    bool serve = true;
+                    foreach (int u in usadas)
+                        if (Vector2.Distance(o.Candidatos[u].Posicao, c.Posicao) < entre)
+                        {
+                            serve = false;
+                            break;
+                        }
+                    if (!serve) continue;
+                    if (longeDosJogadores && PertoNoPlano(c.Posicao) < longeNaMudanca * 2f) continue;
+                    return v;
+                }
+            }
+            return -1;
+        }
+
+        // no anfitrião, a cada 5 s: quem se resolveu começa a contar os dias; passados, o carro dá lugar a outro
+        void MudarOsResolvidos()
+        {
+            var o = Objetos;
+            if (o == null || o.Candidatos.Count == 0) return;
+            float hoje = Hoje;
+            for (int q = 0; q < _vagas.Count && q < _cenas.Count && q < _resolvidoNoDia.Count; q++)
+            {
+                var estado = _cenas[q].estado;
+                bool resolvido = estado == EstadoDoCarroQuebrado.Ajudados || estado == EstadoDoCarroQuebrado.Mortos
+                                 || estado == EstadoDoCarroQuebrado.Hostis;
+                if (!resolvido)
+                {
+                    _resolvidoNoDia[q] = 0f;
+                    continue;
+                }
+                if (_resolvidoNoDia[q] <= 0f)
+                {
+                    _resolvidoNoDia[q] = hoje;
+                    _esperaEmDias[q] = UnityEngine.Random.Range(diasParaMudar.x, diasParaMudar.y);
+                    Debug.Log($"[Carros quebrados] O carro {q} se resolveu ({estado}) no dia {hoje:0.00}: outro aparece em {_esperaEmDias[q]:0.0} dias.");
+                    continue;
+                }
+                if (RefugioDoMundo.SeguraOCarro(q)) continue;   // (10/12/2026, a Parte B) quem espera vaga ou recusou ontem segura o carro
+                if (hoje - _resolvidoNoDia[q] >= _esperaEmDias[q]) MudarDeLugar(q, false);
+            }
+        }
+
+        /// <summary>
+        /// No anfitrião: o carro quebrado q dá lugar a outro, numa vaga nova (a cena volta ao começo). Sem forçar, só com
+        /// ninguém perto do velho nem do novo. Devolve se mudou.
+        /// </summary>
+        public bool MudarDeLugar(int q, bool forcar)
+        {
+            var o = Objetos;
+            if (!IsServer || o == null || o.Candidatos.Count == 0 || q < 0 || q >= _vagas.Count || q >= _cenas.Count) return false;
+            var velho = Carro(q);
+            if (!forcar && velho != null && Pose(q, out var lugar, out _, out _) && GrupoDeSobreviventes.PertoDeUmJogador(lugar) < longeNaMudanca)
+                return false;
+            var usadas = new List<int>();
+            for (int k = 0; k < _vagas.Count; k++) if (k != q) usadas.Add(_vagas[k]);
+            int nova = EscolherUmaVaga(o, new System.Random(unchecked(Environment.TickCount * 31 + q)), usadas, velho, !forcar);
+            if (nova < 0) return false;
+            var e = _duplas.Count > q ? _duplas[q] : null;
+            if (e != null && e.grupo != null) Recolher(e);
+            // o carro velho fica como está (o macaco erguido e a roda sem pneu, se ninguém trocou)
+            if (velho != null) Vehicles.PecasDosCarrosDoMundo.Instancia?.Fixar(velho.Indice);
+            _cenas[q] = default;
+            _vagas[q] = nova;
+            RefugioDoMundo.EsquecerOCarro(q, forcar);   // (10/12/2026, a Parte B: M6) a geração sobe; os candidatos dele saem
+            _resolvidoNoDia[q] = 0f;
+            _esperaEmDias[q] = 0f;
+            AplicarAsVagas();
+            var novo = Carro(q);
+            Debug.Log($"[Carros quebrados] O carro {q} mudou de lugar: de {(velho != null ? velho.Posicao.ToString("F0") : "-")} para {novo?.Posicao.ToString("F0")} no mundo (a vaga {nova}).");
+            return true;
+        }
+
+        // o jogador mais perto do ponto, no plano
+        static float PertoNoPlano(Vector2 p)
+        {
+            float menor = float.MaxValue;
+            foreach (var j in JogadorRede.Todos)
+                if (j != null && j.IsSpawned && j.Criado)
+                    menor = Mathf.Min(menor, Vector2.Distance(new Vector2(j.transform.position.x, j.transform.position.z), p));
+            return menor;
+        }
+
+        /// <summary>Quantos dias faltam para o carro q mudar de lugar (-1: ele não se resolveu ainda). No anfitrião.</summary>
+        public float DiasParaMudar(int q)
+        {
+            if (q < 0 || q >= _resolvidoNoDia.Count || _resolvidoNoDia[q] <= 0f) return -1f;
+            return Mathf.Max(0f, _esperaEmDias[q] - (Hoje - _resolvidoNoDia[q]));
         }
 
         static bool Vivo(Sobrevivente s) => s != null && s.IsSpawned && !s.Morto;
@@ -298,7 +512,8 @@ namespace ZombieCityCleaner.Sobreviventes
             var depois = NoChao(roda + fora * 1.8f);   // o mecânico depois da troca: de pé, do lado do carro
             var cena = _cenas[q];
             var g = new GrupoDeSobreviventes { cidade = -1, cena = q, quantos = 2 };
-            var s = new System.Random(unchecked(Dados.SementeDaPartida * 7919 + q * 104729 + 23));
+            // (10/12/2026, a Parte B: M6) a geração do carro: depois de cada mudança de lugar, outras pessoas (com 0, as de sempre)
+            var s = new System.Random(unchecked(Dados.SementeDaPartida * 7919 + q * 104729 + 23 + RefugioDoMundo.Geracao(q) * 7727));
             for (int i = 0; i < 2; i++)
             {
                 bool mecanico = i == 0;
@@ -307,6 +522,7 @@ namespace ZombieCityCleaner.Sobreviventes
                 byte roupa = (byte)(s.Next(100) < 55 ? 3 : 0);
                 int sementeDaRoupa = s.Next();
                 if ((cena.mortos & (1 << i)) != 0) continue;   // este morreu
+                if (RefugioDoMundo.SaiuOuEspera(OrigemDoNpc.Carro, q, i, sementeDaRoupa)) continue;   // (10/12/2026, a Parte B: M6) este foi para o refúgio
                 bool ajudados = cena.estado == EstadoDoCarroQuebrado.Ajudados;
                 var lugar = mecanico ? (ajudados ? depois : e.trabalho) : lugarDoVigia;
                 float giro = mecanico ? (ajudados ? Quaternion.LookRotation(fora).eulerAngles.y : e.giroDoTrabalho) : giroDoVigia;
@@ -424,6 +640,9 @@ namespace ZombieCityCleaner.Sobreviventes
         /// <summary>O jogador está com uma arma na mão (de fogo, ou uma branca que não seja a tocha). Em qualquer máquina.</summary>
         public static bool Armado(JogadorRede j)
         {
+            // (05/12/2026, Docs/29) com o pneu nas mãos, a arma está guardada (era ela que ficava no NaMao, e quem trazia o pneu
+            // para eles virava ameaça)
+            if (j != null && j.Inventario != null && j.Inventario.CarregandoPneu) return false;
             var it = j != null ? j.NaMao : Item.Nada;
             return Itens.EhArma(it) || (Itens.EhBranca(it) && it != Item.Tocha);
         }
@@ -717,6 +936,7 @@ namespace ZombieCityCleaner.Sobreviventes
             var carro = Carro(q);
             if (carro != null) Vehicles.PecasDosCarrosDoMundo.Instancia?.TrocaDosSobreviventes(carro.Indice, carro.Roda, c.pneu);
             c.estado = EstadoDoCarroQuebrado.Ajudados;
+            if (t != null && UnityEngine.Random.value < 0.5f) AcampamentosDaMata.Instancia?.DarDicaDoCarro(t.transform.position);   // (10/12/2026, a Parte B: a fumaça que eles viram)
             c.falta = 0;
             (Vivo(e.vigia) ? e.vigia : t).Falar(Frase.Pronto, true);
             Pagar(q, e);
@@ -778,6 +998,27 @@ namespace ZombieCityCleaner.Sobreviventes
             if (carro != null) Vehicles.PecasDosCarrosDoMundo.Instancia?.Esquecer(carro.Indice);
         }
 
+        /// <summary>
+        /// O F1 (10/12/2026, a Parte B: M6, a ação 40): a cena q vai para o estado e, sem a troca: com Ajudados, a roda fica
+        /// com o pneu como no Terminar, sem o pagamento. Os dois saem e voltam já no estado novo (quando alguém chegar perto).
+        /// </summary>
+        internal void DefinirEstado(int q, EstadoDoCarroQuebrado e)
+        {
+            if (!IsServer || q < 0 || q >= _cenas.Count) return;
+            var c = _cenas[q];
+            c.estado = e;
+            c.falta = 0;
+            if (e == EstadoDoCarroQuebrado.Ajudados)
+            {
+                if (c.pneu == 0) c.pneu = 100;
+                var carro = Carro(q);
+                if (carro != null) Vehicles.PecasDosCarrosDoMundo.Instancia?.TrocaDosSobreviventes(carro.Indice, carro.Roda, c.pneu);
+            }
+            _cenas[q] = c;
+            if (q < _duplas.Count && _duplas[q].grupo != null) Recolher(_duplas[q]);
+            Debug.Log($"[Carros quebrados] O carro {q} ficou {e} pelo F1.");
+        }
+
         /// <summary>O F1: a troca termina no próximo segundo.</summary>
         public void AcabarATroca(int q)
         {
@@ -796,6 +1037,28 @@ namespace ZombieCityCleaner.Sobreviventes
             var lista = new List<CenaDoCarroQuebrado>(_cenas.Count);
             foreach (var c in _cenas) lista.Add(c);
             return lista;
+        }
+
+        /// <summary>As vagas de cada cena (o save; vazia fora do Lakewood): a vaga, o dia em que se resolveu e a espera.</summary>
+        public List<(int vaga, float resolvido, float espera)> CopiaDasVagas()
+        {
+            var lista = new List<(int, float, float)>(_vagas.Count);
+            for (int q = 0; q < _vagas.Count; q++)
+                lista.Add((_vagas[q], q < _resolvidoNoDia.Count ? _resolvidoNoDia[q] : 0f, q < _esperaEmDias.Count ? _esperaEmDias[q] : 0f));
+            return lista;
+        }
+
+        /// <summary>No anfitrião: as vagas do mundo salvo (com as cenas do <see cref="Restaurar"/>).</summary>
+        public void RestaurarAsVagas(List<(int vaga, float resolvido, float espera)> lista)
+        {
+            if (!IsServer || lista == null) return;
+            _vagasDoSave = new List<(int, float, float)>(lista);
+            if (_comecou)
+            {
+                foreach (var e in _duplas)
+                    if (e.grupo != null) Recolher(e);
+                _comecou = false;   // o Comecar aplica
+            }
         }
 
         /// <summary>No anfitrião: as cenas do mundo salvo (aplicadas quando o mundo fica pronto).</summary>

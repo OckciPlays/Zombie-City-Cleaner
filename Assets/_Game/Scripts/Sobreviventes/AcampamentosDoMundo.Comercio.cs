@@ -164,7 +164,8 @@ namespace ZombieCityCleaner.Sobreviventes
             }
             if (!inv.Receber(item))
             {
-                inv.AvisarDono("Não cabe na sua mochila.");
+                // (05/12/2026, Docs/29) o pneu vai para as mãos: com outro nelas, o porquê é esse
+                inv.AvisarDono(item == Item.Pneu && inv.CarregandoPneu ? "Você já carrega um pneu nas mãos." : "Não cabe na sua mochila.");
                 return;
             }
             inv.Pagar(-preco);
@@ -178,7 +179,16 @@ namespace ZombieCityCleaner.Sobreviventes
         void VenderRpc(byte a, byte banca, ushort id, RpcParams parametros = default)
         {
             var inv = QuemNegocia(parametros, a, banca, out var p);
-            if (inv == null || !inv.Achar(id, out var it)) return;
+            if (inv == null) return;
+            // (05/12/2026, Docs/29) o Id 0 é o pneu das mãos (ele não está na mochila)
+            bool dasMaos = id == 0;
+            ItemNaMochila it;
+            if (dasMaos)
+            {
+                if (!inv.CarregandoPneu) return;
+                it = new ItemNaMochila { item = Item.Pneu, qtd = (ushort)inv.EstadoDoPneuNasMaos };
+            }
+            else if (!inv.Achar(id, out it)) return;
             var categoria = p.Bancas[banca].categoria;
             if (!PrecosDosSobreviventes.Compra(categoria, it.item))
             {
@@ -191,7 +201,8 @@ namespace ZombieCityCleaner.Sobreviventes
                 inv.AvisarDono("Isso não vale nada para ele.");
                 return;
             }
-            inv.Tirar(id);
+            if (dasMaos) { if (!inv.TirarPneuDasMaos(out _)) return; }
+            else inv.Tirar(id);
             inv.Pagar(preco);
             // o que ele compra vai para a banca (até o máximo)
             int produto = System.Array.IndexOf(PrecosDosSobreviventes.Itens(categoria), it.item);

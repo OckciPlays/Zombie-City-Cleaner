@@ -54,8 +54,9 @@ namespace ZombieCityCleaner.Loot
     ///   <see cref="MinutosPorLenha"/> minutos e E põe mais (1 madeira). Apagada, E acende com 1 madeira. A chuva a apaga
     ///   fora de um teto, e com a tocha apagada na mão, E reacende a tocha nela (05/11/2026, ConstrucoesNoMundo.Chuva.cs);
     ///   os zumbis ficam longe dela (ZombieManager.Luz.cs);
-    /// - a cama: quem montou volta nela quando cai (no lugar do ponto de nascimento); E dorme e o clique recolhe (volta o
-    ///   kit), só para quem montou (10/11/2026: o anfitrião confere o dono; para os outros, a dica diz de quem é);
+    /// - a cama: quem montou volta nela quando cai (no lugar do ponto de nascimento); o E dorme ou recolhe (volta o kit; duas
+    ///   opções da lista do E desde 04/12/2026, antes o clique recolhia), só para quem montou (10/11/2026: o anfitrião
+    ///   confere o dono; para os outros, a lista diz de quem é);
     /// - a barricada: o colisor e o buraco no NavMesh (os zumbis não passam: dão a volta ou param nela) e a vida, que os
     ///   zumbis perto, perseguindo alguém, tiram (<see cref="DanoPorZumbi"/> por segundo, cada um); acabou, ela cai e
     ///   sobram umas tábuas. E desmonta (volta o kit, se estiver inteira; senão, a madeira).
@@ -175,6 +176,7 @@ namespace ZombieCityCleaner.Loot
             if (Itens.EhArmadilha(tipo)) return ItensDasArmadilhas.Montada(tipo);   // as armadilhas (11/11/2026): do Resources/ItensDasArmadilhas
             if (Itens.EhDaBase(tipo)) return MalhaDaBase(tipo);   // o núcleo, o muro e o portão (24/11/2026: ConstrucoesNoMundo.Base.cs)
             if (tipo == Item.MesaDeFerramentas) return MalhaDaMesa();   // (25/11/2026: ConstrucoesNoMundo.Mesa.cs)
+            if (Itens.EhDoRefugio(tipo)) return MalhaDoRefugio(tipo);   // (10/12/2026, a Parte B: ConstrucoesNoMundo.Refugio.cs)
             int k = tipo - Item.Fogueira;
             return Itens.EhConstrucao(tipo) && malhas != null && k >= 0 && k < malhas.Length ? malhas[k] : null;
         }
@@ -187,7 +189,7 @@ namespace ZombieCityCleaner.Loot
         {
             var malha = MalhaDe(tipo);
             if (malha == null) return false;
-            var b = malha.bounds;
+            var b = Itens.EhDoRefugio(tipo) ? CaixaDeCaber(tipo, malha) : malha.bounds;   // (10/12/2026, a Parte B)
             var rot = Quaternion.Euler(0f, giro, 0f);
             // as armadilhas (11/11/2026) ficam no chão da rua, que sobe e desce: a caixa começa mais alto (uns 10° de ladeira
             // na ponta mais longe do meio), para o chão inclinado não contar como uma batida (as estacas compridas não
@@ -242,7 +244,10 @@ namespace ZombieCityCleaner.Loot
 
         public void PedirUsar(ushort id) => UsarRpc(id);
 
-        /// <summary>Mais lenha numa fogueira (o clique na portátil, cujo E recolhe; 18/11/2026).</summary>
+        /// <summary>
+        /// Mais lenha numa fogueira (18/11/2026: a portátil, cujo pedido de sempre recolhe; desde 04/12/2026, a opção "Pôr lenha"
+        /// da lista do E, que era o clique).
+        /// </summary>
         public void PedirPorLenha(ushort id) => PorLenhaRpc(id);
 
         [Rpc(SendTo.Server)]
@@ -341,6 +346,7 @@ namespace ZombieCityCleaner.Loot
             else if (kit.item == Item.MuroDeToras) valor = VidaDoMuro;
             else if (kit.item == Item.PortaoDeToras) valor = VidaDoPortao;
             else if (kit.item == Item.MesaDeFerramentas) valor = VidaDaMesa;   // (a mesa, com a vida cheia: 25/11/2026, a revisão)
+            else if (Itens.EhDoRefugio(kit.item)) valor = ValorInicialDoRefugio(kit.item);   // (10/12/2026, a Parte B: a horta, a hora em que foi plantada)
             // na chuva, fora de um teto (o de quem monta ou o do anfitrião), a fogueira fica montada, apagada, e a lenha do kit
             // volta como 1 madeira (a que acende depois, debaixo de um teto ou sem chuva; 05/11/2026)
             bool apagadaNaChuva = kit.item == Item.Fogueira && ChoveNoFogo && !cobertoParaQuemMonta && !World.Tempo.SobTeto(ponto);
@@ -349,6 +355,7 @@ namespace ZombieCityCleaner.Loot
             ulong dono = ChaveDe(inventario, quem);
             ushort id = _proximoId++;
             _lista.Add(new Construcao { id = id, tipo = kit.item, pos = ponto, giro = giro, valor = valor, dono = dono, nivel = (byte)nivel, extra = fortaleza ? BitFortaleza : (byte)0 });
+            if (Itens.EhDoRefugio(kit.item)) DepoisDeMontarDoRefugio(_lista.Count - 1);   // (10/12/2026, a Parte B: o vao do depósito e o log)
             if (Itens.EhFogueira(kit.item) && cobertoParaQuemMonta) _tetosVistos.Add(id);
             if (apagadaNaChuva)
             {
@@ -426,6 +433,12 @@ namespace ZombieCityCleaner.Loot
             return k < 0 ? (Construcao?)null : _lista[k];
         }
 
+        /// <summary>
+        /// A mira da construção (o objeto dela; null: ainda não montado, ou saiu). A comida no fogo usa a da fogueira (04/12/2026,
+        /// a etapa 2 do Docs/28: a bolinha e a lista são as dela).
+        /// </summary>
+        internal ConstrucaoNaMira MiraDe(ushort id) => _objetos.TryGetValue(id, out var o) && o != null ? o.GetComponent<ConstrucaoNaMira>() : null;
+
         /// <summary>A fogueira está acesa (o fogo ainda não acabou, no relógio do servidor).</summary>
         public bool Acesa(Construcao c) => Itens.EhFogueira(c.tipo) && c.valor > Agora;
 
@@ -494,6 +507,7 @@ namespace ZombieCityCleaner.Loot
             ArmadilhasAgora();   // as armadilhas (11/11/2026, a etapa 5a: ConstrucoesNoMundo.Armadilhas.cs): o anfitrião decide, e cada cópia vê
             BarricadasAgora();   // as de tábuas (11/11/2026, a etapa 5b: ConstrucoesNoMundo.Barricadas.cs): a malha danificada e o som de quem mexe
             BaseAgora();   // (24/11/2026) o fogo do núcleo, a folha do portão e a área no chão (ConstrucoesNoMundo.Base.cs)
+            RefugioAgora();   // (10/12/2026, a Parte B: o gerador e a horta)
             // (o som das fogueiras é o laço gravado do fogo, o SomDasChamas; 20/11/2026: os estalos da lenha feitos em
             // código, a reserva dele, saíram)
             foreach (var c in _lista)
@@ -604,6 +618,7 @@ namespace ZombieCityCleaner.Loot
             mira.mundo = this;
             mira.id = c.id;
             if (Itens.EhDaBase(c.tipo)) MontarDaBase(go, c);
+            if (Itens.EhDoRefugio(c.tipo)) MontarDoRefugio(go, c, col);   // (10/12/2026, a Parte B: os colisores, a luz e o som)
             // (a de tábuas na porta também corta o NavMesh: os zumbis que querem entrar param nela; na janela, não precisa,
             // o peitoril já fica fora do NavMesh)
             if (c.tipo == Item.Barricada || c.tipo == Item.Estacas || c.tipo == Item.MesaDeFerramentas || (tabuas && !Janela(c)))
@@ -681,70 +696,236 @@ namespace ZombieCityCleaner.Loot
         }
     }
 
-    /// <summary>O objeto de uma construção: a mira acha o colisor, e E usa (a lenha na fogueira, recolher a cama, desmontar a barricada).</summary>
+    /// <summary>
+    /// O objeto de uma construção: a mira acha o colisor, e E usa (a lenha na fogueira, recolher a cama, desmontar a barricada).
+    /// Desde 04/12/2026 (a etapa 2 do Docs/28), cada ação é uma opção da lista do E, e a roda escolhe: pôr lenha, assar,
+    /// sentar em volta da fogueira, dormir, recolher, consertar, desmontar, subir o núcleo, abrir o portão, criar na mesa. O
+    /// clique esquerdo saiu: o que era dele (assar, a lenha na portátil, recolher a cama) é um toque no E, e o conserto da
+    /// barricada de tábuas, que era segurar o clique, é segurar o E. Nada muda na rede: cada opção chama os pedidos de antes.
+    /// </summary>
     public class ConstrucaoNaMira : Interagivel
     {
         public ConstrucoesNoMundo mundo;
         public ushort id;
 
+        // ------------------------------------------------------------------ a lista do E (04/12/2026, a etapa 2 do Docs/28)
+
+        /// <summary>
+        /// As opções (o número que o <see cref="UsarOpcao"/> recebe): <see cref="OpcaoUsar"/> é o pedido de sempre ao anfitrião
+        /// (pôr lenha e acender a fogueira de lenha, reacender a tocha, recolher, desmontar a barricada solta e as estacas,
+        /// subir o núcleo, abrir e fechar o portão); depois assar, a lenha na portátil, sentar, dormir, criar e, segurando,
+        /// consertar e desmontar. A linha que diz o porquê no lugar de uma ação fica com o número dela (o toque faz o que fazia
+        /// antes, e a escolha não pula quando a ação volta); as negativas só dizem como está (o E nelas não faz nada).
+        /// </summary>
+        public const int OpcaoUsar = 0, OpcaoAssar = 1, OpcaoPorLenha = 2, OpcaoSentar = 3, OpcaoDormir = 4, OpcaoCriar = 5,
+                         OpcaoConsertar = 6, OpcaoDesmontar = 7, OpcaoDesmontarABase = 8, Aviso = -1, AvisoDaChuva = -2;
+
+        /// <summary>As vagas dos textos guardados (<see cref="Guardado"/>): uma por linha da lista que tem número.</summary>
+        internal const int VagaDeAssar = 0, VagaPrincipal = 1, VagaDoDesmontar = 2, VagaDoAviso = 3;
+
+        /// <summary>Segurar o E na fogueira acesa para sentar (s; 18/11/2026).</summary>
+        const float SegundosDeSentar = 0.6f;
+
+        // a lenha (18/11/2026: a madeira ou o graveto, 1 de cada vez)
+        static readonly string PorLenhaMadeira = $"Pôr lenha (1 madeira: +{ConstrucoesNoMundo.MinutosPorLenha:0} min)";
+        static readonly string PorLenhaGraveto = $"Pôr lenha (1 graveto: +{ConstrucoesNoMundo.MinutosPorGraveto:0} min)";
+        static readonly string AcenderMadeira = $"Acender a fogueira (1 madeira: +{ConstrucoesNoMundo.MinutosPorLenha:0} min)";
+        static readonly string AcenderGraveto = $"Acender a fogueira (1 graveto: +{ConstrucoesNoMundo.MinutosPorGraveto:0} min)";
+
+        static readonly List<OpcaoDoE> _paraADica = new List<OpcaoDoE>();
+        string _dicaDo, _dica;
+        bool _dicaSegura;
+
+        // os textos com números (a porcentagem, os minutos, o nível): a lista é montada a cada quadro, e o texto só é refeito
+        // quando o número muda
+        readonly string[] _textos = new string[4];
+        readonly int[] _chaves = new int[4];
+
+        /// <summary>O texto guardado na vaga, se a chave é a mesma (null: refazer e guardar com o <see cref="Guardar"/>).</summary>
+        internal string Guardado(int vaga, int chave) => _textos[vaga] != null && _chaves[vaga] == chave ? _textos[vaga] : null;
+
+        /// <summary>Guarda o texto da vaga com a chave (o que muda nele) e o devolve.</summary>
+        internal string Guardar(int vaga, int chave, string texto)
+        {
+            _chaves[vaga] = chave;
+            return _textos[vaga] = texto;
+        }
+
+        // (revisão de 04/12/2026) a folha do portão de toras tem a mira dela, com o mesmo id (o E fecha o portão aberto): de
+        // longe, a bolinha é uma só, a do portão (a mira da raiz), e não uma em cada parte
+        UnityEngine.Object _grupo;
+        bool _grupoVisto;
+
+        public override UnityEngine.Object Grupo
+        {
+            get
+            {
+                if (!_grupoVisto)
+                {
+                    _grupoVisto = true;
+                    var pai = transform.parent;
+                    if (pai != null && pai.TryGetComponent<ConstrucaoNaMira>(out var raiz) && raiz.id == id) _grupo = raiz;
+                }
+                return _grupo != null ? _grupo : this;
+            }
+        }
+
+        // a dica de antes é a primeira opção (a mira e as bolinhas só perguntam se há o que fazer); refeita só quando o texto muda
         public override string Dica(ArmaJogador quem)
         {
-            var d = mundo.Dados(id);
-            if (d == null || quem.Inventario == null) return null;
-            var c = d.Value;
-            int madeira = quem.Inventario.Quantos(Item.Madeira);
-            // (18/11/2026, a etapa 2 da fogueira: com a comida na mão, o clique assa)
-            if (Itens.EhFogueira(c.tipo))
+            _paraADica.Clear();
+            Opcoes(quem, _paraADica);
+            if (_paraADica.Count == 0) return null;
+            var o = _paraADica[0];
+            if (o.pronto) return o.texto;
+            bool segura = o.segurar > 0f;
+            if (!ReferenceEquals(o.texto, _dicaDo) || segura != _dicaSegura || _dica == null)
             {
-                string assar = mundo.DicaDeAssar(c, quem);
-                if (assar != null) return assar + (mundo.Acesa(c) ? DicaDeSentar : "");
+                _dicaDo = o.texto;
+                _dicaSegura = segura;
+                _dica = (segura ? "[Segure E] " : "[E] ") + o.texto;
             }
+            return _dica;
+        }
+
+        /// <summary>
+        /// As opções de cada construção, a mais usada primeiro: a fogueira (assar, com a comida na mão; a lenha; recolher, na
+        /// portátil; sentar; a comida que já está no fogo), a cama, as barricadas, as armadilhas, a base e a mesa de oficina.
+        /// </summary>
+        public override void Opcoes(ArmaJogador quem, List<OpcaoDoE> lista)
+        {
+            var d = mundo != null ? mundo.Dados(id) : null;
+            if (d == null || quem == null || quem.Inventario == null) return;
+            var c = d.Value;
+            if (Itens.EhDoRefugio(c.tipo)) { mundo.OpcoesDoRefugio(c, this, quem, lista); return; }   // (10/12/2026, a Parte B)
             switch (c.tipo)
             {
                 case Item.Fogueira:
-                    bool acesa = mundo.Acesa(c);
-                    if (acesa && quem.Inventario.TochaDaMaoApagada) return "[E] Reacender a tocha no fogo";
-                    if (ConstrucoesNoMundo.ChuvaEm(c.pos))
-                        return acesa ? "Fogueira acesa: a chuva está apagando (debaixo de um teto ela fica)" : "Fogueira apagada: na chuva o fogo não pega (só debaixo de um teto)";
-                    // (18/11/2026: o graveto também, e segurar o E senta)
-                    int gravetos = quem.Inventario.Quantos(Item.Gravetos);
-                    string sentar = acesa ? DicaDeSentar : "";
-                    if (madeira == 0 && gravetos == 0)
-                        return (acesa ? "Fogueira acesa (mais lenha: madeira ou gravetos)" : "Fogueira apagada: precisa de madeira ou de gravetos") + sentar;
-                    return (acesa ? $"[E] Pôr lenha ({Lenha(madeira)})" : $"[E] Acender a fogueira ({Lenha(madeira)})") + sentar;
                 case Item.KitFogueira:
-                    // (18/11/2026: o clique põe lenha, e segurar o E senta; o E recolhe, como antes)
-                    bool kitAceso = mundo.Acesa(c);
-                    bool temLenha = madeira > 0 || quem.Inventario.Quantos(Item.Gravetos) > 0;
-                    return mundo.DicaDaPortatil(c, quem) + (temLenha && kitAceso ? $"   ·   [clique] Pôr lenha ({Lenha(madeira)})" : "") + (kitAceso ? DicaDeSentar : "");
+                    OpcoesDoFogo(c, quem, lista);
+                    break;
                 case Item.Cama:
-                    return Minha(c) ? "Sua cama: você volta aqui quando cair   ·   [E] Dormir e salvar   ·   [clique] Recolher" : $"A cama de {NomeDoDono(c.dono)}";
+                    // (10/11/2026: só quem montou dorme e recolhe; o anfitrião confere também. Para os outros, de quem é)
+                    if (Minha(c))
+                    {
+                        // (05/12/2026, a revisão do Docs/29) com o pneu nas mãos, não dorme: o porquê (como na fogueira)
+                        if (quem.Inventario != null && quem.Inventario.CarregandoPneu)
+                            lista.Add(new OpcaoDoE { texto = "Largue o pneu (G) para dormir", pronto = true, dono = this, id = Aviso });
+                        else lista.Add(new OpcaoDoE { texto = "Dormir e salvar", dono = this, id = OpcaoDormir });
+                        lista.Add(new OpcaoDoE { texto = "Recolher a cama", dono = this, id = OpcaoUsar });
+                        lista.Add(new OpcaoDoE { texto = "Sua cama: você volta aqui quando cair", pronto = true, dono = this, id = Aviso });
+                    }
+                    else
+                    {
+                        // (o nome do dono, refeito uma vez por segundo: ele entra e sai da partida)
+                        int segundo = Mathf.FloorToInt(Time.unscaledTime);
+                        lista.Add(new OpcaoDoE
+                        {
+                            texto = Guardado(VagaDoAviso, segundo) ?? Guardar(VagaDoAviso, segundo, $"A cama de {NomeDoDono(c.dono)}"),
+                            pronto = true, dono = this, id = Aviso,
+                        });
+                    }
+                    break;
                 case Item.Barricada:
+                {
                     // (a vida em % da máxima desde 11/11/2026, a etapa 5b: o Armadilheiro e a Fortaleza aumentam a máxima)
                     float pct = c.valor / ConstrucoesNoMundo.MaximoDe(c) * 100f;
-                    return $"Barricada ({Mathf.CeilToInt(pct)}%)   ·   [E] Desmontar" + (pct >= ArmadilhasDoJogador.TabuasVoltamCom ? "" : " (sobram 2 madeiras)");
+                    int p = Mathf.CeilToInt(pct);
+                    bool inteira = pct >= ArmadilhasDoJogador.TabuasVoltamCom;
+                    int chave = p * 2 + (inteira ? 1 : 0);
+                    lista.Add(new OpcaoDoE
+                    {
+                        texto = Guardado(VagaPrincipal, chave)
+                                ?? Guardar(VagaPrincipal, chave, inteira ? $"Desmontar a barricada ({p}%)" : $"Desmontar a barricada ({p}%, sobram 2 madeiras)"),
+                        dono = this, id = OpcaoUsar,
+                    });
+                    break;
+                }
                 case Item.TabuasBarricada:
-                    return mundo.DicaDaBarricadaDeTabuas(c, quem);   // (11/11/2026, a etapa 5b: ConstrucoesNoMundo.Barricadas.cs)
+                    mundo.OpcoesDaBarricadaDeTabuas(c, this, quem, lista);   // (11/11/2026, a etapa 5b: ConstrucoesNoMundo.Barricadas.cs)
+                    break;
                 case Item.AlarmeLatas:
                 case Item.TapetePregos:
                 case Item.Estacas:
                 case Item.CercaFogo:
-                    return mundo.DicaDaArmadilha(c, quem);   // (11/11/2026, a etapa 5a)
+                    mundo.OpcoesDaArmadilha(c, this, lista);   // (11/11/2026, a etapa 5a: ConstrucoesNoMundo.Armadilhas.cs)
+                    break;
                 case Item.NucleoDaBase:
                 case Item.MuroDeToras:
                 case Item.PortaoDeToras:
-                    return ConstrucoesNoMundo.DicaDaBase(c, quem);   // (24/11/2026: ConstrucoesNoMundo.Base.cs)
+                    ConstrucoesNoMundo.OpcoesDaBase(c, this, quem, lista);   // (24/11/2026: ConstrucoesNoMundo.Base.cs)
+                    break;
                 case Item.MesaDeFerramentas:
-                    // (25/11/2026; a vida, na revisão do mesmo dia: abaixo da metade, desmontada, ela vira 2 madeiras, como o muro vira uma tora)
-                    float pctDaMesa = c.valor / ConstrucoesNoMundo.MaximoDe(c) * 100f;
-                    return $"Mesa de oficina ({Mathf.CeilToInt(pctDaMesa)}%)   ·   [E] Criar   ·   [segure E] Desmontar"
-                           + (pctDaMesa >= ConstrucoesNoMundo.MesaVoltaInteiraCom ? "" : " (sobram 2 madeiras)");
+                {
+                    // (25/11/2026: o E abre a aba Criar, segurar desmonta; a vida, na revisão do mesmo dia: abaixo da metade,
+                    // desmontada, ela vira 2 madeiras, como o muro vira uma tora)
+                    lista.Add(new OpcaoDoE { texto = "Usar a mesa de oficina (criar)", dono = this, id = OpcaoCriar });
+                    float pct = c.valor / ConstrucoesNoMundo.MaximoDe(c) * 100f;
+                    int p = Mathf.CeilToInt(pct);
+                    bool inteira = pct >= ConstrucoesNoMundo.MesaVoltaInteiraCom;
+                    int chave = p * 2 + (inteira ? 1 : 0);
+                    lista.Add(new OpcaoDoE
+                    {
+                        texto = Guardado(VagaDoDesmontar, chave)
+                                ?? Guardar(VagaDoDesmontar, chave, inteira ? $"Desmontar a mesa de oficina ({p}%)" : $"Desmontar a mesa de oficina ({p}%, sobram 2 madeiras)"),
+                        segurar = ConstrucoesNoMundo.SegundosDeDesmontarABase, dono = this, id = OpcaoDesmontarABase,
+                    });
+                    break;
+                }
             }
-            return null;
         }
 
-        static string Lenha(int madeira) => madeira > 0 ? $"1 madeira: +{ConstrucoesNoMundo.MinutosPorLenha:0} min" : $"1 graveto: +{ConstrucoesNoMundo.MinutosPorGraveto:0} min";
-        static string DicaDeSentar => SentarNoFogo.Sentado ? "   ·   sentado (andar levanta)" : "   ·   [segure E] Sentar";
+        // a fogueira de lenha e a portátil (18/11/2026: o assar, a lenha e o sentar): com a comida que assa na mão, assar
+        // primeiro; depois a lenha (na de lenha, também acender e reacender a tocha; com a chuva ou sem lenha, o porquê),
+        // recolher (a portátil), o porquê de não assar (a fogueira apagada, sem o espeto: depois da lenha, que é o que se
+        // quer fazer), sentar e, por último, a comida que já está no fogo
+        void OpcoesDoFogo(Construcao c, ArmaJogador quem, List<OpcaoDoE> lista)
+        {
+            var inv = quem.Inventario;
+            bool acesa = mundo.Acesa(c);
+            int madeira = inv.Quantos(Item.Madeira), gravetos = inv.Quantos(Item.Gravetos);
+            bool comComida = mundo.OpcaoDeAssar(c, this, quem, out var assar);   // (com a comida na mão: ConstrucoesNoMundo.Assar.cs)
+            if (comComida && !assar.pronto) lista.Add(assar);
+            if (c.tipo == Item.Fogueira)
+            {
+                string t;
+                bool pronto = false;
+                if (acesa && inv.TochaDaMaoApagada) t = "Reacender a tocha no fogo";
+                else if (ConstrucoesNoMundo.ChuvaEm(c.pos))
+                {
+                    t = acesa ? "Fogueira acesa: a chuva está apagando (debaixo de um teto ela fica)" : "Fogueira apagada: na chuva o fogo não pega (só debaixo de um teto)";
+                    pronto = true;
+                }
+                else if (madeira == 0 && gravetos == 0)
+                {
+                    t = acesa ? "Fogueira acesa (mais lenha: madeira ou gravetos)" : "Fogueira apagada: precisa de madeira ou de gravetos";
+                    pronto = true;
+                }
+                else if (acesa) t = madeira > 0 ? PorLenhaMadeira : PorLenhaGraveto;
+                else t = madeira > 0 ? AcenderMadeira : AcenderGraveto;
+                lista.Add(new OpcaoDoE { texto = t, pronto = pronto, dono = this, id = OpcaoUsar });
+            }
+            else
+            {
+                // a portátil: a lenha (era o clique), e recolher ou reacender a tocha (ConstrucoesNoMundo.Molotov.cs)
+                if (acesa && (madeira > 0 || gravetos > 0))
+                    lista.Add(new OpcaoDoE { texto = madeira > 0 ? PorLenhaMadeira : PorLenhaGraveto, dono = this, id = OpcaoPorLenha });
+                mundo.OpcaoDaPortatil(c, this, quem, lista);
+            }
+            if (comComida && assar.pronto) lista.Add(assar);
+            if (acesa)
+            {
+                // segurar o E senta em volta dela (SentarNoFogo); sentado, a mesma linha diz como levantar
+                if (SentarNoFogo.Sentado) lista.Add(new OpcaoDoE { texto = "Sentado (andar levanta)", pronto = true, dono = this, id = OpcaoSentar });
+                // (05/12/2026, Docs/29) com o pneu nas mãos, não senta: o porquê
+                else if (quem.Inventario != null && quem.Inventario.CarregandoPneu)
+                    lista.Add(new OpcaoDoE { texto = "Largue o pneu (G) para sentar", pronto = true, dono = this, id = -1 });
+                else lista.Add(new OpcaoDoE { texto = "Sentar em volta da fogueira", segurar = SegundosDeSentar, dono = this, id = OpcaoSentar });
+                if (c.tipo == Item.KitFogueira && ConstrucoesNoMundo.ChuvaEm(c.pos))
+                    lista.Add(new OpcaoDoE { texto = "A chuva está apagando a fogueira (debaixo de um teto ela fica)", pronto = true, dono = this, id = AvisoDaChuva });
+            }
+            mundo.OpcoesDaComida(c.id, lista);   // (a comida no fogo, cada uma com a bolinha dela: ConstrucoesNoMundo.Assar.cs)
+        }
 
         // a cama do personagem deste jogador (pela chave dele)
         bool Minha(Construcao c) => c.tipo == Item.Cama && JogadorRede.Local != null && c.dono == JogadorRede.Local.Chave.Value;
@@ -761,106 +942,83 @@ namespace ZombieCityCleaner.Loot
             return "outro jogador";
         }
 
+        /// <summary>O E de antes (os testes): a primeira opção, se ela é um toque.</summary>
         public override void Usar(ArmaJogador quem)
         {
-            var d = mundo.Dados(id);
-            if (d == null) return;
-            // na própria cama, E dorme e salva (02/11/2026, o save); o clique recolhe
-            if (Minha(d.Value))
-            {
-                Salvar.Salvamento.PedirDormir();
-                JogadorRede.Local?.Vida?.PedirDormir();   // a mente (06/11/2026): dormir de verdade (o cansaço, a noite passando)
-            }
-            // (25/11/2026) a mesa de ferramentas: o E abre a aba Criar da mochila (nesta máquina)
-            else if (d.Value.tipo == Item.MesaDeFerramentas) quem.GetComponent<TelaDoInventario>()?.AbrirNaAbaCriar();
-            // a cama de outro jogador, só a dica de quem é (10/11/2026: só quem montou recolhe; o anfitrião confere também)
-            // (a barricada de tábuas, 11/11/2026: só segurando o E ou o clique)
-            else if (d.Value.tipo != Item.Cama && d.Value.tipo != Item.TabuasBarricada) mundo.PedirUsar(id);
+            _paraADica.Clear();
+            Opcoes(quem, _paraADica);
+            if (_paraADica.Count > 0 && _paraADica[0].dono == this && _paraADica[0].segurar <= 0f) UsarOpcao(quem, _paraADica[0].id);
         }
 
-        public override bool UsaClique(ArmaJogador quem)
+        public override void UsarOpcao(ArmaJogador quem, int opcao)
         {
-            var d = mundo.Dados(id);
-            if (d != null && d.Value.tipo == Item.TabuasBarricada) return mundo.PodeConsertar(d.Value, quem);   // (o conserto: segurar o clique)
-            // (o assar, 18/11/2026: com comida que assa na mão, o clique é da fogueira, e não comer; o anfitrião diz o que falta)
-            if (d != null && Itens.EhFogueira(d.Value.tipo) && quem.Inventario != null && ConstrucoesNoMundo.Assavel(quem.Inventario.NaMao)) return true;
-            // (a portátil, 18/11/2026: o clique põe lenha)
-            if (d != null && d.Value.tipo == Item.KitFogueira && quem.Inventario != null)
-                return mundo.Acesa(d.Value) && (quem.Inventario.Quantos(Item.Madeira) > 0 || quem.Inventario.Quantos(Item.Gravetos) > 0);
-            return d != null && Minha(d.Value);
+            var d = mundo != null ? mundo.Dados(id) : null;
+            if (d == null || quem == null) return;
+            var c = d.Value;
+            if (Itens.EhDoRefugio(c.tipo) && opcao >= ConstrucoesNoMundo.OpcaoDoRefugio) { mundo.UsarOpcaoDoRefugio(c, quem, opcao); return; }   // (10/12/2026, a Parte B)
+            switch (opcao)
+            {
+                case OpcaoUsar:
+                    // o pedido de sempre (o anfitrião faz o que é de cada uma). A barricada de tábuas e a mesa não têm ele (só
+                    // segurando), e a cama de outro jogador fica (10/11/2026: só quem montou recolhe; o anfitrião confere também)
+                    if (c.tipo != Item.TabuasBarricada && c.tipo != Item.MesaDeFerramentas && (c.tipo != Item.Cama || Minha(c))) mundo.PedirUsar(id);
+                    break;
+                case OpcaoAssar:
+                    // (o assar, 18/11/2026: com a comida que assa na mão; o anfitrião diz o que falta)
+                    if (Itens.EhFogueira(c.tipo) && quem.Inventario != null && !quem.Inventario.CarregandoPneu
+                        && ConstrucoesNoMundo.Assavel(quem.Inventario.NaMao)) mundo.PedirAssar(id);
+                    break;
+                case OpcaoPorLenha:
+                    if (c.tipo == Item.KitFogueira) mundo.PedirPorLenha(id);   // (a portátil, 18/11/2026)
+                    break;
+                case OpcaoDormir:
+                    // na própria cama, dormir e salvar (02/11/2026, o save)
+                    if (!Minha(c) || (quem.Inventario != null && quem.Inventario.CarregandoPneu)) break;
+                    Salvar.Salvamento.PedirDormir();
+                    JogadorRede.Local?.Vida?.PedirDormir();   // a mente (06/11/2026): dormir de verdade (o cansaço, a noite passando)
+                    break;
+                case OpcaoCriar:
+                    // (25/11/2026) a mesa de oficina: abre a aba Criar da mochila (nesta máquina)
+                    if (c.tipo == Item.MesaDeFerramentas) quem.GetComponent<TelaDoInventario>()?.AbrirNaAbaCriar();
+                    break;
+            }
         }
 
-        public override void Clicar(ArmaJogador quem)
+        public override void SeguradoOpcao(ArmaJogador quem, int opcao)
         {
-            var d = mundo.Dados(id);
-            if (d != null && d.Value.tipo == Item.TabuasBarricada)
+            var d = mundo != null ? mundo.Dados(id) : null;
+            if (d == null || quem == null) return;
+            var c = d.Value;
+            if (Itens.EhDoRefugio(c.tipo) && opcao >= ConstrucoesNoMundo.OpcaoDoRefugio) { mundo.SeguradoOpcaoDoRefugio(c, quem, opcao); return; }   // (10/12/2026, a Parte B)
+            switch (opcao)
             {
-                // a barricada de tábuas (11/11/2026, a etapa 5b): segurar o clique conserta
-                _segurandoOClique = true;
-                quem.SegurarOClique(this, ArmadilhasDoJogador.SegundosDeConsertar);
-                return;
+                case OpcaoSentar:
+                    // segurar o E na fogueira acesa senta perto dela (18/11/2026, SentarNoFogo)
+                    if (Itens.EhFogueira(c.tipo) && !SentarNoFogo.Sentado) quem.GetComponent<SentarNoFogo>()?.Sentar(c.pos);
+                    break;
+                case OpcaoConsertar:
+                    // a barricada de tábuas (11/11/2026, a etapa 5b): o conserto do nível 2 (era segurar o clique)
+                    if (mundo.PodeConsertar(c, quem)) mundo.PedirConsertar(id);
+                    break;
+                case OpcaoDesmontar:
+                    // a barricada de tábuas: do lado em que foi pregada
+                    if (mundo.PodeDesmontar(c, quem)) mundo.PedirDesmontar(id);
+                    break;
+                case OpcaoDesmontarABase:
+                    // a base (24/11/2026) e a mesa de oficina (25/11/2026): o kit volta
+                    if (Itens.EhDaBase(c.tipo) || c.tipo == Item.MesaDeFerramentas || Itens.EhDoRefugio(c.tipo)) mundo.PedirDesmontarDaBase(id);
+                    break;
             }
-            if (d != null && Itens.EhFogueira(d.Value.tipo) && quem.Inventario != null && ConstrucoesNoMundo.Assavel(quem.Inventario.NaMao))
-            {
-                mundo.PedirAssar(id);   // (o assar, 18/11/2026)
-                return;
-            }
-            if (d != null && d.Value.tipo == Item.KitFogueira)
-            {
-                mundo.PedirPorLenha(id);   // (18/11/2026)
-                return;
-            }
-            mundo.PedirUsar(id);
         }
 
-        // a barricada de tábuas (11/11/2026, a etapa 5b): segurar o E desmonta (do lado em que foi pregada, com a
-        // ferramenta); segurar o clique conserta (o nível 2)
-        bool _segurandoOClique;
-
-        // segurar o E na fogueira acesa senta perto dela (18/11/2026, SentarNoFogo); o toque curto, a lenha (o Usar)
-        bool _sentando;
-
-        // a base (24/11/2026): o toque no E sobe o núcleo ou abre o portão; segurar desmonta
-        bool _desmontandoABase;
-
-        public override bool ToqueUsa(ArmaJogador quem)
+        public override string SegurandoOpcao(ArmaJogador quem, int opcao) => opcao switch
         {
-            var d = mundo.Dados(id);
-            return d != null && (Itens.EhFogueira(d.Value.tipo) || d.Value.tipo == Item.NucleoDaBase || d.Value.tipo == Item.PortaoDeToras
-                                 || d.Value.tipo == Item.MesaDeFerramentas);
-        }
-
-        public override float Segurar(ArmaJogador quem)
-        {
-            var d = mundo.Dados(id);
-            _segurandoOClique = false;
-            _desmontandoABase = d != null && (Itens.EhDaBase(d.Value.tipo) || d.Value.tipo == Item.MesaDeFerramentas);   // (e a mesa, 25/11/2026)
-            if (_desmontandoABase) return ConstrucoesNoMundo.SegundosDeDesmontarABase;
-            _sentando = d != null && Itens.EhFogueira(d.Value.tipo) && mundo.Acesa(d.Value) && !SentarNoFogo.Sentado;
-            if (_sentando) return 0.6f;
-            return d != null && d.Value.tipo == Item.TabuasBarricada && mundo.PodeDesmontar(d.Value, quem) ? ArmadilhasDoJogador.SegundosDeDesmontar : 0f;
-        }
-
-        public override void Segurado(ArmaJogador quem)
-        {
-            if (_desmontandoABase)
-            {
-                _desmontandoABase = false;
-                mundo.PedirDesmontarDaBase(id);
-                return;
-            }
-            if (_sentando)
-            {
-                _sentando = false;
-                var d = mundo.Dados(id);
-                if (d != null) quem.GetComponent<SentarNoFogo>()?.Sentar(d.Value.pos);
-                return;
-            }
-            if (_segurandoOClique) mundo.PedirConsertar(id);
-            else mundo.PedirDesmontar(id);
-            _segurandoOClique = false;
-        }
-
-        public override string Segurando(ArmaJogador quem) => _desmontandoABase ? ConstrucoesNoMundo.DesmontandoDaBase(mundo.Dados(id)) : _sentando ? "Sentando" : _segurandoOClique ? "Pregando as tábuas soltas" : "Arrancando as tábuas";
+            OpcaoSentar => "Sentando",
+            OpcaoConsertar => "Pregando as tábuas soltas",
+            OpcaoDesmontar => "Arrancando as tábuas",
+            OpcaoDesmontarABase => ConstrucoesNoMundo.DesmontandoDaBase(mundo != null ? mundo.Dados(id) : null),
+            _ when opcao >= ConstrucoesNoMundo.OpcaoDoRefugio => ConstrucoesNoMundo.SegurandoNoRefugio(opcao),
+            _ => null,
+        };
     }
 }

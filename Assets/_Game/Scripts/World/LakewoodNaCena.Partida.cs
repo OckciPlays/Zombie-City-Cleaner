@@ -157,7 +157,10 @@ namespace ZombieCityCleaner.World
                     var campanha = MundoDeLakewood.Instancia;
                     if (campanha == null || !campanha.IsSpawned) return true;
                     _veiculosPostos = _armasPostas = true;
-                    if (campanha.Fase == FaseDaCampanha.Livre || campanha.Fase == FaseDaCampanha.Nenhuma) PorOsVeiculosNoBunker(mundo);
+                    // (10/12/2026, a etapa 2 do Docs/32) na sobrevivência, o bunker está trancado: a garagem fica fora (os veículos
+                    // vão para os lugares do mapa, a etapa 3: LakewoodNaCena.VeiculosDoMapa.cs)
+                    if (campanha.NaSobrevivencia) Debug.Log("[Lakewood] A sobrevivência: os veículos não vão para a garagem trancada do bunker, e sim para os lugares do mapa.");
+                    else if (campanha.Fase == FaseDaCampanha.Livre || campanha.Fase == FaseDaCampanha.Nenhuma) PorOsVeiculosNoBunker(mundo);
                     else Debug.Log($"[Lakewood] O bunker: a garagem começa vazia na campanha (a fase {campanha.Fase}).");
                 }
                 return true;

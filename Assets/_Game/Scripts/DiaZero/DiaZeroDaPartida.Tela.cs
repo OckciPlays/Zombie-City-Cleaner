@@ -14,6 +14,7 @@ namespace ZombieCityCleaner.DiaZero
     {
         GUIStyle _grande, _texto, _canto, _cantoPequeno, _aviso, _titulo;
         float _u;
+        readonly GUIContent _medidaDoAviso = new GUIContent();
 
         void Estilos(float u)
         {
@@ -62,7 +63,13 @@ namespace ZombieCityCleaner.DiaZero
             DesenharOLobby(u);
             // o aviso do carrinho (embaixo da mira) e a mensagem do Dia 0 (mais embaixo)
             if (Carrinho.Aviso != null && Time.time < Carrinho.AvisoAte)
-                Sombra(new Rect(Screen.width / 2f - 400 * u, Screen.height / 2f + 64 * u, 800 * u, 26 * u), Carrinho.Aviso, _aviso);
+            {
+                // (05/12/2026, a geladeira das lojas: o aviso caía por cima da lista do E da fileira) sai de cima da lista
+                _medidaDoAviso.text = Carrinho.Aviso;
+                float largura = Mathf.Min(800 * u, _aviso.CalcSize(_medidaDoAviso).x);
+                float y = ArmaJogador.ForaDaListaDoE(Screen.width / 2f, largura, Screen.height / 2f + 64 * u, 26 * u);
+                Sombra(new Rect(Screen.width / 2f - 400 * u, y, 800 * u, 26 * u), Carrinho.Aviso, _aviso);
+            }
             if (_mensagem != null && Time.unscaledTime < _mensagemAte)
                 Sombra(new Rect(Screen.width / 2f - 420 * u, Screen.height * 0.78f, 840 * u, 50 * u), _mensagem, _aviso);
         }

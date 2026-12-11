@@ -200,6 +200,12 @@ namespace ZombieCityCleaner.Player
             foreach (var it in Mochila) postos.Add(it);
             foreach (var it in itens)
             {
+                // (05/12/2026, Docs/29) o pneu vai para as mãos, nunca para a grade (com elas ocupadas, sobra)
+                if (it.item == Item.Pneu)
+                {
+                    if (!Receber(Item.Pneu, it.qtd)) sobra.Add(it);
+                    continue;
+                }
                 var novo = it;
                 if (!CabeEm(postos, espaco, novo.item, novo.girado, novo.x, novo.y, 0))
                 {
@@ -300,15 +306,32 @@ namespace ZombieCityCleaner.Player
             var postos = new List<ItemNaMochila>();
             int n = p.itens?.Length ?? 0, caidos = 0;
             var ids = new ushort[n];
+            // (05/12/2026, Docs/29) um save de antes pode ter pneus na mochila: agora todo pneu fica nas mãos. O melhor vai para
+            // elas (se estiverem livres), e os outros ficam no chão, aos pés
+            int melhorPneu = -1;
+            var pneusDeSobra = new List<int>();
+            // (a revisão) o que cai fica aos pés de onde ele vai aparecer, não no nascimento (o salto até lá vem depois)
+            var onde = Salvamento.Instancia != null ? Salvamento.Instancia.OndeVaiAparecer(_rede) : null;
             for (int i = 0; i < n; i++)
             {
                 var it = p.itens[i];
                 if (!Itens.NoJogo(it.item)) continue;
+                if (it.item == Item.Pneu)
+                {
+                    int estado = Mathf.Clamp(it.qtd, 0, 100);
+                    if (estado > melhorPneu)
+                    {
+                        if (melhorPneu >= 0) pneusDeSobra.Add(melhorPneu);
+                        melhorPneu = estado;
+                    }
+                    else pneusDeSobra.Add(estado);
+                    continue;
+                }
                 if (!CabeEm(postos, espaco, it.item, it.girado, it.x, it.y, 0))
                 {
                     if (!EspacoEm(postos, espaco, it.item, out int x, out int y, out bool girado))
                     {
-                        ItensNoMundo.Instancia?.Criar(it.item, PontoAosPes(++caidos), transform.eulerAngles.y + caidos * 70f, it.qtd, it.desgaste);
+                        ItensNoMundo.Instancia?.Criar(it.item, PontoAosPes(++caidos, onde), transform.eulerAngles.y + caidos * 70f, it.qtd, it.desgaste);
                         continue;
                     }
                     it.x = (byte)x;
@@ -321,6 +344,14 @@ namespace ZombieCityCleaner.Player
                 Mochila.Add(it);
             }
             if (p.pneu != SemPneu) PneuNasMaos.Value = (byte)Mathf.Clamp(p.pneu, 0, 100);
+            if (melhorPneu >= 0)
+            {
+                if (PneuNasMaos.Value == SemPneu) PneuNasMaos.Value = (byte)melhorPneu;
+                else pneusDeSobra.Add(melhorPneu);
+            }
+            foreach (int estado in pneusDeSobra)
+                ItensNoMundo.Instancia?.Criar(Item.Pneu, PontoAosPes(++caidos, onde), transform.eulerAngles.y + caidos * 70f, estado);
+            if (melhorPneu >= 0) Debug.Log($"[Save] Pneus da mochila (um save de antes de 05/12/2026): 1 nas mãos, {pneusDeSobra.Count} no chão.");
             Dinheiro.Value = Mathf.Max(0, Dinheiro.Value + p.dinheiro);
             var vida = GetComponent<VidaJogador>();
             if (vida != null)

@@ -395,7 +395,7 @@ namespace ZombieCityCleaner.UI
             var quem = QuemJogou(m);
             if (quem.Count == 0) return "";
             var nomes = new System.Collections.Generic.List<string>();
-            foreach (var p in Personagens())
+            foreach (var p in TodosOsPersonagens())   // (10/12/2026: os nomes de todos, de qualquer modo)
                 if (quem.Contains(unchecked((long)p.Chave)) && !string.IsNullOrEmpty(p.nome) && !nomes.Contains(p.nome)) nomes.Add(p.nome);
             if (nomes.Count == 0) return "";
             if (nomes.Count > 3) return string.Join(", ", nomes.GetRange(0, 3)) + $" e mais {nomes.Count - 3}";
@@ -437,8 +437,11 @@ namespace ZombieCityCleaner.UI
             if (novo)
             {
                 GUI.Label(R(cx, y + 100, cw, 24), "Você cria a aparência ao entrar.", _eInfo);
-                GUI.Label(R(cx, y + 124, cw, 22), doMundo != null ? "Ele entra no mundo escolhido, que continua de onde parou."
-                    : "Num mundo novo, ele começa pelo Dia 0.", _eInfoApagado);
+                // (10/12/2026, o Docs/32) no Novo jogo do Lakewood, conforme o modo e o Dia 0
+                string ondeComeca = !NoLakewood ? "Num mundo novo, ele começa pelo Dia 0."
+                    : _jogoNovo == ModoDeJogo.Sobrevivencia ? "Um personagem da sobrevivência: começa no mapa."
+                    : World.MundoDeLakewood.ComecarPeloDiaZero ? "Um personagem da campanha: começa pelo Dia 0." : "Um personagem da campanha: começa no bunker.";
+                GUI.Label(R(cx, y + 124, cw, 22), doMundo != null ? "Ele entra no mundo escolhido, que continua de onde parou." : ondeComeca, _eInfoApagado);
                 return;
             }
             GUI.Label(R(cx, y + 100, cw, 24), p.Resumo(), _eInfo);

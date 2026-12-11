@@ -350,5 +350,37 @@ namespace ZombieCityCleaner.Loot
         }
 
         public override void Usar(ArmaJogador quem) => mundo.PedirPegar(id, quem.Inventario);
+
+        // ------------------------------------------------------------------ a lista do E (04/12/2026, a etapa 2 do Docs/28)
+
+        /// <summary>O id da opção de pegar (a linha do porquê de não caber é -1: não faz nada).</summary>
+        public const int Pegar = 0;
+
+        // o texto da opção, refeito só quando a dica muda (com a mochila, as balas, ou o objeto reusado por outro item)
+        string _dica, _texto;
+        bool _cabe;
+
+        /// <summary>
+        /// Uma linha: "Pegar a lata de comida" ("Vestir", "Trocar a sua mochila...", "Carregar o pneu..."), ou o porquê de não
+        /// caber ("Sem espaço na mochila para..."), que não faz nada. Antes, o E no porquê pedia ao anfitrião do mesmo jeito.
+        /// </summary>
+        public override void Opcoes(ArmaJogador quem, List<OpcaoDoE> lista)
+        {
+            string d = Dica(quem);
+            if (d == null) return;
+            if (d != _dica)
+            {
+                _dica = d;
+                // (a dica de pegar começa com a tecla; sem ela, é o porquê)
+                _cabe = d.StartsWith("[E]", StringComparison.Ordinal);
+                _texto = _cabe ? d.Substring(3).TrimStart() : d;
+            }
+            lista.Add(new OpcaoDoE { texto = _texto, pronto = !_cabe, dono = this, id = _cabe ? Pegar : -1 });
+        }
+
+        public override void UsarOpcao(ArmaJogador quem, int opcao)
+        {
+            if (opcao == Pegar && mundo.Do(id) != Item.Nada) Usar(quem);
+        }
     }
 }

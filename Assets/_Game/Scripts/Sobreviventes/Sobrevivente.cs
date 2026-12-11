@@ -15,7 +15,9 @@ namespace ZombieCityCleaner.Sobreviventes
     /// quebrado na estrada (a etapa 4: o mecânico, ajoelhado na roda, e o vigia, de rifle) e o militar da base
     /// (03/11/2026, <see cref="BasesMilitaresDoMundo"/>).
     /// </summary>
-    public enum PapelDoSobrevivente : byte { Lider, Busca, Guarda, Comerciante, Morador, Mecanico, Vigia, Militar }
+    public enum PapelDoSobrevivente : byte { Lider, Busca, Guarda, Comerciante, Morador, Mecanico, Vigia, Militar,
+        // (10/12/2026, a Parte B do Docs/32) o morador de um acampamento da mata e o recrutado do refúgio
+        Acampado, Recrutado }
 
     /// <summary>O que vai pela rede de cada sobrevivente: a semente (as roupas), a arma, o tipo de roupa, o grupo e o papel.</summary>
     public struct IdentidadeDoSobrevivente : INetworkSerializeByMemcpy, IEquatable<IdentidadeDoSobrevivente>
@@ -107,6 +109,7 @@ namespace ZombieCityCleaner.Sobreviventes
             _morto.OnValueChanged += AoMudarMorto;
             _luz.OnValueChanged += AoMudarLuz;
             _ajoelhado.OnValueChanged += AoMudarAjoelhado;
+            _atividade.OnValueChanged += AoMudarAtividade;   // (10/12/2026, a Parte B: a pose da mata e do refúgio, Sobrevivente.Atividade.cs)
             // o agente só no anfitrião, e só com NavMesh embaixo (o do acampamento pode nascer antes da área ficar pronta)
             if (agente != null) agente.enabled = false;
             if (IsServer) LigarOAgente();
@@ -118,6 +121,10 @@ namespace ZombieCityCleaner.Sobreviventes
             // os dois do carro quebrado: E fala com eles (e dá o pneu)
             if (DaEstrada && GetComponent<CarroQuebradoNaMira>() == null)
                 gameObject.AddComponent<CarroQuebradoNaMira>().sobrevivente = this;
+            // (10/12/2026, a Parte B) quem mora num acampamento da mata: E conversa (ConversaDaMata.cs)
+            if (Identidade.Value.papel == PapelDoSobrevivente.Acampado && GetComponent<DiaZero.ConversaComNpc>() == null) DiaZero.ConversaComNpc.Por(gameObject, new ConversaDaMata(this));
+            // (10/12/2026, a Parte B: M8) o recrutado do refúgio: E conversa (ConversaDoRecrutado.cs)
+            if (Identidade.Value.papel == PapelDoSobrevivente.Recrutado && GetComponent<DiaZero.ConversaComNpc>() == null) DiaZero.ConversaComNpc.Por(gameObject, new ConversaDoRecrutado(this));
             AoMudarLuz(false, _luz.Value);
             if (_morto.Value) Cair(true);
             if (IsServer) AoNascerNoServidor();
@@ -130,6 +137,7 @@ namespace ZombieCityCleaner.Sobreviventes
             _morto.OnValueChanged -= AoMudarMorto;
             _luz.OnValueChanged -= AoMudarLuz;
             _ajoelhado.OnValueChanged -= AoMudarAjoelhado;
+            _atividade.OnValueChanged -= AoMudarAtividade;   // (10/12/2026, a Parte B)
             ZombieManager.OutrosAlvos.Remove(this);
             if (IsServer) AoSumirNoServidor();
         }
@@ -165,7 +173,8 @@ namespace ZombieCityCleaner.Sobreviventes
             if (corpo.controladores != null && (int)id.arma < corpo.controladores.Length && corpo.animador != null && !_caido)
             {
                 var daArma = Itens.EhBranca(id.branca) ? ControladorDoItem(id.branca) : corpo.controladores[(int)id.arma];
-                corpo.animador.runtimeAnimatorController = DaEstrada ? ControladorAjoelhado(daArma) : daArma;
+                _controladorDaArma = daArma;   // (10/12/2026, a Parte B: a pose parada troca um slot dele, Sobrevivente.Atividade.cs)
+                corpo.animador.runtimeAnimatorController = DaEstrada ? ControladorAjoelhado(daArma) : ControladorDaAtividade(daArma, Atividade);
             }
         }
 
@@ -195,7 +204,7 @@ namespace ZombieCityCleaner.Sobreviventes
             if (corpo == null || corpo.naMao == null) return;
             int m = Itens.MaoDe(ItemDaArma);
             for (int i = 0; i < corpo.naMao.Length; i++)
-                if (corpo.naMao[i] != null) corpo.naMao[i].SetActive(i == m && !_morto.Value && !_ajoelhado.Value);
+                if (corpo.naMao[i] != null) corpo.naMao[i].SetActive(i == m && !_morto.Value && !_ajoelhado.Value && Atividade == AtividadeDoNpc.Nada);
         }
 
         // ------------------------------------------------------------------ em todas as máquinas: a animação
@@ -243,6 +252,7 @@ namespace ZombieCityCleaner.Sobreviventes
             PoseNoAnimador();   // (18/11/2026) agachado atrás da proteção baixa (Sobrevivente.Pose.cs)
             Ajoelhar();
             PoseNoBanco();   // (28/11/2026) sentado no carro (Sobrevivente.Banco.cs)
+            AtividadeNoAnimador();   // (10/12/2026, a Parte B)
             if (!IsServer) return;
             if (agente != null && !agente.enabled && Time.time >= _proximoLigar)
             {

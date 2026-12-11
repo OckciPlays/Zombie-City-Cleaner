@@ -23,7 +23,7 @@ namespace ZombieCityCleaner.Combat
             var inventario = quem.Inventario;
             if (inventario == null) return null;
             var naVaga = parede.Vaga(indice);
-            var naMao = inventario.NaMao;
+            var naMao = inventario.NaMaoParaUsar;   // (com o pneu nas mãos, a arma está guardada: 05/12/2026, Docs/29)
             if (naVaga == null)
                 return Itens.EhArma(naMao) && Itens.Arma(naMao) == dono ? $"[E] Guardar {Itens.NomeComArtigo(naMao)}" : null;
             return inventario.DicaDePegar(Itens.DaArma(naVaga.Value));

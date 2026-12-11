@@ -15,11 +15,11 @@ namespace ZombieCityCleaner.Music
     /// vento. A sombra (só a tensão, baixinho, no silêncio; 04/11/2026) não cala o ambiente: conta como a música da
     /// exploração.</item>
     /// <item>Depois de uma rajada do vento da trilha passar (os tempos vêm do Ferramentas/trilha, no trilha.json), às vezes
-    /// um galho estala no mato (fora). Até 20/11/2026 a rajada batia a janela, a porta, a placa de metal e a lata, sons
+    /// um galho estalava no mato (fora; saiu em 08/12/2026, a pedido). Até 20/11/2026 a rajada batia a janela, a porta, a placa de metal e a lata, sons
     /// feitos em código que saíram a pedido ("vamos deixar só os novos").</item>
     /// <item>Os uivos e as placas de metal estão nas notas do ré menor da trilha. Desde 19/11/2026 (a pedido: "quero descartar
     /// o som dos cachorros", que não existem no jogo), os cachorros saíram: de dia, os pássaros (os pardais e os da floresta);
-    /// à noite, a coruja, os lobos bem longe e um galho estalando no mato. Os sons novos ficam em Resources/Ambiente (dos
+    /// à noite, a coruja e os lobos bem longe (o galho estalando no mato saiu em 08/12/2026: irritava). Os sons novos ficam em Resources/Ambiente (dos
     /// pacotes grátis Animal Sound Effect Pack Lite, Rain Forest SFX, Nature - Essentials e Sparrow Sounds), e quantos
     /// sons tocam continua igual: só mudou o quê.</item>
     /// <item>Cada som vem de um lugar em volta de quem escuta (a janela, numa fachada de verdade, achada por um raio; os
@@ -39,7 +39,7 @@ namespace ZombieCityCleaner.Music
         public Vector2 ambienteNoSilencio = new Vector2(9f, 20f);
         [Tooltip("Com a música da exploração, um a cada tantos segundos.")]
         public Vector2 ambienteNaMusica = new Vector2(25f, 50f);
-        [Tooltip("A chance de uma rajada do vento estalar um galho no mato (fora).")]
+        [Tooltip("Sem uso desde 08/12/2026 (o galho estalando saiu): era a chance de uma rajada do vento estalar um galho no mato.")]
         [Range(0f, 1f)] public float chanceNaRajada = 0.25f;
         [Tooltip("Com a música da exploração tocando, o ambiente fica a este tanto do volume.")]
         [Range(0f, 1f)] public float ambienteComMusica = 0.65f;
@@ -152,13 +152,10 @@ namespace ZombieCityCleaner.Music
                 return;
             }
             bool quieto = PerigoDeVerdade || MomentoTocando(agora);   // na sombra, o ambiente continua (04/11/2026)
-            // as rajadas: o que o vento mexe bate logo depois de ela passar
+            // as rajadas: o que o vento mexia batia logo depois de ela passar. O galho estalando saiu (08/12/2026, a pedido: "esse
+            // som ta irritando"; um deles parecia um saco de salgadinho abrindo); hoje a rajada não bate nada
             for (int i = _rajadas.Count - 1; i >= 0; i--)
-            {
-                if (agora < _rajadas[i]) continue;
-                _rajadas.RemoveAt(i);
-                if (!quieto && _dentro < 0.5f && Random.value < chanceNaRajada) TocarEvento("galho", agora + Random.Range(0.2f, 1.0f), "rajada");
-            }
+                if (agora >= _rajadas[i]) _rajadas.RemoveAt(i);
             if (quieto)
             {
                 if (_proximoEvento < agora + 6) _proximoEvento = agora + 6;   // depois do perigo, um respiro antes
@@ -249,7 +246,7 @@ namespace ZombieCityCleaner.Music
         }
 
         /// <summary>Os tipos de som do ambiente que o F1 toca um a um.</summary>
-        public static readonly string[] TiposDoAmbiente = { "passaros", "corvos", "coruja", "uivo", "galho" };
+        public static readonly string[] TiposDoAmbiente = { "passaros", "corvos", "coruja", "uivo" };
 
         /// <summary>Pelo F1: um som de ambiente do tipo pedido, agora, no lugar onde ele tocaria.</summary>
         public void AmbienteDoTipo(string tipo)
@@ -278,8 +275,9 @@ namespace ZombieCityCleaner.Music
             {
                 // (20/11/2026: só os gravados. A cidade rangendo (a janela, a porta, a placa, a madeira) e os corvos eram feitos
                 // em código e saíram; dentro, os bichos de fora chegam abafados)
-                string t = dia ? Pesar(("passaros", _dentro > 0.5f ? 0.7f : 0.55f), ("corvos", _dentro > 0.5f ? 0.3f : 0.25f), ("galho", _dentro > 0.5f ? 0f : 0.2f))
-                               : Pesar(("coruja", 0.4f), ("uivo", 0.3f), ("galho", _dentro > 0.5f ? 0f : 0.3f));
+                // (08/12/2026: sem o galho estalando, a pedido; o peso dele ficou com os outros)
+                string t = dia ? Pesar(("passaros", 0.7f), ("corvos", 0.3f))
+                               : Pesar(("coruja", 0.55f), ("uivo", 0.45f));
                 if (t != _ultimoTipo) return t;
             }
             return dia ? "passaros" : "coruja";

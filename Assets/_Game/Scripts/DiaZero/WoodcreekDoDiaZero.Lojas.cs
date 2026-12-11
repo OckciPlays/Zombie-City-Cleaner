@@ -61,34 +61,72 @@ namespace ZombieCityCleaner.DiaZero
         void SortearAsLojas(ChaoDeLakewood chao)
         {
             _abertas.Clear();
+            SortearOsTipos(chao, _abertas);
+            foreach (var l in chao.Lotes)
+                if (l.Plano != null && l.Plano.Uso == UsoDoLote.Loja && l.Plano.Loja != null && _abertas.TryGetValue(l.Indice, out var aberta))
+                    DarONome(l.Plano.Loja, aberta, l.Lote.semente);
+        }
+
+        /// <summary>
+        /// O tipo de cada loja do chão no Dia 0 (pelo índice do lote; os lotes em ordem: o mesmo em todas as máquinas). Também
+        /// depois dos 5 anos (LakewoodNaCena: o caiaque destruído na loja que era a de pesca).
+        /// </summary>
+        public static void SortearOsTipos(ChaoDeLakewood chao, Dictionary<int, LojaDoDia> saida)
+        {
             int comuns = 0;
+            // (02/12/2026) só as da cidade da casa da família: o chão do mapa tem também a cidade de Lakewood (as ~690 lojas
+            // comuns dela viravam lojas do Dia 0, com os atendentes: 730 NPCs na rua), e a quarentena não deixa sair da vila
+            string cidade = CidadeDaFamilia(chao);
             foreach (var l in chao.Lotes)
             {
                 var plano = l.Plano;
                 if (plano == null) continue;
+                if (cidade != null && l.Lote.cidade != cidade) continue;
                 switch (plano.Uso)
                 {
-                    case UsoDoLote.Posto: _abertas[l.Indice] = LojaDoDia.Posto; break;
-                    case UsoDoLote.LojaDeArmas: _abertas[l.Indice] = LojaDoDia.Armas; break;
+                    case UsoDoLote.Posto: saida[l.Indice] = LojaDoDia.Posto; break;
+                    case UsoDoLote.LojaDeArmas: saida[l.Indice] = LojaDoDia.Armas; break;
                     case UsoDoLote.Loja when plano.Loja != null:
                         switch (plano.Loja.tipo)
                         {
-                            case TipoDeLoja.Mercado: _abertas[l.Indice] = LojaDoDia.Mercado; break;
-                            case TipoDeLoja.Farmacia: _abertas[l.Indice] = LojaDoDia.Farmacia; break;
-                            case TipoDeLoja.Armas: _abertas[l.Indice] = LojaDoDia.Armas; break;
+                            case TipoDeLoja.Mercado: saida[l.Indice] = LojaDoDia.Mercado; break;
+                            case TipoDeLoja.Farmacia: saida[l.Indice] = LojaDoDia.Farmacia; break;
+                            case TipoDeLoja.Armas: saida[l.Indice] = LojaDoDia.Armas; break;
                             case TipoDeLoja.VinteQuatroHoras:
-                            case TipoDeLoja.Conveniencia: _abertas[l.Indice] = LojaDoDia.Posto; break;
-                            default:
-                                if (comuns == 0) _abertas[l.Indice] = LojaDoDia.Roupas;
-                                else if (comuns == 1) _abertas[l.Indice] = LojaDoDia.Ferragens;
-                                comuns++;
-                                break;
+                            case TipoDeLoja.Conveniencia: saida[l.Indice] = LojaDoDia.Posto; break;
+                            default: saida[l.Indice] = TipoDaComum(comuns++); break;
                         }
-                        if (_abertas.TryGetValue(l.Indice, out var aberta)) DarONome(plano.Loja, aberta, l.Lote.semente);
                         break;
                 }
             }
         }
+
+        // a cidade do lote de casa mais perto da casa da família (a Woodcreek); null sem casa
+        static string CidadeDaFamilia(ChaoDeLakewood chao)
+        {
+            string cidade = null;
+            float melhor = float.MaxValue;
+            foreach (var l in chao.Lotes)
+            {
+                if (l.Plano == null || l.Plano.Uso != UsoDoLote.Casa) continue;
+                float d = (l.Lote.meio - CasaDaFamilia).sqrMagnitude;
+                if (d >= melhor) continue;
+                melhor = d;
+                cidade = l.Lote.cidade;
+            }
+            return string.IsNullOrEmpty(cidade) ? null : cidade;
+        }
+
+        // as lojas comuns, na ordem (02/12/2026, o Pedro: "hoje existem bastante lojas que não tem nada lá dentro"): as que
+        // vendem primeiro, depois as de vitrine; sobrando loja, as de ambiente de novo
+        static readonly LojaDoDia[] Comuns =
+        {
+            LojaDoDia.Roupas, LojaDoDia.Ferragens, LojaDoDia.Pesca, LojaDoDia.Lanchonete, LojaDoDia.Camping, LojaDoDia.Eletronicos,
+            LojaDoDia.Moveis, LojaDoDia.Brinquedos,
+        };
+        static readonly LojaDoDia[] ComunsDeNovo = { LojaDoDia.Lanchonete, LojaDoDia.Moveis, LojaDoDia.Brinquedos, LojaDoDia.Eletronicos, LojaDoDia.Camping };
+
+        static LojaDoDia TipoDaComum(int n) => n < Comuns.Length ? Comuns[n] : ComunsDeNovo[(n - Comuns.Length) % ComunsDeNovo.Length];
 
         // (24/11/2026, o Pedro: "sem nome na sua fachada") o nome da loja na planta, antes de a obra ser montada: com ele, o
         // kit deixa a placa lisa (sem as letras de bloco) e o AbrirALoja escreve o letreiro de verdade por cima. Só nas que vêm
@@ -137,16 +175,29 @@ namespace ZombieCityCleaner.DiaZero
                             novos.Add(p.espelhar ? Rect.MinMaxRect(-r.Value.xMax, r.Value.yMin, -r.Value.xMin, r.Value.yMax) : r.Value);
                         }
                     }
-                    // as gôndolas do meio do salão (na planta; espelhadas para o desenho, como os pontos da obra)
-                    var doMeio = GondolasDoMeio(p, naPlanta, balcoes, tipo == LojaDoDia.Roupas);
-                    naPlanta.AddRange(doMeio);
                     var desenhar = new List<PontoDeMovel>(c.Moveis);
+                    // (02/12/2026, a etapa 1 do Docs/27) o showroom e a lanchonete, sem as prateleiras do salão; a lanchonete
+                    // com a geladeira das bebidas e a vitrine dos lanches perto do caixa (WoodcreekDoDiaZero.Vitrines.cs)
+                    if (SemPrateleiras(tipo))
+                    {
+                        naPlanta.RemoveAll(pm => pm.comodo == "salao" && pm.andar == 0);
+                        desenhar.RemoveAll(pm => pm.comodo == "salao" && pm.andar == 0);
+                    }
+                    // as gôndolas do meio do salão (na planta; espelhadas para o desenho, como os pontos da obra); o meio livre
+                    // para a vitrine (o caiaque, a barraca, as TVs; nas roupas, a mesa das mochilas)
+                    var doMeio = SemPrateleiras(tipo) ? new List<PontoDeMovel>() : GondolasDoMeio(p, naPlanta, balcoes, MeioReservado(tipo));
+                    if (tipo == LojaDoDia.Lanchonete) doMeio.AddRange(BalcaoDaLanchonete(p, balcoes));
+                    naPlanta.AddRange(doMeio);
                     foreach (var g in doMeio) desenhar.Add(p.espelhar ? g.Espelhado() : g);
                     Prateleiras(go, PrateleirasDoDia.Desenhar(desenhar, novos, PlantaDeLoja.Piso, p.semente + 31));
                     loja.Montar(this, tipo, p, naPlanta, Matrix4x4.identity, p.espelhar, new Bounds(new Vector3(0f, 2f, 0f), new Vector3(p.W, 4f, p.D)), balcoes);
                     // o nome na placa da fachada (24/11/2026, o Pedro: "sem nome na sua fachada"; a planta ganhou o nome no
                     // SortearAsLojas, antes da obra: a placa dela ficou lisa, sem as letras de bloco)
                     if (_comPlaca.Contains(p)) Placa(go.transform, p);
+                    // as vitrines das lojas novas (02/12/2026: WoodcreekDoDiaZero.Vitrines.cs)
+                    Vitrines(go, loja, tipo, p, naPlanta, balcoes);
+                    // os clientes (02/12/2026, a etapa 2: ClientesDasLojas.cs), só no Dia 0 (na noite do colapso, ninguém compra)
+                    if (!_naFuga) ClientesDasLojas.Por(this, loja, lote.Lote.semente);
                     break;
                 }
                 case UsoDoLote.Posto:
@@ -166,6 +217,7 @@ namespace ZombieCityCleaner.DiaZero
                     Prateleiras(go, PrateleirasDoDia.Desenhar(c.Moveis, null, 0f, planta.semente + 31));
                     var area = new Bounds(paraOPosto.MultiplyPoint3x4(new Vector3(0f, 2f, 0f)), new Vector3(planta.W, 4f, planta.D));
                     loja.Montar(this, LojaDoDia.Posto, planta, naPlanta, paraOPosto, planta.espelhar, area);
+                    if (!_naFuga) ClientesDasLojas.Por(this, loja, lote.Lote.semente);   // (02/12/2026)
                     break;
                 }
                 case UsoDoLote.LojaDeArmas:
@@ -198,6 +250,12 @@ namespace ZombieCityCleaner.DiaZero
                 LojaDoDia.Ferragens => new[] { "FERRAGENS E AUTOPEÇAS", "FERRAGENS DO HANK" },
                 LojaDoDia.Roupas => new[] { "ROUPAS & CIA", "LOJA DA ANN" },
                 LojaDoDia.Armas => new[] { "ARMAS E MUNIÇÃO" },
+                LojaDoDia.Pesca => new[] { "PESCA DO LAGO", "CASA DO PESCADOR" },
+                LojaDoDia.Moveis => new[] { "MÓVEIS WOODCREEK", "CASA & MÓVEIS" },
+                LojaDoDia.Camping => new[] { "CAMPING & TRILHA", "CAMPING PINE" },
+                LojaDoDia.Eletronicos => new[] { "RÁDIO & TV", "ELETRÔNICOS DO JOE" },
+                LojaDoDia.Lanchonete => new[] { "LANCHES DA MARY", "LANCHONETE DO LAGO" },
+                LojaDoDia.Brinquedos => new[] { "MUNDO DOS BRINQUEDOS", "BRINQUEDOS & CIA" },
                 _ => new[] { "CONVENIÊNCIA 24H" },
             };
             return nomes[(int)((uint)semente % (uint)nomes.Length)];
@@ -247,7 +305,7 @@ namespace ZombieCityCleaner.DiaZero
         /// ficava vazio): colunas de gôndolas ao comprido do salão (da frente para o fundo), a 2,3 m uma da outra, com o
         /// corredor da porta livre, longe dos móveis das paredes e dos caixas, na planta.
         /// </summary>
-        static List<PontoDeMovel> GondolasDoMeio(PlantaDeLoja p, List<PontoDeMovel> pontos, List<Rect> balcoes, bool mesaDasMochilas)
+        static List<PontoDeMovel> GondolasDoMeio(PlantaDeLoja p, List<PontoDeMovel> pontos, List<Rect> balcoes, Vector2 meioReservado)
         {
             var lista = new List<PontoDeMovel>();
             var s = p.Salao;
@@ -267,7 +325,9 @@ namespace ZombieCityCleaner.DiaZero
             float xp = porta != null ? porta.pos : 0f;
             ocupado.Add(Rect.MinMaxRect(xp - 1.4f, s.z0 - 1f, xp + 1.4f, s.z0 + 4f));
             // na loja de roupas, o meio do salão fica para a mesa das mochilas (a LojaDoDiaZero.Mochilas procura ali)
-            if (mesaDasMochilas) ocupado.Add(Rect.MinMaxRect(s.Cx - 2.4f, s.Cz - 1.6f, s.Cx + 2.4f, s.Cz + 1.6f));
+            // (02/12/2026) e, nas lojas novas, para a vitrine do meio (o caiaque, a barraca, as TVs: MeioReservado)
+            if (meioReservado != Vector2.zero)
+                ocupado.Add(Rect.MinMaxRect(s.Cx - meioReservado.x, s.Cz - meioReservado.y, s.Cx + meioReservado.x, s.Cz + meioReservado.y));
             const float Largura = 0.9f, Comprida = 2.7f, Entre = 2.3f, Vao = 1.3f;
             float x0 = s.x0 + 1.7f, x1 = s.x1 - 1.7f, z0 = s.z0 + 3.2f, z1 = s.z1 - 1.7f;
             if (x1 - x0 < Largura || z1 - z0 < 1.8f) return lista;

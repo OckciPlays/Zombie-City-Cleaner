@@ -1,4 +1,5 @@
-﻿using UnityEngine;
+﻿using System.Collections.Generic;
+using UnityEngine;
 using ZombieCityCleaner.Mundo;
 using ZombieCityCleaner.Player;
 
@@ -21,9 +22,35 @@ namespace ZombieCityCleaner.World
 
         public Vector3 Meio => transform.position + transform.up * 0.06f;
 
-        public override string Dica(ArmaJogador quem) =>
-            PaineisDoMundo.Desmontado(indice) ? null
-            : $"Segure [E]: desmontar {PaineisDeSucata.NomeComArtigo(modelo)} (vira sucata · faz barulho)";
+        // ------------------------------------------------------------------ a lista do E (04/12/2026, a etapa 2 do Docs/28)
+        // A linha de antes ("Segure [E]: desmontar o painel (vira sucata · faz barulho)") não tinha a tecla no jeito de
+        // sempre: virou a opção "Segure E - Desmontar o painel (vira sucata e faz barulho)", com a barra do segurar.
+
+        // o texto da opção (feito uma vez por modelo)
+        string _texto;
+        int _textoDoModelo = -1;
+
+        string Texto
+        {
+            get
+            {
+                if (_texto == null || _textoDoModelo != modelo)
+                {
+                    _textoDoModelo = modelo;
+                    _texto = $"Desmontar {PaineisDeSucata.NomeComArtigo(modelo)} (vira sucata e faz barulho)";
+                }
+                return _texto;
+            }
+        }
+
+        public override string Dica(ArmaJogador quem) => PaineisDoMundo.Desmontado(indice) ? null : "[Segure E] " + Texto;
+
+        /// <summary>Uma opção só, de segurar (o toque não faz nada); no fim, o <see cref="Segurado"/> de sempre.</summary>
+        public override void Opcoes(ArmaJogador quem, List<OpcaoDoE> lista)
+        {
+            if (PaineisDoMundo.Desmontado(indice)) return;
+            lista.Add(new OpcaoDoE { texto = Texto, segurar = MundoDaPartida.SegundosDoPainel, dono = this, id = 0 });
+        }
 
         public override void Usar(ArmaJogador quem) { }
 

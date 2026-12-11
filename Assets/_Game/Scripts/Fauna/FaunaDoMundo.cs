@@ -482,7 +482,7 @@ namespace ZombieCityCleaner.Fauna
             if (!_servidor || quem == null || id >= MaxBichos) return;
             var b = _porId[id];
             if (b == null || b.Geracao != geracao || !b.Morto || b.Carneado) return;
-            if (quem.NaMao != Item.Faca || Vector3.Distance(quem.transform.position, b.transform.position) > 3f + b.Dados.comprimento * b.Escala) return;
+            if (quem.NaMao != Item.Faca || (quem.Inventario != null && quem.Inventario.CarregandoPneu) || Vector3.Distance(quem.transform.position, b.transform.position) > 3f + b.Dados.comprimento * b.Escala) return;
             Especies.Carcaca(b.Especie, b.Variante, out int carne, out int couro, out int gordura);
             // a matilha comeu: sobra menos carne e gordura (o couro rasgado, abaixo da metade)
             if (b.Restante < 0.999f)

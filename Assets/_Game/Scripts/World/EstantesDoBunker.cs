@@ -179,6 +179,11 @@ namespace ZombieCityCleaner.World
         /// <summary>Onde fica cada estante do armazém (o pé dela, no mundo: em cada máquina, quando ela é posta).</summary>
         public static readonly Dictionary<int, Transform> LugarDoArmazem = new Dictionary<int, Transform>();
 
+        // (10/12/2026, a Parte B do Docs/32) os depósitos do refúgio: a estante 63000 + o vao da construção (ConstrucoesNoMundo.Refugio.cs)
+        public static bool EhDoDeposito(int estante) => estante >= Loot.ConstrucoesNoMundo.BaseDosDepositos && estante < Loot.ConstrucoesNoMundo.BaseDosDepositos + 1000;
+        const string Deposito = "DepositoDoRefugio";
+        static readonly Forma FormaDoDeposito = new Forma { nome = "depósito do refúgio", artigo = "o", colunas = 10, linhas = 8, alturas = new[] { 0f }, largura = 2.0f, fundo = 0.6f, vao = 1.6f };
+
         /// <summary>
         /// As células que o item ocupa na estante: as da mochila e, para as mochilas compradas no Dia 0 (que vão para a caçamba e
         /// para o armazém, vazias; 25/11/2026), deitadas: a pequena 2 × 2, a média 3 × 2 e a grande 4 × 2 (2 linhas, para
@@ -231,6 +236,7 @@ namespace ZombieCityCleaner.World
         /// <summary>O modelo da estante (o móvel do bunker; null se o índice não é de uma estante).</summary>
         public static string ModeloDa(int estante)
         {
+            if (EhDoDeposito(estante)) return Deposito;   // (o depósito do refúgio, 10/12/2026: mesmo antes de a construção voltar do save)
             if (EhDoCaiaque(estante)) return Compartimento;   // (mesmo antes de o caiaque nascer: o save dele carrega)
             if (EhDaCacamba(estante)) return Cacamba;
             if (EhDoArmazem(estante)) return Armazem;
@@ -238,7 +244,7 @@ namespace ZombieCityCleaner.World
             return estante >= 0 && estante < todos.Length && EhEstante(todos[estante].modelo) ? todos[estante].modelo : null;
         }
 
-        public static Forma FormaDa(int estante) => EhDoCaiaque(estante) ? FormaDoCompartimento : EhDaCacamba(estante) ? FormaDaCacamba
+        public static Forma FormaDa(int estante) => EhDoDeposito(estante) ? FormaDoDeposito : EhDoCaiaque(estante) ? FormaDoCompartimento : EhDaCacamba(estante) ? FormaDaCacamba
             : EhDoArmazem(estante) ? FormaDoArmazem : FormaDe(ModeloDa(estante));
 
         NetworkList<ItemNaEstante> _itens;
@@ -725,6 +731,7 @@ namespace ZombieCityCleaner.World
         /// <summary>O ponto está perto da estante (a do bunker, no chão do andar dela).</summary>
         public static bool Perto(int estante, Vector3 ponto, float distancia)
         {
+            if (EhDoDeposito(estante)) return Loot.ConstrucoesNoMundo.DepositoPerto(estante, ponto, distancia);   // (10/12/2026, a Parte B)
             if (EhDoCaiaque(estante))
             {
                 // o compartimento: a escotilha de trás do caiaque (quem está sentado nele também alcança)
@@ -789,6 +796,61 @@ namespace ZombieCityCleaner.World
         public void Mover(int estante, ushort id, int x, int y, bool girado)
         {
             if (IsSpawned && x >= 0 && y >= 0) MoverRpc((ushort)estante, id, (byte)x, (byte)y, girado);
+        }
+
+        // ------------------------------------------------------------------ o pneu das mãos (05/12/2026, Docs/29)
+        // Desde 05/12/2026, todo pneu vai para as mãos, nunca para a mochila (a pedido do Pedro): ele não está na grade, e
+        // a caçamba o guarda pelo E ("Guardar o pneu na caçamba"; o PortaMalasDoCarro). Pegar de volta é o pegar de sempre
+        // (o Receber manda o pneu para as mãos).
+
+        /// <summary>Quantos pneus estão na estante, e o melhor deles (o Id e o estado; 0 e -1, nenhum).</summary>
+        public int PneusNa(int estante, out ushort melhor, out int estado)
+        {
+            int n = 0;
+            melhor = 0;
+            estado = -1;
+            foreach (var o in _itens)
+            {
+                if (o.estante != estante || o.item != Item.Pneu) continue;
+                n++;
+                if (o.qtd > estado)
+                {
+                    estado = o.qtd;
+                    melhor = o.id;
+                }
+            }
+            return n;
+        }
+
+        /// <summary>Ainda cabe um pneu na estante (a caçamba: 4 × 2)?</summary>
+        public bool CabePneu(int estante) => Espaco(estante, Item.Pneu, out _, out _, out _);
+
+        /// <summary>Guarda o pneu das mãos na estante (a caçamba), no primeiro lugar livre.</summary>
+        public void GuardarPneuDasMaos(int estante)
+        {
+            if (IsSpawned && FormaDa(estante) != null) GuardarPneuRpc((ushort)estante);
+        }
+
+        /// <summary>Pega o melhor pneu da estante para as mãos.</summary>
+        public void PegarPneu(int estante)
+        {
+            if (IsSpawned && PneusNa(estante, out ushort id, out _) > 0) Pegar(estante, id, -1, -1, false);
+        }
+
+        [Rpc(SendTo.Server)]
+        void GuardarPneuRpc(ushort estante, RpcParams parametros = default)
+        {
+            if (!Quem(parametros, estante, out var inventario) || !inventario.CarregandoPneu) return;
+            if (!Espaco(estante, Item.Pneu, out int x, out int y, out bool girado))
+            {
+                var f = FormaDa(estante);
+                inventario.AvisarODono($"Não cabe mais um pneu {(f.artigo == "o" ? "no" : "na")} {f.nome}.");
+                return;
+            }
+            if (!inventario.TirarPneuDasMaos(out int estado)) return;
+            _itens.Add(new ItemNaEstante { estante = estante, id = NovoId(), item = Item.Pneu, x = (byte)x, y = (byte)y, girado = girado,
+                                           qtd = (ushort)Mathf.Clamp(estado, 0, 100) });
+            Avisar(parametros, estante, Item.Pneu, 1, true);
         }
 
         const byte Livre = 255;
@@ -1026,6 +1088,8 @@ namespace ZombieCityCleaner.World
                     _itens.RemoveAt(k);
                     Avisar(parametros, estante, it.item, Itens.Quantos(it.item, it.qtd), false);
                 }
+                // (05/12/2026, a revisão do Docs/29) o pneu vai para as mãos: com outro nelas, o porquê
+                else if (it.item == Item.Pneu) inventario.AvisarODono("Você já carrega um pneu nas mãos.");
                 return;
             }
             if (inventario.PorNaGrade(it.item, x, y, girado, it.qtd, it.desgaste, it.cores))
@@ -1033,6 +1097,7 @@ namespace ZombieCityCleaner.World
                 _itens.RemoveAt(k);
                 Avisar(parametros, estante, it.item, Itens.Quantos(it.item, it.qtd), false);
             }
+            else if (it.item == Item.Pneu) inventario.AvisarODono("Você já carrega um pneu nas mãos.");
         }
 
         [Rpc(SendTo.Server)]

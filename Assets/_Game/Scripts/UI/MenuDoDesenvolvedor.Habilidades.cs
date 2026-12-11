@@ -67,6 +67,19 @@ namespace ZombieCityCleaner.UI
             if (GUI.Button(new Rect(x, y, meio, alto * u), "Machado", _botao)) TesteDasHabilidadesRpc(11);
             if (GUI.Button(new Rect(x2, y, meio, alto * u), "Pólvora + metal", _botao)) TesteDasHabilidadesRpc(12);
             y += passo * u;
+            // o machado na madeira (05/12/2026, Docs/30): o próximo golpe prende o machado na árvore ou no tronco (sem o sorteio),
+            // ou crava no tronco de um zumbi vivo
+            if (GUI.Button(new Rect(x, y, meio, alto * u), "Prender o machado", _botao))
+            {
+                Player.ArmaJogador.PrenderNoTeste = true;
+                Player.InventarioJogador.AvisoLocal("O próximo golpe do machado na madeira prende (clique puxa, andar ou G larga, E pega)");
+            }
+            if (GUI.Button(new Rect(x2, y, meio, alto * u), "Cravar no zumbi", _botao))
+            {
+                Player.ArmaJogador.CravarNoZumbiNoTeste = true;
+                Player.InventarioJogador.AvisoLocal("O próximo golpe do machado na barriga de um zumbi vivo crava (ele sai andando com ele)");
+            }
+            y += passo * u;
             // as armas de sucata (09/11/2026): cada uma, 20 de cada munição e 20 de sucata (com a madeira, a fita e a pólvora
             // das receitas)
             if (GUI.Button(new Rect(x, y, meio, alto * u), "Pistola sucata", _botao)) TesteDasHabilidadesRpc(13);
@@ -195,7 +208,8 @@ namespace ZombieCityCleaner.UI
                 void Dar(Loot.Item item, int n)
                 {
                     bool cabe = Loot.Itens.EmPilha(item) ? inv.ReceberEmPilha(item, n) < n : inv.Receber(item);
-                    if (!cabe) Loot.ItensNoMundo.Instancia?.Criar(item, transform.position + transform.forward, transform.eulerAngles.y, n);
+                    // (05/12/2026) só a pilha cai com n; o resto, com o de sempre (o pneu caía com 1% com as mãos ocupadas)
+                    if (!cabe) Loot.ItensNoMundo.Instancia?.Criar(item, transform.position + transform.forward, transform.eulerAngles.y, Loot.Itens.EmPilha(item) ? n : -1);
                 }
                 // a munição: uma caixa com n balas
                 void DarMunicao(Loot.Item item, int n)
@@ -211,7 +225,7 @@ namespace ZombieCityCleaner.UI
                     Dar(Loot.Item.CarneDeOco, 2); Dar(Loot.Item.CarneDeLong, 2); Dar(Loot.Item.CarneDeBrutamonte, 2); Dar(Loot.Item.CarneDeChefe, 2);
                     aviso10 = "A vara e as iscas (minhoca, milho, perca-sol viva, ovas, colher, as carnes): o R troca a isca.";
                 }
-                else if (acao == 11) { Dar(Loot.Item.Machado, 1); aviso10 = "Um machado: 5 golpes no tronco derrubam a árvore."; }
+                else if (acao == 11) { Dar(Loot.Item.Machado, 1); aviso10 = "Um machado: a árvore cai pelo entalhe de abate e outro do lado oposto; a tora sai onde você bate."; }
                 else if (acao == 12)
                 {
                     Dar(Loot.Item.Polvora, 5); Dar(Loot.Item.PecasDeMetal, 6);
@@ -326,7 +340,7 @@ namespace ZombieCityCleaner.UI
                     Dar(Loot.Item.AlarmeLatas, 1); Dar(Loot.Item.AlarmeLatas, 1); Dar(Loot.Item.TapetePregos, 1); Dar(Loot.Item.TapetePregos, 1);
                     Dar(Loot.Item.Estacas, 1); Dar(Loot.Item.CercaFogo, 1); Dar(Loot.Item.CercaFogo, 1);
                     Dar(Loot.Item.TabuasBarricada, 1); Dar(Loot.Item.TabuasBarricada, 1); Dar(Loot.Item.Barricada, 1);
-                    aviso10 = "2 alarmes de latas, 2 tapetes de pregos, as estacas, 2 cercas de fogo, 2 tábuas para barricada e a barricada solta (botão direito: Montar no chão; as tábuas: mire uma porta ou uma janela de casa e segure E).";
+                    aviso10 = "2 alarmes de latas, 2 tapetes de pregos, as estacas, 2 cercas de fogo, 2 tábuas para barricada e a barricada solta (botão direito: Montar no chão; as tábuas: mire uma porta ou uma janela de casa, escolha \"Barricar com as tábuas\" na lista do E e segure E).";
                 }
                 else if (acao == 34)
                 {

@@ -6316,8 +6316,8 @@ MonoBehaviour:
     fundo: 32
     semente: 1213325329
   - cidade: Woodcreek
-    tipo: 2
-    nome: 
+    tipo: 6
+    nome: oficina
     rua: East Shore Highway
     meio: {x: 9999.633, y: 6509.5425}
     giro: 89.42553
@@ -37185,6 +37185,15 @@ MonoBehaviour:
     largura: 27.9
     fundo: 41.7
     semente: 801789127
+  - cidade: West Shore
+    tipo: 6
+    nome: sitio
+    rua: West Shore Highway
+    meio: {x: 1498.491, y: 4854.3247}
+    giro: 49.523403
+    largura: 30
+    fundo: 30
+    semente: 239194676
   partida: {x: 9675.694, y: 6300.1626}
   casaDaPartida:
     tem: 1

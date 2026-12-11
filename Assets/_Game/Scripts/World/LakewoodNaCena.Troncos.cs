@@ -44,18 +44,22 @@ namespace ZombieCityCleaner.World
             Efeitos.Lascas(ponto, normal);
             Efeitos.Som(SomDaMadeira.Golpes, ponto, volume, true, 45f);
             // (18/11/2026) os cavacos que o machado arranca ficam no chão
-            var chao = ChaoNoMundo;
-            if (chao != null) CorteNaMadeira.Cavacos(ponto, normal, (x, z) => chao.Altura(x, z), Random.Range(1, 3));
+            if (TemChao) CorteNaMadeira.Cavacos(ponto, normal, AlturaDoChao, Random.Range(1, 3));   // (06/12/2026: o chão do teste também)
         }
 
-        /// <summary>O golpe do machado num pinheiro em pé (o lado e a altura do corte): as lascas, o som e o tremor da árvore.</summary>
-        public void GolpeNoPinheiro(long chave, int lado, float altura)
+        /// <summary>
+        /// O golpe do machado num pinheiro em pé (o lado em graus, como o atan2(x, z), e a altura do corte): as lascas, o som e
+        /// o tremor da árvore.
+        /// </summary>
+        public void GolpeNoPinheiro(long chave, float graus, float altura)
         {
             if (!ArvoresDoMundo.Planta(chave, out var pl)) return;
             var cam = Camera.main;
             if (cam != null && (cam.transform.position - pl.Posicao).sqrMagnitude > 90f * 90f) return;
-            var dir = Quaternion.Euler(0f, (lado & 3) * 90f, 0f) * Vector3.forward;
-            var ponto = pl.Posicao + Vector3.up * altura + dir * ArvoresDoMundo.RaioDoTronco(pl) * 0.8f;
+            var dir = Player.FioDoMachado.Direcao(graus);
+            float raio = RaioDaCasca(pl, altura, graus * Mathf.Deg2Rad);
+            if (raio <= 0.01f || raio > ArvoresDoMundo.RaioDoTronco(pl) * 1.5f) raio = ArvoresDoMundo.RaioDoTronco(pl) * 0.8f;   // (10/12/2026: a trava)
+            var ponto = pl.Posicao + CentroDaCasca(pl, altura) + Vector3.up * altura + dir * raio;
             GolpeNaMadeira(ponto, dir, 1f);
             var go = PinheiroDaPlanta(pl);
             if (go == null) return;
@@ -99,7 +103,7 @@ namespace ZombieCityCleaner.World
                     go.SetActive(false);
                     _guardados[IndiceDoGuardado(go)].Push(go);
                     b.Arvores.RemoveAt(j);
-                    PorOToco(b, pl);
+                    PorOToco(b, pl, FlorestaDoMundo.Chave(b.Chave.x, b.Chave.y, k));
                     break;
                 }
             }
@@ -138,16 +142,65 @@ namespace ZombieCityCleaner.World
             if (!ArvoresDoMundo.Planta(t.chave, out var pl)) return null;
             int i = IndiceDoPinheiro(pl.Especie);
             if (pinheiros == null || i < 0 || i >= pinheiros.Length || pinheiros[i] == null) return null;
+            // (05/12/2026, Docs/30) o eixo da queda é a dobradiça do corte (no pé, nos saves de antes), e a árvore fica com o pé
+            // no lugar de antes dentro dele
             var eixo = new GameObject("Árvore caída");
-            eixo.transform.position = t.pe;
+            // (no toco: o SoACopa lê o pé de quando ela estava em pé, para o tom; o Comecar põe onde ela está agora)
+            eixo.transform.position = t.PivoNoToco;
             var arvore = Instantiate(pinheiros[i], eixo.transform, false);
             arvore.name = "Copa e tronco";
-            arvore.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.Euler(0f, pl.Giro, 0f));
+            arvore.transform.SetLocalPositionAndRotation(t.PeNaDobra, Quaternion.Euler(0f, pl.Giro, 0f));
             arvore.transform.localScale = Vector3.one * pl.Escala;
             foreach (var c in arvore.GetComponentsInChildren<Collider>()) Destroy(c);
             var d = eixo.AddComponent<ArvoreDeitada>();
+            SoACopa(arvore, d);
             d.Comecar(t, desdeQueCaiu);
             return d;
+        }
+
+        static readonly int PivoDaArvore = Shader.PropertyToID("_PivoDaArvore");
+
+        /// <summary>
+        /// (05/12/2026, Docs/30: a árvore se parte no corte do machado) a árvore que cai fica só com a parte de cima: as malhas
+        /// do LOD0 e do LOD1 vão para a <see cref="ArvoreDeitada"/>, que as corta no começo do tronco (o corte; depois, a cada
+        /// tora que sai), com a tampa de madeira embaixo (World/CorteNoPinheiro.cs); o cartaz de longe (o último LOD, que fica
+        /// sempre em pé) sai também da caída de antes; o tom e o vento ficam os do pé dela (o _PivoDaArvore do
+        /// Shaders/ArvoreRealista.shader: o pivô do objeto anda com a queda). Chamado com a árvore ainda em pé (o eixo sem giro).
+        /// </summary>
+        static void SoACopa(GameObject arvore, ArvoreDeitada d)
+        {
+            var lod = arvore.GetComponent<LODGroup>();
+            if (lod == null) return;
+            var raiz = arvore.transform;
+            float escala = Mathf.Max(0.05f, raiz.localScale.y);
+            var lods = lod.GetLODs();
+            var bloco = new MaterialPropertyBlock();
+            for (int n = 0; n < lods.Length; n++)
+                foreach (var r in lods[n].renderers)
+                {
+                    if (r == null) continue;
+                    if (n >= 2 && lods.Length > 2)
+                    {
+                        r.enabled = false;
+                        continue;
+                    }
+                    // o pé de quando ela estava em pé (o mesmo do toco: o tom não muda)
+                    r.GetPropertyBlock(bloco);
+                    var pivo = r.transform.position;
+                    bloco.SetVector(PivoDaArvore, new Vector4(pivo.x, pivo.y, pivo.z, 1f));
+                    r.SetPropertyBlock(bloco);
+                    var mf = r.GetComponent<MeshFilter>();
+                    var fonte = mf != null ? mf.sharedMesh : null;
+                    if (fonte == null || !fonte.isReadable || fonte.subMeshCount != 1 || r.sharedMaterials.Length != 1) continue;
+                    var pose = raiz.worldToLocalMatrix * r.transform.localToWorldMatrix;
+                    d.Fonte(r, mf, pose.inverse, escala);
+                }
+            if (lods.Length > 2)
+            {
+                System.Array.Resize(ref lods, 2);
+                lod.SetLODs(lods);
+                lod.RecalculateBounds();
+            }
         }
     }
 
@@ -167,46 +220,104 @@ namespace ZombieCityCleaner.World
     public class ArvoreDeitada : MonoBehaviour
     {
         TroncoNoChao _t;
-        Quaternion _alvo;
+        Quaternion _alvo, _alvoNoToco;
         float _comeco;
         bool _bateu, _saindo;
+        // (06/12/2026) já bateu no chão com o pé no toco, e agora escorrega
+        bool _tombou;
         float _saiuEm;
-        int _ladoDeCima;
+        // o lado do tronco que fica para cima (graus, como o atan2(x, z), no espaço do eixo dele)
+        float _grausDeCima;
         CapsuleCollider _colisor;
         NavMeshObstacle _obstaculo;
-        // os entalhes de cada corte (um por divisa entre as toras), com a fundura desenhada
-        readonly List<GameObject> _entalhes = new List<GameObject>();
-        readonly List<float> _funduras = new List<float>();
+        // o entalhe do corte em andamento (05/12/2026: um só, onde o golpe escolheu), com a fundura e o lugar desenhados
+        GameObject _entalhe;
+        float _fundura = -1f, _ondeDesenhou = -1f;
+
+        // (05/12/2026, Docs/30) as malhas do pinheiro que viram a parte que cai: cortadas no começo do tronco (o corte do
+        // machado; depois, a cada tora que sai, mais para a copa)
+        class MalhaQueCai
+        {
+            public Renderer r;
+            public MeshFilter mf;
+            public Mesh fonte, feita;
+            public Material material;
+            public Matrix4x4 inversa;   // (do espaço da árvore para o da malha)
+            public float escala;
+        }
+        readonly List<MalhaQueCai> _fontes = new List<MalhaQueCai>();
+        float _cortadaEm = -1f;
+
+        /// <summary>Uma malha do pinheiro (o LOD0 ou o LOD1) que esta árvore corta no começo do tronco.</summary>
+        public void Fonte(Renderer r, MeshFilter mf, Matrix4x4 inversa, float escala)
+        {
+            _fontes.Add(new MalhaQueCai { r = r, mf = mf, fonte = mf.sharedMesh, material = r.sharedMaterial, inversa = inversa, escala = escala });
+        }
+
+        // as malhas ficam só com o que está acima de 's' m do pé (a tampa de madeira embaixo); em 0, a árvore inteira
+        void Recortar(float s)
+        {
+            if (Mathf.Abs(s - _cortadaEm) < 0.005f) return;
+            _cortadaEm = s;
+            foreach (var f in _fontes)
+            {
+                if (f.r == null || f.mf == null) continue;
+                Mesh nova = null;
+                if (s >= 0.05f)
+                {
+                    float h = f.inversa.MultiplyPoint3x4(new Vector3(0f, s / f.escala, 0f)).y;
+                    nova = CorteNoPinheiro.Cortar(f.fonte, h, true, f.fonte.name + " (a parte que cai)");
+                    if (nova != null) CorteNoPinheiro.SemBalanco(nova, false);   // (deitada, ela não balança como em pé; as pontas tremem)
+                }
+                if (f.feita != null) Destroy(f.feita);
+                f.feita = nova;
+                f.mf.sharedMesh = nova != null ? nova : f.fonte;
+                f.r.sharedMaterials = nova != null ? new[] { f.material, CorteNoPinheiro.Tampa } : new[] { f.material };
+            }
+        }
 
         public void Comecar(TroncoNoChao t, float desdeQueCaiu)
         {
             _t = t;
             _alvo = t.Giro;
+            _alvoNoToco = t.GiroNoToco;
             _comeco = Time.time - Mathf.Max(0f, desdeQueCaiu);
             // quem chegou depois (ou estava longe) já vê deitada
             var cam = Camera.main;
             bool longe = cam != null && (cam.transform.position - t.pe).sqrMagnitude > 150f * 150f;
-            if (desdeQueCaiu > MundoDeLakewood.SegundosCaindo + 0.5f || longe)
+            float tudo = MundoDeLakewood.SegundosCaindo + (t.Escorrega ? MundoDeLakewood.SegundosEscorregando : 0f);
+            if (desdeQueCaiu > tudo + 0.5f || longe)
             {
-                transform.rotation = _alvo;
-                _bateu = true;
+                transform.SetPositionAndRotation(t.Pivo, _alvo);
+                _tombou = _bateu = true;
                 Deitou();
             }
             else
             {
-                transform.rotation = Quaternion.identity;
+                transform.SetPositionAndRotation(t.PivoNoToco, Quaternion.identity);
                 Efeitos.Som(SomDaMadeira.Estalos, t.pe + Vector3.up * 1f, 1f, true, 60f);
             }
             // o lado do tronco que fica para cima (os entalhes das toras: o machado vem de cima)
             var cima = Quaternion.Inverse(_alvo) * Vector3.up;
-            _ladoDeCima = Mathf.RoundToInt(Mathf.Repeat(Mathf.Atan2(cima.x, cima.z) * Mathf.Rad2Deg, 360f) / 90f) & 3;
+            _grausDeCima = Mathf.Repeat(Mathf.Atan2(cima.x, cima.z) * Mathf.Rad2Deg, 360f);
+            Recortar(_t.inicio);
         }
 
-        /// <summary>O estado novo da lista (os cortes feitos e os golpes do corte de agora).</summary>
+        /// <summary>O estado novo da lista (os cortes feitos, o começo do tronco e o corte de agora).</summary>
         public void Atualizar(TroncoNoChao t)
         {
+            bool encurtou = Mathf.Abs(t.inicio - _t.inicio) > 0.001f;
             _t.cortes = t.cortes;
             _t.golpes = t.golpes;
+            _t.inicio = t.inicio;
+            _t.ondeCorta = t.ondeCorta;
+            if (encurtou && !_saindo)
+            {
+                // uma tora saiu: o tronco fica mais curto (do começo), com o colisor e o buraco no NavMesh
+                Recortar(_t.inicio);
+                AcertarOColisor();
+                Efeitos.GolpeNoChao(_t.Ponto(_t.inicio), 0.4f);
+            }
             DesenharOsCortes();
         }
 
@@ -218,7 +329,7 @@ namespace ZombieCityCleaner.World
             _saiuEm = Time.time;
             if (_colisor != null) _colisor.enabled = false;
             if (_obstaculo != null) _obstaculo.enabled = false;
-            Efeitos.GolpeNoChao(_t.Ponto(_t.altura * 0.3f), 0.5f);
+            Efeitos.GolpeNoChao(_t.Ponto(Mathf.Max(_t.inicio, _t.altura * 0.3f)), 0.5f);
         }
 
         void Update()
@@ -226,20 +337,38 @@ namespace ZombieCityCleaner.World
             if (_saindo)
             {
                 float s = Time.time - _saiuEm;
-                transform.position = _t.pe + Vector3.down * (s * s * 1.2f);
+                transform.position = _t.Pivo + Vector3.down * (s * s * 1.2f);
                 if (s > 1.6f) Destroy(gameObject);
                 return;
             }
             if (_bateu) return;
-            float k = Mathf.Clamp01((Time.time - _comeco) / MundoDeLakewood.SegundosCaindo);
-            // devagar no começo e cada vez mais depressa; um quique pequeno depois do tombo
-            transform.rotation = Quaternion.SlerpUnclamped(Quaternion.identity, _alvo, k * k);
-            if (k < 1f) return;
+            float desde = Time.time - _comeco;
+            if (!_tombou)
+            {
+                float k = Mathf.Clamp01(desde / MundoDeLakewood.SegundosCaindo);
+                // devagar no começo e cada vez mais depressa; um quique pequeno depois do tombo
+                transform.rotation = Quaternion.SlerpUnclamped(Quaternion.identity, _alvoNoToco, k * k);
+                if (k < 1f) return;
+                _tombou = true;
+                transform.rotation = _alvoNoToco;
+                Efeitos.Som(SomDaMadeira.Tombo, _t.Ponto(_t.altura * 0.5f), 1f, true, 90f);
+                Efeitos.Som(SomDaMadeira.Estalos, _t.Ponto(_t.altura * 0.7f), 0.8f, true, 70f);   // os galhos quebrando (gravados)
+                for (int i = 1; i <= 4; i++) Efeitos.GolpeNoChao(_t.Ponto(_t.altura * 0.22f * i), Mathf.Lerp(0.6f, 1.1f, i / 4f));
+                if (_t.Escorrega) return;
+                _bateu = true;
+                Deitou();
+                return;
+            }
+            // (06/12/2026, Docs/30: "Escorrega para o chão") o pé escorrega do toco e desce até o chão, e o tronco deita
+            float e = Mathf.Clamp01((desde - MundoDeLakewood.SegundosCaindo) / MundoDeLakewood.SegundosEscorregando);
+            float suave = e * e * (3f - 2f * e);
+            transform.SetPositionAndRotation(Vector3.Lerp(_t.PivoNoToco, _t.Pivo, suave), Quaternion.Slerp(_alvoNoToco, _alvo, suave));
+            if (e < 1f) return;
             _bateu = true;
-            transform.rotation = _alvo;
-            Efeitos.Som(SomDaMadeira.Tombo, _t.Ponto(_t.altura * 0.5f), 1f, true, 90f);
-            Efeitos.Som(SomDaMadeira.Estalos, _t.Ponto(_t.altura * 0.7f), 0.8f, true, 70f);   // os galhos quebrando (gravados)
-            for (int i = 1; i <= 4; i++) Efeitos.GolpeNoChao(_t.Ponto(_t.altura * 0.22f * i), Mathf.Lerp(0.6f, 1.1f, i / 4f));
+            transform.SetPositionAndRotation(_t.Pivo, _alvo);
+            var pe = _t.Ponto(_t.inicio);
+            Efeitos.Som(SomDaMadeira.Tombo, pe, 0.55f, true, 50f);
+            Efeitos.GolpeNoChao(pe, 0.7f);
             Deitou();
         }
 
@@ -248,65 +377,82 @@ namespace ZombieCityCleaner.World
         {
             var go = new GameObject("Tronco");
             go.transform.SetParent(transform, false);
+            go.transform.localPosition = _t.PeNaDobra;   // (05/12/2026: o pé de antes, no espaço da dobradiça; o tronco começa no corte)
             go.layer = 0;
             _colisor = go.AddComponent<CapsuleCollider>();
             _colisor.direction = 1;
-            float comprido = _t.altura * 0.85f;
-            _colisor.height = comprido;
-            _colisor.center = new Vector3(0f, comprido * 0.5f, 0f);
             _colisor.radius = Mathf.Max(0.12f, _t.raio * 0.8f);
             go.AddComponent<TroncoDeitado>().chave = _t.chave;
             _obstaculo = go.AddComponent<NavMeshObstacle>();
             _obstaculo.shape = NavMeshObstacleShape.Box;
-            _obstaculo.center = new Vector3(0f, _t.Comprimento * 0.5f, 0f);
-            _obstaculo.size = new Vector3(_t.raio * 2.2f, _t.Comprimento, _t.raio * 2.2f);
             _obstaculo.carving = true;
             _obstaculo.carveOnlyStationary = true;
+            AcertarOColisor();
             DesenharOsCortes();
         }
 
-        // os entalhes nas divisas das toras: os feitos, fundos; o de agora, pela fundura dos golpes
+        // o colisor e o buraco no NavMesh vão do começo do tronco (o corte; depois, onde a última tora saiu) até a copa
+        void AcertarOColisor()
+        {
+            if (_colisor == null) return;
+            float comprido = Mathf.Max(0.5f, _t.altura * 0.85f - _t.inicio);
+            _colisor.height = comprido;
+            _colisor.center = new Vector3(0f, _t.inicio + comprido * 0.5f, 0f);
+            if (_obstaculo == null) return;
+            float tronco = Mathf.Max(0.5f, _t.Comprimento - _t.inicio);
+            _obstaculo.center = new Vector3(0f, _t.inicio + tronco * 0.5f, 0f);
+            _obstaculo.size = new Vector3(_t.raio * 2.2f, tronco, _t.raio * 2.2f);
+        }
+
+        // (05/12/2026, Docs/30: a tora se separa onde você bate) o entalhe do corte em andamento, onde o primeiro golpe
+        // escolheu, no lado de cima, pela fundura dos golpes; sem corte, nenhum (as toras que saíram deixam o tronco mais curto)
         void DesenharOsCortes()
         {
             if (!_bateu || _saindo) return;
-            int n = Mathf.Max(1, (int)_t.pedacos);
-            for (int i = 0; i < n; i++)
+            float fundura = _t.ondeCorta > 0f ? _t.golpes / (float)Mathf.Max(1, _t.GolpesPorCorte) : 0f;
+            if (fundura <= 0f)
             {
-                float fundura = i < _t.cortes ? 1f : i == _t.cortes ? _t.golpes / (float)Mathf.Max(1, _t.GolpesPorCorte) : 0f;
-                while (_entalhes.Count <= i) { _entalhes.Add(null); _funduras.Add(-1f); }
-                if (Mathf.Approximately(_funduras[i], fundura)) continue;
-                _funduras[i] = fundura;
-                if (fundura <= 0f)
-                {
-                    Apagar(_entalhes[i]);
-                    _entalhes[i] = null;
-                    continue;
-                }
-                var go = _entalhes[i];
-                if (go == null)
-                {
-                    go = new GameObject("Entalhe da tora");
-                    go.transform.SetParent(transform, false);
-                    go.AddComponent<MeshFilter>();
-                    var r = go.AddComponent<MeshRenderer>();
-                    r.sharedMaterials = CorteNaMadeira.Materiais(4 + Mathf.Min(i, 2));   // (o corte em cunha, 18/11/2026)
-                    r.shadowCastingMode = ShadowCastingMode.Off;
-                    _entalhes[i] = go;
-                }
-                float s = _t.Corte(i);
-                var filtro = go.GetComponent<MeshFilter>();
-                var velha = filtro.sharedMesh;
-                // (a casca de verdade, LakewoodNaCena.Casca.cs: no eixo do tronco caído, com o giro da planta)
-                var cena = LakewoodNaCena.Instancia;
-                bool temPlanta = ArvoresDoMundo.Planta(_t.chave, out var planta);
-                float raio = cena != null && temPlanta ? cena.RaioDaCasca(planta, s, _ladoDeCima * Mathf.PI * 0.5f) : -1f;
-                if (raio <= 0.01f) raio = _t.RaioEm(s) * 0.85f;
-                System.Func<float, float> naCasca = null;
-                if (cena != null && temPlanta) naCasca = ang => cena.RaioDaCasca(planta, s, ang);
-                filtro.sharedMesh = CorteNaMadeira.Malha(_ladoDeCima, Mathf.Clamp01(fundura), s, raio,
-                                                         (int)(_t.chave ^ (_t.chave >> 32)) + i * 7919, naCasca);
-                if (velha != null) Destroy(velha);
+                Apagar(_entalhe);
+                _entalhe = null;
+                _fundura = _ondeDesenhou = -1f;
+                return;
             }
+            if (Mathf.Approximately(_fundura, fundura) && Mathf.Approximately(_ondeDesenhou, _t.ondeCorta)) return;
+            _fundura = fundura;
+            _ondeDesenhou = _t.ondeCorta;
+            if (_entalhe == null)
+            {
+                _entalhe = new GameObject("Entalhe da tora");
+                _entalhe.transform.SetParent(transform, false);
+                _entalhe.transform.localPosition = _t.PeNaDobra;   // (a malha do corte é no espaço do pé: 05/12/2026)
+                _entalhe.AddComponent<MeshFilter>();
+                var r = _entalhe.AddComponent<MeshRenderer>();
+                // (o corte em cunha, 18/11/2026; 10/12/2026: o número 4, 5 ou 6 pela chave, para dois troncos cortados ao
+                // mesmo tempo não mostrarem a madeira um do outro na boca)
+                r.sharedMaterials = CorteNaMadeira.Materiais(4 + (int)((ulong)_t.chave % 3UL));
+                r.shadowCastingMode = ShadowCastingMode.Off;
+            }
+            float s = _t.ondeCorta;
+            var filtro = _entalhe.GetComponent<MeshFilter>();
+            var velha = filtro.sharedMesh;
+            // (a casca de verdade, LakewoodNaCena.Casca.cs: no eixo do tronco caído, com o giro da planta)
+            // (10/12/2026, as placas soltas) a tabela agora mede só o tronco e vai até o alto dele: na altura s, sem a reta
+            // de antes (que chutava o raio acima de 3 m e ignorava o tronco torto); e um raio muito maior que o do tronco
+            // (uma medida ruim) fica o da lista
+            var cena = LakewoodNaCena.DasArvores;
+            bool temPlanta = ArvoresDoMundo.Planta(_t.chave, out var planta);
+            float esperado = _t.RaioEm(s);
+            float raio = cena != null && temPlanta ? cena.RaioDaCasca(planta, s, _grausDeCima * Mathf.Deg2Rad) : -1f;
+            if (raio <= 0.01f || raio > esperado * 1.8f) raio = esperado * 0.85f;
+            System.Func<float, float> naCasca = null;
+            if (cena != null && temPlanta) naCasca = ang => cena.RaioDaCasca(planta, s, ang);
+            // (o corte no centro do tronco nessa altura: o tronco entorta, e perto da ponta fica a um raio do eixo reto)
+            _entalhe.transform.localPosition = _t.PeNaDobra + (cena != null && temPlanta ? cena.CentroDaCasca(planta, s) : Vector3.zero);
+            int semente = (int)(_t.chave ^ (_t.chave >> 32)) + _t.cortes * 7919;
+            System.Func<float, float, float> naAltura = null;
+            if (cena != null && temPlanta) naAltura = (ang, y) => cena.RaioDaCascaDoCorte(planta, y, ang, s);
+            filtro.sharedMesh = CorteNaMadeira.Malha(_grausDeCima, Mathf.Clamp01(fundura), s, raio, semente, naCasca, naAltura);
+            if (velha != null) Destroy(velha);
         }
 
         static void Apagar(GameObject go)
@@ -319,7 +465,8 @@ namespace ZombieCityCleaner.World
 
         void OnDestroy()
         {
-            foreach (var go in _entalhes) Apagar(go);
+            Apagar(_entalhe);
+            foreach (var f in _fontes) if (f.feita != null) Destroy(f.feita);
         }
     }
 

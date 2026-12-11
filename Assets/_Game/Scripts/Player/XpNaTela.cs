@@ -93,6 +93,19 @@ namespace ZombieCityCleaner.Player
                 _grande = new GUIStyle(EstilosDoHud.Rotulo(Mathf.RoundToInt(24 * u), FontStyle.Bold, TextAnchor.MiddleCenter));
             }
             float cx = Screen.width * 0.5f, y = Screen.height * 0.5f + 70 * u;
+            // (05/12/2026, a geladeira do Pedro: pegando item por item, o "+N XP · saque" ficava parado embaixo da mira, por baixo
+            // da lista do E) o bloco inteiro sai de cima da lista
+            {
+                float altura = 0f, largura = 0f;
+                if (_nivelAte > agora) { altura += 36 * u; largura = Mathf.Max(largura, 600 * u); }
+                if (_aprendeuAte > agora) { altura += 24 * u; largura = Mathf.Max(largura, Mathf.Min(900 * u, LarguraDe(_aprendeu, _estilo))); }
+                foreach (var l in _linhas)
+                {
+                    altura += 22 * u;
+                    largura = Mathf.Max(largura, LarguraDe(string.IsNullOrEmpty(l.motivo) ? $"+{l.xp} XP" : $"+{l.xp} XP  ·  {l.motivo}", _estilo));
+                }
+                y = ArmaJogador.ForaDaListaDoE(cx, largura, y, altura);
+            }
             if (_nivelAte > agora)
             {
                 float a = Mathf.Clamp01((_nivelAte - agora) / Some);
@@ -113,6 +126,14 @@ namespace ZombieCityCleaner.Player
                       _estilo, new Color(0.95f, 0.93f, 0.85f, 0.9f * a));
                 y += 22 * u;
             }
+        }
+
+        static readonly GUIContent _medida = new GUIContent();
+
+        static float LarguraDe(string texto, GUIStyle estilo)
+        {
+            _medida.text = texto;
+            return estilo.CalcSize(_medida).x;
         }
 
         static void Texto(Rect r, string texto, GUIStyle estilo, Color cor)

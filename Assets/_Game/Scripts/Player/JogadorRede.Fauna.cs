@@ -63,6 +63,44 @@ namespace ZombieCityCleaner.Player
             FaunaDoMundo.Instancia?.Revirar(this, indice);
         }
 
+        // ------------------------------------------------------------------ a colheita da mata (06/12/2026, Docs/31)
+
+        /// <summary>
+        /// (06/12/2026, Docs/31-A-Vegetacao-Nova.md) O dono segurou E no ponto de colheita (o pé de mirtilo, o cacho no tronco,
+        /// o cogumelo do chão; a chave: Mundo.ChaveDaColheita): o anfitrião confere e dá o que se colhe
+        /// (FaunaDoMundo.Colheita.cs).
+        /// </summary>
+        public void PedirColher(uint chave)
+        {
+            if (!IsSpawned) return;
+            if (IsServer) FaunaDoMundo.Instancia?.Colher(this, chave);
+            else ColherRpc(chave);
+        }
+
+        [Rpc(SendTo.Server)]
+        void ColherRpc(uint chave, RpcParams parametros = default)
+        {
+            if (parametros.Receive.SenderClientId != OwnerClientId) return;
+            FaunaDoMundo.Instancia?.Colher(this, chave);
+        }
+
+        /// <summary>
+        /// (06/12/2026) No cliente: pede ao anfitrião a lista inteira dos colhidos (a fauna deste cliente pede ao nascer e
+        /// repete até chegar: a entrada tardia). No anfitrião não faz nada (a lista é dele).
+        /// </summary>
+        public void PedirColhidos()
+        {
+            if (!IsSpawned || IsServer || !IsOwner) return;
+            ColhidosRpc();
+        }
+
+        [Rpc(SendTo.Server)]
+        void ColhidosRpc(RpcParams parametros = default)
+        {
+            if (parametros.Receive.SenderClientId != OwnerClientId) return;
+            FaunaDoMundo.Instancia?.MandarColhidosPara(OwnerClientId);
+        }
+
         /// <summary>
         /// Só no anfitrião (23/11/2026): o susto de um bicho (o guaxinim pulando da caçamba): na máquina do dono, a câmera
         /// sacode e o coração dispara. 'forca': de 0 a 1 (mais perto, mais forte).
@@ -119,6 +157,9 @@ namespace ZombieCityCleaner.Player
             Zombies.ZombieManager.Cheiro(transform.position, CheiroAlcance);
         }
 
+        /// <summary>O empurrão (m/s, no plano) a partir do qual o pneu cai das mãos (05/12/2026).</summary>
+        public const float EmpurraoQueDerruba = 4f;
+
         /// <summary>
         /// Só no anfitrião: o golpe de um bicho empurra o jogador (a patada do urso joga longe; a mordida do lobo só puxa)
         /// e sacode a câmera. O movimento é do dono: vai para a máquina dele.
@@ -126,6 +167,10 @@ namespace ZombieCityCleaner.Player
         public void EmpurraoDoBicho(Vector3 velocidade, float tremor)
         {
             if (!IsServer) return;
+            // (05/12/2026, Docs/29) o empurrão forte (a patada do urso, o alce, o tapa do Brutamonte; não o ganso nem o lobo)
+            // derruba o pneu das mãos, e ele sai rolando para o lado do empurrão
+            var plano = new Vector3(velocidade.x, 0f, velocidade.z);
+            if (plano.sqrMagnitude >= EmpurraoQueDerruba * EmpurraoQueDerruba && Inventario != null) Inventario.DerrubarPneu(transform.position - plano);
             EmpurraoDoBichoRpc(velocidade, Mathf.Clamp01(tremor));
         }
 

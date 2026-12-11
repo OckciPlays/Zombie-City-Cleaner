@@ -1,0 +1,580 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6c763051c28d487429597d4b34dae077, type: 3}
+  m_Name: VegetacaoDaMata
+  m_EditorClassIdentifier: ZombieCityCleaner.Mundo::ZombieCityCleaner.Mundo.VegetacaoDaMata
+  camadas:
+  - nome: Folhas
+    pecas:
+    - malha: {fileID: 2433663354366018622, guid: 0df25460e3557334c9a5fd2ca13c7853, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: 7c72017f68c556e40ac0b8faf4f0beba, type: 2}
+      peso: 1
+      escala: {x: 0.8, y: 1.25}
+    - malha: {fileID: 7455886719133702658, guid: 0df25460e3557334c9a5fd2ca13c7853, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: 7c72017f68c556e40ac0b8faf4f0beba, type: 2}
+      peso: 1
+      escala: {x: 0.8, y: 1.25}
+    - malha: {fileID: 4577938582364060840, guid: 0df25460e3557334c9a5fd2ca13c7853, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: 7c72017f68c556e40ac0b8faf4f0beba, type: 2}
+      peso: 1
+      escala: {x: 0.8, y: 1.25}
+    - malha: {fileID: 6329792294557166797, guid: 0df25460e3557334c9a5fd2ca13c7853, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: 7c72017f68c556e40ac0b8faf4f0beba, type: 2}
+      peso: 1
+      escala: {x: 0.8, y: 1.25}
+    - malha: {fileID: -1881333732939060882, guid: 0df25460e3557334c9a5fd2ca13c7853, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: 7c72017f68c556e40ac0b8faf4f0beba, type: 2}
+      peso: 1
+      escala: {x: 0.8, y: 1.25}
+    - malha: {fileID: 3385438959209527699, guid: 0df25460e3557334c9a5fd2ca13c7853, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: 7c72017f68c556e40ac0b8faf4f0beba, type: 2}
+      peso: 1
+      escala: {x: 0.8, y: 1.25}
+    - malha: {fileID: -2442792689592420192, guid: 0df25460e3557334c9a5fd2ca13c7853, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: 7c72017f68c556e40ac0b8faf4f0beba, type: 2}
+      peso: 1
+      escala: {x: 0.8, y: 1.25}
+    - malha: {fileID: -2089301494054394052, guid: 0df25460e3557334c9a5fd2ca13c7853, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: 7c72017f68c556e40ac0b8faf4f0beba, type: 2}
+      peso: 1
+      escala: {x: 0.8, y: 1.25}
+    - malha: {fileID: -1414230146623483063, guid: 0df25460e3557334c9a5fd2ca13c7853, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: 7c72017f68c556e40ac0b8faf4f0beba, type: 2}
+      peso: 1
+      escala: {x: 0.8, y: 1.25}
+    - malha: {fileID: 5908500265467220539, guid: 0df25460e3557334c9a5fd2ca13c7853, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: 7c72017f68c556e40ac0b8faf4f0beba, type: 2}
+      peso: 1
+      escala: {x: 0.8, y: 1.25}
+    - malha: {fileID: -618032401416030120, guid: 0df25460e3557334c9a5fd2ca13c7853, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: 7c72017f68c556e40ac0b8faf4f0beba, type: 2}
+      peso: 1
+      escala: {x: 0.8, y: 1.25}
+    - malha: {fileID: 8575714778918504279, guid: 0df25460e3557334c9a5fd2ca13c7853, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: 7c72017f68c556e40ac0b8faf4f0beba, type: 2}
+      peso: 1
+      escala: {x: 0.8, y: 1.25}
+    densidade: 6
+    fonte: 1
+    minimo: 0
+    alcance: 22
+    manchas: 0
+    tamanhoDaMancha: 6
+    deitaNaNormal: 1
+    ergue: {x: 0.012, y: 0.024}
+    degrau: 0.004
+    sombra: 0
+    sal: 11
+  - nome: Mato
+    pecas:
+    - malha: {fileID: 7574448159165740270, guid: bfec310853e661a4faeab11e62cf50b6, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: 97ed301b44fb6e846b06567c8ead0c99, type: 2}
+      peso: 1
+      escala: {x: 0.45012802, y: 0.7502134}
+    - malha: {fileID: 22778077975166990, guid: bfec310853e661a4faeab11e62cf50b6, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: 97ed301b44fb6e846b06567c8ead0c99, type: 2}
+      peso: 1
+      escala: {x: 0.4595668, y: 0.76594466}
+    - malha: {fileID: 4586866712771137088, guid: bfec310853e661a4faeab11e62cf50b6, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: 97ed301b44fb6e846b06567c8ead0c99, type: 2}
+      peso: 1
+      escala: {x: 0.45223308, y: 0.7537218}
+    - malha: {fileID: -3740962244702613273, guid: 223d966b9dc197c41ac2f6e24682ff54, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: 97ed301b44fb6e846b06567c8ead0c99, type: 2}
+      peso: 1
+      escala: {x: 0.45223308, y: 0.7537218}
+    - malha: {fileID: 851615100902234413, guid: bfec310853e661a4faeab11e62cf50b6, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: 75c6984528377e149962d83323699aab, type: 2}
+      - {fileID: 2100000, guid: 2189dea29c2719e45bca279f1774aebb, type: 2}
+      peso: 0.45
+      escala: {x: 0.20111676, y: 0.36871406}
+    - malha: {fileID: 3866877311172084705, guid: bfec310853e661a4faeab11e62cf50b6, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: 2189dea29c2719e45bca279f1774aebb, type: 2}
+      - {fileID: 2100000, guid: 75c6984528377e149962d83323699aab, type: 2}
+      peso: 0.45
+      escala: {x: 0.25034443, y: 0.45896477}
+    - malha: {fileID: 9188559795099475184, guid: bfec310853e661a4faeab11e62cf50b6, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: 2189dea29c2719e45bca279f1774aebb, type: 2}
+      - {fileID: 2100000, guid: 75c6984528377e149962d83323699aab, type: 2}
+      peso: 0.45
+      escala: {x: 0.2945561, y: 0.5400195}
+    - malha: {fileID: -8996177445450759117, guid: bfec310853e661a4faeab11e62cf50b6, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: 85f3206559d889c468dc1b586ad410b5, type: 2}
+      peso: 0.5
+      escala: {x: 0.5758286, y: 1.1516572}
+    - malha: {fileID: -2847700781363108147, guid: bfec310853e661a4faeab11e62cf50b6, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: 85f3206559d889c468dc1b586ad410b5, type: 2}
+      peso: 0.5
+      escala: {x: 0.7438542, y: 1.4877084}
+    - malha: {fileID: -3982916790030688057, guid: 223d966b9dc197c41ac2f6e24682ff54, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: 97ed301b44fb6e846b06567c8ead0c99, type: 2}
+      peso: 0.6
+      escala: {x: 0.4557468, y: 0.759578}
+    - malha: {fileID: -7788949494283531420, guid: 223d966b9dc197c41ac2f6e24682ff54, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: 97ed301b44fb6e846b06567c8ead0c99, type: 2}
+      peso: 0.6
+      escala: {x: 0.47463143, y: 0.7910524}
+    - malha: {fileID: 1198311272671324268, guid: 223d966b9dc197c41ac2f6e24682ff54, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: b244b856b6c2c6e4d8822938416c9e6e, type: 2}
+      peso: 0.05
+      escala: {x: 0.5726758, y: 1.0308164}
+    - malha: {fileID: 6825997536090924349, guid: 223d966b9dc197c41ac2f6e24682ff54, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: b244b856b6c2c6e4d8822938416c9e6e, type: 2}
+      peso: 0.05
+      escala: {x: 0.74338365, y: 1.3380905}
+    - malha: {fileID: -2140644523505377870, guid: 223d966b9dc197c41ac2f6e24682ff54, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: b244b856b6c2c6e4d8822938416c9e6e, type: 2}
+      peso: 0.1
+      escala: {x: 0.5744637, y: 1.0340346}
+    - malha: {fileID: 9137564842977404850, guid: 223d966b9dc197c41ac2f6e24682ff54, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: b244b856b6c2c6e4d8822938416c9e6e, type: 2}
+      peso: 0.1
+      escala: {x: 0.7434504, y: 1.3382107}
+    - malha: {fileID: 3793618031233717842, guid: 223d966b9dc197c41ac2f6e24682ff54, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: b244b856b6c2c6e4d8822938416c9e6e, type: 2}
+      peso: 0.1
+      escala: {x: 0.57442856, y: 1.0339714}
+    - malha: {fileID: 7253263583618800306, guid: 223d966b9dc197c41ac2f6e24682ff54, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: b244b856b6c2c6e4d8822938416c9e6e, type: 2}
+      peso: 0.1
+      escala: {x: 0.74312055, y: 1.337617}
+    - malha: {fileID: -102835590604921697, guid: 223d966b9dc197c41ac2f6e24682ff54, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: b244b856b6c2c6e4d8822938416c9e6e, type: 2}
+      peso: 0.05
+      escala: {x: 0.57570004, y: 1.0362601}
+    - malha: {fileID: 7490040936855664336, guid: 223d966b9dc197c41ac2f6e24682ff54, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: b244b856b6c2c6e4d8822938416c9e6e, type: 2}
+      peso: 0.05
+      escala: {x: 0.74377584, y: 1.3387965}
+    - malha: {fileID: 8303934128635233518, guid: 223d966b9dc197c41ac2f6e24682ff54, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: b244b856b6c2c6e4d8822938416c9e6e, type: 2}
+      peso: 0.1
+      escala: {x: 0.574594, y: 1.0342692}
+    - malha: {fileID: -5256270996426498953, guid: 223d966b9dc197c41ac2f6e24682ff54, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: b244b856b6c2c6e4d8822938416c9e6e, type: 2}
+      peso: 0.1
+      escala: {x: 0.743322, y: 1.3379796}
+    - malha: {fileID: -4509191346758348768, guid: 223d966b9dc197c41ac2f6e24682ff54, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: b244b856b6c2c6e4d8822938416c9e6e, type: 2}
+      peso: 0.05
+      escala: {x: 0.5755968, y: 1.0360743}
+    - malha: {fileID: -202373930061786386, guid: 223d966b9dc197c41ac2f6e24682ff54, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: b244b856b6c2c6e4d8822938416c9e6e, type: 2}
+      peso: 0.05
+      escala: {x: 0.7442242, y: 1.3396035}
+    - malha: {fileID: -8427442361812474862, guid: 223d966b9dc197c41ac2f6e24682ff54, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: b244b856b6c2c6e4d8822938416c9e6e, type: 2}
+      peso: 0.1
+      escala: {x: 0.57446706, y: 1.0340407}
+    - malha: {fileID: -7241252746194524751, guid: 223d966b9dc197c41ac2f6e24682ff54, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: b244b856b6c2c6e4d8822938416c9e6e, type: 2}
+      peso: 0.1
+      escala: {x: 0.7436889, y: 1.3386399}
+    densidade: 0.35
+    fonte: 2
+    minimo: 0.25
+    alcance: 30
+    manchas: 1
+    tamanhoDaMancha: 4
+    deitaNaNormal: 0.2
+    ergue: {x: 0, y: 0}
+    degrau: 0
+    sombra: 0
+    sal: 23
+  - nome: Flores
+    pecas:
+    - malha: {fileID: -8864743318951255307, guid: 8149e465d42930f4588d470617180e09, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: 732db3140263e4440b4612aaf7d49aaa, type: 2}
+      peso: 1
+      escala: {x: 0.7103896, y: 1.2431818}
+    - malha: {fileID: -6583894603007789182, guid: 8149e465d42930f4588d470617180e09, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: 732db3140263e4440b4612aaf7d49aaa, type: 2}
+      peso: 1
+      escala: {x: 0.71600944, y: 1.2530165}
+    - malha: {fileID: -2276464615645848703, guid: 8149e465d42930f4588d470617180e09, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: 732db3140263e4440b4612aaf7d49aaa, type: 2}
+      peso: 1
+      escala: {x: 2.7568097, y: 4.8244166}
+    - malha: {fileID: -3807567349438757695, guid: 8149e465d42930f4588d470617180e09, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: 732db3140263e4440b4612aaf7d49aaa, type: 2}
+      peso: 0.6
+      escala: {x: 0.41730598, y: 0.6027753}
+    - malha: {fileID: 7812177132833696789, guid: 8149e465d42930f4588d470617180e09, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: a82ae5c588f7f05408830343894ca3cf, type: 2}
+      peso: 0.7
+      escala: {x: 0.5770752, y: 0.8656128}
+    - malha: {fileID: 5383224072972531434, guid: 8149e465d42930f4588d470617180e09, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: a82ae5c588f7f05408830343894ca3cf, type: 2}
+      peso: 0.7
+      escala: {x: 0.5569984, y: 0.83549756}
+    densidade: 0.6
+    fonte: 3
+    minimo: 0.15
+    alcance: 35
+    manchas: 1
+    tamanhoDaMancha: 5
+    deitaNaNormal: 0.15
+    ergue: {x: 0, y: 0}
+    degrau: 0
+    sombra: 0
+    sal: 37
+  - nome: Moitas
+    pecas:
+    - malha: {fileID: 7335604697390060130, guid: 92d88ae99566dad4eba90fe0ae0a8450, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: c1eb6b4f4e37fdd4991ecfd4dd9a5868, type: 2}
+      peso: 0.9
+      escala: {x: 0.68859726, y: 1.0711513}
+    - malha: {fileID: -9060721116570575661, guid: 92d88ae99566dad4eba90fe0ae0a8450, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: c1eb6b4f4e37fdd4991ecfd4dd9a5868, type: 2}
+      peso: 0.9
+      escala: {x: 1.0448928, y: 1.6253887}
+    - malha: {fileID: 4079740752048112020, guid: 92d88ae99566dad4eba90fe0ae0a8450, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: c1eb6b4f4e37fdd4991ecfd4dd9a5868, type: 2}
+      peso: 0.9
+      escala: {x: 0.95310766, y: 1.4826119}
+    - malha: {fileID: -5787671235831300592, guid: 92d88ae99566dad4eba90fe0ae0a8450, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: c1eb6b4f4e37fdd4991ecfd4dd9a5868, type: 2}
+      peso: 0.7
+      escala: {x: 0.79001343, y: 1.154635}
+    - malha: {fileID: -7416101293973780853, guid: 92d88ae99566dad4eba90fe0ae0a8450, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: c1eb6b4f4e37fdd4991ecfd4dd9a5868, type: 2}
+      peso: 0.7
+      escala: {x: 0.8623616, y: 1.2603747}
+    - malha: {fileID: -8574251148458597829, guid: 92d88ae99566dad4eba90fe0ae0a8450, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: c1eb6b4f4e37fdd4991ecfd4dd9a5868, type: 2}
+      peso: 0.6
+      escala: {x: 0.6713794, y: 0.9591134}
+    - malha: {fileID: 7583790717813345879, guid: 92d88ae99566dad4eba90fe0ae0a8450, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: c1eb6b4f4e37fdd4991ecfd4dd9a5868, type: 2}
+      peso: 0.6
+      escala: {x: 0.691155, y: 0.9873643}
+    - malha: {fileID: -5846493773852330427, guid: 92d88ae99566dad4eba90fe0ae0a8450, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: c1eb6b4f4e37fdd4991ecfd4dd9a5868, type: 2}
+      peso: 0.6
+      escala: {x: 0.89384085, y: 1.2769156}
+    - malha: {fileID: 9068209987594134682, guid: 92d88ae99566dad4eba90fe0ae0a8450, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: c1eb6b4f4e37fdd4991ecfd4dd9a5868, type: 2}
+      peso: 0.25
+      escala: {x: 0.64911866, y: 0.9273124}
+    - malha: {fileID: 5215116269676976059, guid: 92d88ae99566dad4eba90fe0ae0a8450, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: c1eb6b4f4e37fdd4991ecfd4dd9a5868, type: 2}
+      peso: 0.25
+      escala: {x: 0.66695297, y: 0.95278996}
+    - malha: {fileID: -1340504226576293609, guid: 92d88ae99566dad4eba90fe0ae0a8450, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: c1eb6b4f4e37fdd4991ecfd4dd9a5868, type: 2}
+      peso: 0.25
+      escala: {x: 0.87637055, y: 1.251958}
+    - malha: {fileID: -1070234466066561515, guid: 92d88ae99566dad4eba90fe0ae0a8450, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: c1eb6b4f4e37fdd4991ecfd4dd9a5868, type: 2}
+      peso: 0.1
+      escala: {x: 0.6474901, y: 0.9249858}
+    - malha: {fileID: -8959589998138836552, guid: 92d88ae99566dad4eba90fe0ae0a8450, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: c1eb6b4f4e37fdd4991ecfd4dd9a5868, type: 2}
+      peso: 0.1
+      escala: {x: 0.6658552, y: 0.9512218}
+    - malha: {fileID: -8547682525965291050, guid: 92d88ae99566dad4eba90fe0ae0a8450, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: c1eb6b4f4e37fdd4991ecfd4dd9a5868, type: 2}
+      peso: 0.1
+      escala: {x: 0.8731927, y: 1.2474182}
+    - malha: {fileID: -712976355230227318, guid: 92d88ae99566dad4eba90fe0ae0a8450, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: c1eb6b4f4e37fdd4991ecfd4dd9a5868, type: 2}
+      peso: 0.35
+      escala: {x: 0.4882401, y: 0.7323602}
+    - malha: {fileID: -4422572585567820107, guid: 92d88ae99566dad4eba90fe0ae0a8450, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: c1eb6b4f4e37fdd4991ecfd4dd9a5868, type: 2}
+      peso: 0.1
+      escala: {x: 0.48873767, y: 0.73310655}
+    - malha: {fileID: -3163794359142611745, guid: 92d88ae99566dad4eba90fe0ae0a8450, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: c1eb6b4f4e37fdd4991ecfd4dd9a5868, type: 2}
+      peso: 0.35
+      escala: {x: 0.4920528, y: 0.7380792}
+    - malha: {fileID: -1374990881189522999, guid: 92d88ae99566dad4eba90fe0ae0a8450, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: c1eb6b4f4e37fdd4991ecfd4dd9a5868, type: 2}
+      peso: 0.1
+      escala: {x: 0.49136946, y: 0.73705417}
+    - malha: {fileID: 5231253084174645195, guid: 92d88ae99566dad4eba90fe0ae0a8450, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: c1eb6b4f4e37fdd4991ecfd4dd9a5868, type: 2}
+      peso: 0.12
+      escala: {x: 0.42081192, y: 0.64740294}
+    - malha: {fileID: -2345579074859832773, guid: 92d88ae99566dad4eba90fe0ae0a8450, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: c1eb6b4f4e37fdd4991ecfd4dd9a5868, type: 2}
+      peso: 0.12
+      escala: {x: 0.50966614, y: 0.7841018}
+    - malha: {fileID: -8728976772001813037, guid: 92d88ae99566dad4eba90fe0ae0a8450, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: c1eb6b4f4e37fdd4991ecfd4dd9a5868, type: 2}
+      peso: 0.12
+      escala: {x: 0.41509736, y: 0.6386113}
+    - malha: {fileID: -7954956731358289386, guid: 92d88ae99566dad4eba90fe0ae0a8450, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: c1eb6b4f4e37fdd4991ecfd4dd9a5868, type: 2}
+      peso: 0.12
+      escala: {x: 0.5097846, y: 0.784284}
+    - malha: {fileID: 3019776273279901601, guid: 92d88ae99566dad4eba90fe0ae0a8450, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: 7ebc0906a986e6342b98efd84429de88, type: 2}
+      peso: 0.5
+      escala: {x: 0.7434056, y: 1.0813172}
+    - malha: {fileID: 4386911657762127414, guid: 92d88ae99566dad4eba90fe0ae0a8450, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: 7ebc0906a986e6342b98efd84429de88, type: 2}
+      peso: 0.5
+      escala: {x: 0.85648143, y: 1.2457912}
+    - malha: {fileID: 2698417017454121960, guid: 92d88ae99566dad4eba90fe0ae0a8450, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: 7ebc0906a986e6342b98efd84429de88, type: 2}
+      peso: 0.45
+      escala: {x: 0.7051988, y: 1.1165648}
+    - malha: {fileID: 4302906394804273092, guid: 92d88ae99566dad4eba90fe0ae0a8450, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: 7ebc0906a986e6342b98efd84429de88, type: 2}
+      peso: 0.45
+      escala: {x: 0.58263516, y: 0.9225056}
+    - malha: {fileID: 4175579179280110286, guid: 92d88ae99566dad4eba90fe0ae0a8450, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: 7ebc0906a986e6342b98efd84429de88, type: 2}
+      peso: 0.45
+      escala: {x: 0.8775032, y: 1.38938}
+    - malha: {fileID: 8944680628828641429, guid: 92d88ae99566dad4eba90fe0ae0a8450, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: 7ebc0906a986e6342b98efd84429de88, type: 2}
+      peso: 0.06
+      escala: {x: 0.87471914, y: 1.1834435}
+    - malha: {fileID: -7595374434943536058, guid: 92d88ae99566dad4eba90fe0ae0a8450, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: 7ebc0906a986e6342b98efd84429de88, type: 2}
+      peso: 0.06
+      escala: {x: 0.700558, y: 0.9478137}
+    - malha: {fileID: -8001085850043465048, guid: 92d88ae99566dad4eba90fe0ae0a8450, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: a82ae5c588f7f05408830343894ca3cf, type: 2}
+      peso: 0.06
+      escala: {x: 0.6038797, y: 0.8722706}
+    - malha: {fileID: 2019224350603380956, guid: 92d88ae99566dad4eba90fe0ae0a8450, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: a82ae5c588f7f05408830343894ca3cf, type: 2}
+      peso: 0.06
+      escala: {x: 0.6203669, y: 0.8960855}
+    - malha: {fileID: -1456137372148681499, guid: 92d88ae99566dad4eba90fe0ae0a8450, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: a82ae5c588f7f05408830343894ca3cf, type: 2}
+      peso: 0.06
+      escala: {x: 0.70880723, y: 1.0238327}
+    - malha: {fileID: 4466389423802479616, guid: 92d88ae99566dad4eba90fe0ae0a8450, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: a82ae5c588f7f05408830343894ca3cf, type: 2}
+      peso: 0.06
+      escala: {x: 0.49933463, y: 0.72126114}
+    - malha: {fileID: -6416485874576339802, guid: 92d88ae99566dad4eba90fe0ae0a8450, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: a82ae5c588f7f05408830343894ca3cf, type: 2}
+      peso: 0.06
+      escala: {x: 0.64392024, y: 0.930107}
+    - malha: {fileID: 7464956920859585298, guid: 92d88ae99566dad4eba90fe0ae0a8450, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: a82ae5c588f7f05408830343894ca3cf, type: 2}
+      peso: 0.06
+      escala: {x: 0.67702115, y: 0.9779194}
+    - malha: {fileID: 7348680120461452443, guid: 92d88ae99566dad4eba90fe0ae0a8450, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: a82ae5c588f7f05408830343894ca3cf, type: 2}
+      peso: 0.06
+      escala: {x: 0.78032243, y: 1.1271324}
+    - malha: {fileID: -6636819026628710307, guid: 92d88ae99566dad4eba90fe0ae0a8450, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: a82ae5c588f7f05408830343894ca3cf, type: 2}
+      peso: 0.06
+      escala: {x: 0.53434116, y: 0.77182615}
+    densidade: 0.22
+    fonte: 2
+    minimo: 0.3
+    alcance: 40
+    manchas: 1
+    tamanhoDaMancha: 7
+    deitaNaNormal: 0.1
+    ergue: {x: 0, y: 0}
+    degrau: 0
+    sombra: 0
+    sal: 53
+  - nome: FloresDoCampo
+    pecas:
+    - malha: {fileID: 7408292614875898697, guid: 7cca4016249047f478dc2844bb63b7b8, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: fc5a6a7a618669a4495ed55b652076aa, type: 2}
+      peso: 1
+      escala: {x: 1.1472211, y: 1.6686853}
+    - malha: {fileID: -7853397243732360096, guid: 7cca4016249047f478dc2844bb63b7b8, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: fc5a6a7a618669a4495ed55b652076aa, type: 2}
+      peso: 0.45
+      escala: {x: 1.1472211, y: 1.6686853}
+    - malha: {fileID: 3624226943830428234, guid: 7cca4016249047f478dc2844bb63b7b8, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: fc5a6a7a618669a4495ed55b652076aa, type: 2}
+      peso: 0.45
+      escala: {x: 1.1472211, y: 1.6686853}
+    - malha: {fileID: -6495702321601896172, guid: 7cca4016249047f478dc2844bb63b7b8, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: fc5a6a7a618669a4495ed55b652076aa, type: 2}
+      peso: 1
+      escala: {x: 1.1472211, y: 1.6686853}
+    - malha: {fileID: -8407135612269010735, guid: 7cca4016249047f478dc2844bb63b7b8, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: fc5a6a7a618669a4495ed55b652076aa, type: 2}
+      peso: 0.45
+      escala: {x: 1.1472211, y: 1.6686853}
+    - malha: {fileID: -6456866879976243917, guid: 7cca4016249047f478dc2844bb63b7b8, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: fc5a6a7a618669a4495ed55b652076aa, type: 2}
+      peso: 0.8
+      escala: {x: 1.1472211, y: 1.6686853}
+    - malha: {fileID: -4855940761397229502, guid: 7cca4016249047f478dc2844bb63b7b8, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: fc5a6a7a618669a4495ed55b652076aa, type: 2}
+      peso: 0.6
+      escala: {x: 1.1472211, y: 1.6686853}
+    - malha: {fileID: 6158132972830401849, guid: 7cca4016249047f478dc2844bb63b7b8, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: fc5a6a7a618669a4495ed55b652076aa, type: 2}
+      peso: 0.3
+      escala: {x: 1.1472211, y: 1.6686853}
+    - malha: {fileID: -3610081385461186395, guid: 7cca4016249047f478dc2844bb63b7b8, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: fc5a6a7a618669a4495ed55b652076aa, type: 2}
+      peso: 0.8
+      escala: {x: 1.1472211, y: 1.6686853}
+    - malha: {fileID: -288005621436686033, guid: 7cca4016249047f478dc2844bb63b7b8, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: 7ebc0906a986e6342b98efd84429de88, type: 2}
+      peso: 0.05
+      escala: {x: 0.7539714, y: 1.0281428}
+    - malha: {fileID: 1991634864735390381, guid: 7cca4016249047f478dc2844bb63b7b8, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: 7ebc0906a986e6342b98efd84429de88, type: 2}
+      peso: 0.05
+      escala: {x: 0.77681506, y: 1.0592933}
+    - malha: {fileID: -2748240471253711898, guid: 7cca4016249047f478dc2844bb63b7b8, type: 3}
+      materiais:
+      - {fileID: 2100000, guid: 7ebc0906a986e6342b98efd84429de88, type: 2}
+      peso: 0.05
+      escala: {x: 0.7064824, y: 0.96338505}
+    densidade: 1
+    fonte: 3
+    minimo: 0.95
+    alcance: 35
+    manchas: 0
+    tamanhoDaMancha: 4
+    deitaNaNormal: 0.15
+    ergue: {x: 0, y: 0}
+    degrau: 0
+    sombra: 0
+    sal: 61
+  mirtilos:
+  - arbusto: {fileID: 570304964041047125, guid: 67d75cbec697cf243b393d3285381320, type: 3}
+    frutos: {fileID: 2140514373288323765, guid: 67d75cbec697cf243b393d3285381320, type: 3}
+  - arbusto: {fileID: -9043538307019608378, guid: 67d75cbec697cf243b393d3285381320, type: 3}
+    frutos: {fileID: 7439955394854406531, guid: 67d75cbec697cf243b393d3285381320, type: 3}
+  materialDoMirtilo: {fileID: 2100000, guid: 8adaf103b6a9a3f48835db4d6b1f3109, type: 2}
+  cogumelosDoChao:
+  - {fileID: -1932253435704884453, guid: 910b3940b2a985a4dbcf2af747b25572, type: 3}
+  - {fileID: 8934110505145785170, guid: 910b3940b2a985a4dbcf2af747b25572, type: 3}
+  - {fileID: 9136434320810319613, guid: 910b3940b2a985a4dbcf2af747b25572, type: 3}
+  - {fileID: -2141175212122425518, guid: 910b3940b2a985a4dbcf2af747b25572, type: 3}
+  amanitas:
+  - {fileID: 4278418506125036050, guid: 910b3940b2a985a4dbcf2af747b25572, type: 3}
+  - {fileID: 5548403829460862185, guid: 910b3940b2a985a4dbcf2af747b25572, type: 3}
+  cachosDoTopo:
+  - {fileID: -8874331423218033012, guid: 1f329d095f6be564e8b4fcc6adcbc72f, type: 3}
+  - {fileID: 3500527114345089001, guid: 1f329d095f6be564e8b4fcc6adcbc72f, type: 3}
+  - {fileID: 3471656920201221416, guid: 1f329d095f6be564e8b4fcc6adcbc72f, type: 3}
+  cachosDoLado:
+  - {fileID: 59048312177499280, guid: 1f329d095f6be564e8b4fcc6adcbc72f, type: 3}
+  - {fileID: 8640968554877448316, guid: 1f329d095f6be564e8b4fcc6adcbc72f, type: 3}
+  materialDoBoletus: {fileID: 2100000, guid: b56754b956be7a14387ed96ba0e1eebb, type: 2}
+  materialDaMacroAmanita: {fileID: 2100000, guid: 392b52f0a9612f849b381510eac17178, type: 2}
+  materialDaMadeira: {fileID: 2100000, guid: 15e59cdbe320df44ebf9f52f1bc177ec, type: 2}
+  troncos:
+  - {fileID: -7352381423988235245, guid: 2941e1593167dce4b8295079a1334b3e, type: 3}
+  - {fileID: 1209022359831984396, guid: 2941e1593167dce4b8295079a1334b3e, type: 3}
+  medidasDosTroncos:
+  - {x: 6, y: 0.32}
+  - {x: 4.5, y: 0.28}
+  materialDaCasca: {fileID: 2100000, guid: a9b172d6a620aa64aa9f7601a43d7ca4, type: 2}
+  materialDoCerne: {fileID: 2100000, guid: 1dec0c2fb22d2bb448d58993a9437fca, type: 2}
+  toca: {fileID: -1658890189688883112, guid: ef9a8360505799c4c92e3727853e8401, type: 3}
+  tocaDeLonge: {fileID: -4278585933502972110, guid: ef9a8360505799c4c92e3727853e8401, type: 3}
+  colisorDaToca: {fileID: -710565630528179902, guid: ef9a8360505799c4c92e3727853e8401, type: 3}
+  materialDaToca: {fileID: 2100000, guid: 4f64727acc2922940bbb3d9ba9b39432, type: 2}
+  bocaDaToca: {x: 0.04, y: 0, z: -0.7725488}

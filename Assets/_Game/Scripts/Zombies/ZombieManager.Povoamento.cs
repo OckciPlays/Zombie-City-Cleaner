@@ -341,7 +341,8 @@ namespace ZombieCityCleaner.Zombies
         public bool TemRastejante(int carro)
         {
             if (carro < 0 || _sustos.Contains(carro)) return false;
-            if (Dados?.Objetos?.QuebradoDe(carro) != null) return false;   // o carro quebrado: os dois estão ali do lado
+            // o carro quebrado: os dois estão ali do lado (10/12/2026: também no Lakewood, onde os quebrados mudam de lugar)
+            if ((Dados?.Objetos ?? BeiraDoMapa.Atual?.Objetos)?.QuebradoDe(carro) != null) return false;
             if (RastejanteEmTodos.Value) return true;
             var dados = Dados;
             int semente = dados != null ? dados.Semente : 0;

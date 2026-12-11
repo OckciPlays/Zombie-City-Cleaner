@@ -22,6 +22,13 @@ namespace ZombieCityCleaner.Mundo
         public string rotulo;
 
         public bool Aberta { get; private set; }
+
+        /// <summary>
+        /// Aberta e já quase no fim da animação (05/12/2026, a geladeira do Pedro: os itens de dentro entravam na lista do E e
+        /// ganhavam bolinha logo no E, com a porta ainda tapando a frente e a lista deslizando por cima deles).
+        /// </summary>
+        public bool AbertaDeVez => Aberta && _t >= 0.85f;
+
         public string Nome => !string.IsNullOrEmpty(rotulo) ? rotulo : tipo == Tipo.Porta ? "a porta" : tipo == Tipo.Tampa ? "a tampa" : "a gaveta";
 
         float _t, _alvo;
@@ -57,6 +64,20 @@ namespace ZombieCityCleaner.Mundo
             _alvo = aberta ? 1f : 0f;
             if (ja) _t = _alvo;
             enabled = true;
+        }
+
+        /// <summary>
+        /// O meio da malha dela fechada, nas coordenadas de 'raiz' (04/12/2026, a etapa 2 do Docs/28: os nomes pela posição no
+        /// móvel, "a gaveta de cima", "a porta da esquerda"; aberta, a porta girada mudaria o lado).
+        /// </summary>
+        public Vector3 MeioFechado(Transform raiz)
+        {
+            Guardar();
+            var filtro = GetComponent<MeshFilter>();
+            Vector3 meio = filtro != null && filtro.sharedMesh != null ? filtro.sharedMesh.bounds.center : Vector3.zero;
+            Vector3 noPai = _lugar0 + _giro0 * Vector3.Scale(transform.localScale, meio);
+            Vector3 mundo = transform.parent != null ? transform.parent.TransformPoint(noPai) : noPai;
+            return raiz != null ? raiz.InverseTransformPoint(mundo) : mundo;
         }
 
         /// <summary>Aberta ou fechada na hora, também fora do Play (as fotos do Editor).</summary>

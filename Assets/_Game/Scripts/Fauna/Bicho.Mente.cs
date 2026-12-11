@@ -63,10 +63,16 @@ namespace ZombieCityCleaner.Fauna
         public Vector3 represa;
         public float represaGiro, represaLargura;
         public Vector3 ninho;
-        /// <summary>O resto em que os urubus descem (o corpo do zumbi, ou a carcaça: 'restoBicho').</summary>
+        /// <summary>
+        /// Os restos em que os urubus descem. (02/12/2026, a pedido: "um rebanho para uma horda inteira, ai cada animal
+        /// ficaria em um corpo, ou dividiria o mesmo") um bando para todos os corpos de uma horda: 'resto' é o meio deles
+        /// (onde o bando roda alto) e 'restos' é a lista, um ponto por corpo, com a carcaça do bicho em 'carcacas' (null no
+        /// corpo do zumbi). Cada urubu come no dele (Bicho.PratoDoUrubu) e, se ele sumir, passa para outro.
+        /// </summary>
         public bool temResto;
         public Vector3 resto;
-        public Bicho restoBicho;
+        public readonly List<Vector3> restos = new List<Vector3>();
+        public readonly List<Bicho> carcacas = new List<Bicho>();
         /// <summary>A toca dos castores (no raso do lago).</summary>
         public bool temToca;
         public Vector3 toca;
@@ -122,6 +128,8 @@ namespace ZombieCityCleaner.Fauna
         public bool Exposto { get; internal set; }
         /// <summary>O lugar dele no pasto do grupo (a distância do meio).</summary>
         internal Vector3 LugarNoGrupo;
+        /// <summary>O urubu (02/12/2026): em qual dos restos do bando ele come (o índice em Grupo.restos).</summary>
+        internal int PratoDoUrubu;
 
         Vector3 _destino;
         bool _temDestino;

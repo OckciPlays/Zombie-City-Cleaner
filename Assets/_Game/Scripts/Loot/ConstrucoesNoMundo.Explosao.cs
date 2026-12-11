@@ -95,6 +95,7 @@ namespace ZombieCityCleaner.Loot
                 float d = Vector3.Distance(alvo, centro);
                 if (d > raio || Escondido(centro, alvo, ignorar)) continue;
                 j.Vida.Dano(Mathf.Lerp(f.noMeio, f.naBeira, d / raio), centro, f.causa);
+                if (j.Inventario != null) j.Inventario.DerrubarPneu(centro);   // (05/12/2026, Docs/29: a explosão derruba o pneu)
             }
             // o barulho: os zumbis em volta vêm ver
             ZombieManager.Barulho(centro, quem, f.barulho);

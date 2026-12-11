@@ -37,6 +37,9 @@ namespace ZombieCityCleaner.Player
         public Transform[] fumo;
         [Tooltip("As malhas das peças do fumo (nos vazios).")]
         public Renderer[] renderersDoFumo;
+        [Tooltip("A recarga nova do rifle e da submetralhadora (08/12/2026): o pente novo na mão esquerda (o vazio \"pente2\" no " +
+                 "hand.L) e o pente na arma (o osso \"mag\"). Fora da recarga, o pente2 fica escondido e o mag inteiro.")]
+        public Transform pente2, mag;
 
         [Header("Medidas do corpo em repouso (no espaço do corpo, olhando para +Z)")]
         [Tooltip("A superfície das costas na altura do peito (z negativo).")]
@@ -54,6 +57,36 @@ namespace ZombieCityCleaner.Player
         void Awake()
         {
             if (animador != null && !animador.TryGetComponent<MovimentosDoCorpo>(out _)) animador.gameObject.AddComponent<MovimentosDoCorpo>();
+        }
+
+        // (08/12/2026) A recarga nova esconde o pente na arma e mostra o pente2 pela escala, e a camada dos braços não escreve
+        // o que o estado não anima (Write Defaults desligado): se a recarga é cortada (a troca de arma, o tiro de um NPC, a
+        // camada sem peso), um pente ficaria sumido ou sobrando. Fora do estado Recarregar, o pente2 some e o mag volta inteiro.
+        static readonly int RecarregarId = Animator.StringToHash("Recarregar");
+        RuntimeAnimatorController _controladorVisto;
+        int _camadaDosBracos = -1;
+
+        void LateUpdate()
+        {
+            if (pente2 == null) return;
+            // (08/12/2026, a revisão) com o Animator desligado (a garupa da moto, a caçamba, sentado, a morte), ninguém anima a
+            // escala: o pente2 ficava como estava, às vezes na mão a viagem inteira
+            if (animador != null && animador.isActiveAndEnabled && animador.runtimeAnimatorController != null)
+            {
+                if (_controladorVisto != animador.runtimeAnimatorController)
+                {
+                    _controladorVisto = animador.runtimeAnimatorController;
+                    _camadaDosBracos = animador.GetLayerIndex("Braços");
+                }
+                // na recarga: no Recarregar, ou entrando nele; saindo dele (a troca de arma, o tiro, o fim), já não
+                if (_camadaDosBracos >= 0 && animador.GetLayerWeight(_camadaDosBracos) > 0.5f
+                    && (animador.IsInTransition(_camadaDosBracos)
+                        ? animador.GetNextAnimatorStateInfo(_camadaDosBracos).shortNameHash == RecarregarId
+                        : animador.GetCurrentAnimatorStateInfo(_camadaDosBracos).shortNameHash == RecarregarId))
+                    return;
+            }
+            if (pente2.localScale.sqrMagnitude > 0f) pente2.localScale = Vector3.zero;
+            if (mag != null && mag.localScale.x < 0.5f) mag.localScale = Vector3.one;
         }
     }
 }

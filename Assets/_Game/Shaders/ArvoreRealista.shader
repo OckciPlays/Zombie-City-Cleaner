@@ -40,6 +40,9 @@ Shader "ZombieCityCleaner/ArvoreRealista"
         _CascaVariacao("Variação de tom da casca", Range(0, 1)) = 0.3
         [Toggle(_ALPHATEST_ON)] _Recorte("Recortar pelo alfa", Float) = 0
         [Enum(UnityEngine.Rendering.CullMode)] _Cull("Lados", Float) = 2
+        // (05/12/2026) o pé da árvore para o tom e a fase do vento, no lugar do pivô do objeto (w = 1: usar): a parte de cima
+        // da árvore cortada gira na dobradiça e o pivô dela anda (World/LakewoodNaCena.Troncos.cs, pelo MaterialPropertyBlock)
+        [HideInInspector] _PivoDaArvore("Pé da árvore (o tom; w = 1: usar)", Vector) = (0, 0, 0, 0)
     }
 
     SubShader
@@ -63,6 +66,7 @@ Shader "ZombieCityCleaner/ArvoreRealista"
             half _CascaBump;
             half _CascaSuavidade;
             half _CascaVariacao;
+            float4 _PivoDaArvore;
         CBUFFER_END
 
         TEXTURE2D(_BaseMap);
@@ -95,7 +99,8 @@ Shader "ZombieCityCleaner/ArvoreRealista"
             float forca = _ZccVento.z;
             if (forca <= 0.0) return p;
             float t = _Time.y;
-            float fase = cor.g * 6.2832 + pe.x * 0.37 + pe.z * 0.53;
+            float3 peDoTom = _PivoDaArvore.w > 0.5 ? _PivoDaArvore.xyz : pe;
+            float fase = cor.g * 6.2832 + peDoTom.x * 0.37 + peDoTom.z * 0.53;
             float balanco = sin(t * 0.9 + fase) * 0.6 + sin(t * 2.1 + fase * 1.7) * 0.25 + 0.35 + _ZccVento.w * 0.4;
             float b = cor.r * forca * _Balanco * balanco;
             p.xz += _ZccVento.xy * b;
@@ -116,7 +121,7 @@ Shader "ZombieCityCleaner/ArvoreRealista"
         half3 Tinta(half variacao)
         {
             float4x4 M = GetObjectToWorldMatrix();
-            float2 pe = float2(M._m03, M._m23);
+            float2 pe = _PivoDaArvore.w > 0.5 ? _PivoDaArvore.xz : float2(M._m03, M._m23);
             float h1 = frac(sin(dot(pe, float2(12.9898, 78.233))) * 43758.5453);
             float h2 = frac(sin(dot(pe, float2(39.3467, 11.135))) * 24634.6345);
             half3 tom = lerp(half3(1.04, 1.0, 0.86), half3(0.9, 1.0, 1.1), h1);

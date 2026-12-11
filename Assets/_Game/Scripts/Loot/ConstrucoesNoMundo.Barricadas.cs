@@ -21,7 +21,8 @@ namespace ZombieCityCleaner.Loot
     ///    a derruba, e o golpe de arma branca de um jogador (dos dois lados) tira metade do dano da arma. Quebrou: some,
     ///    sobram 2 madeiras, e a porta volta a funcionar (fechada). Abaixo de 50%, a malha danificada;
     ///  - do lado dela, segurar o E com a ferramenta desmonta (volta o item com 60% da vida ou mais; senão, 2 madeiras), e
-    ///    no nível 2, segurar o clique com 1 madeira, 2 pregos e a ferramenta conserta 35% da máxima;
+    ///    no nível 2, com 1 madeira e 2 pregos, segurar o E na opção de consertar (até 04/12/2026, segurar o clique) conserta
+    ///    35% da máxima;
     ///  - a Fortaleza: as defesas do dono (as de tábuas, a solta e as estacas) se consertam sozinhas, 5% da máxima por hora
     ///    do jogo, com o dono a até 30 m e nenhum zumbi batendo nelas há 5 s.
     /// </summary>
@@ -186,7 +187,7 @@ namespace ZombieCityCleaner.Loot
             Consertos++;
         }
 
-        /// <summary>Quantos consertos com o clique nesta partida (o teste).</summary>
+        /// <summary>Quantos consertos nesta partida (o teste).</summary>
         public int Consertos { get; private set; }
 
         // ------------------------------------------------------------------ o golpe de arma branca
@@ -338,8 +339,8 @@ namespace ZombieCityCleaner.Loot
             }
         }
 
-        // cada cópia: a malha danificada abaixo de 50%; e o jogador local segurando o E (desmontar) ou o clique (consertar)
-        // numa barricada de tábuas: o som repete nela
+        // cada cópia: a malha danificada abaixo de 50%; e o jogador local segurando o E numa barricada de tábuas (desmontar ou,
+        // desde 04/12/2026, consertar, que era segurar o clique): o som repete nela
         ConstrucaoNaMira _mexendo;
         float _proximoSomDaBarricada;
 
@@ -367,25 +368,66 @@ namespace ZombieCityCleaner.Loot
             }
             if (Time.time < _proximoSomDaBarricada) return;
             Vector3 onde = MeioDaBarricada(d.Value.pos, Janela(d.Value), d.Value.altura);
-            bool conserto = arma.SegurandoPeloClique;
+            bool conserto = Consertando(arma, alvo);
             Efeitos.Som(conserto ? SomDasArmadilhas.Martelo : SomDasArmadilhas.Arrancar, onde, 0.75f, true, 20f);
             _proximoSomDaBarricada = Time.time + (conserto ? 1.05f : 0.8f);
         }
 
+        // (04/12/2026, a etapa 2 do Docs/28) o E segurado é o do conserto: segurando, a opção escolhida na lista é a segurada
+        static bool Consertando(ArmaJogador arma, ConstrucaoNaMira alvo)
+        {
+            var opcoes = arma.OpcoesDoE;
+            int e = arma.EscolhaDoE;
+            return e >= 0 && e < opcoes.Count && opcoes[e].dono == alvo && opcoes[e].id == ConstrucaoNaMira.OpcaoConsertar;
+        }
+
         // ------------------------------------------------------------------ a dica e o teste
 
-        /// <summary>A dica da barricada de tábuas na mira (a vida, desmontar e consertar).</summary>
-        public string DicaDaBarricadaDeTabuas(Construcao c, ArmaJogador quem)
+        static readonly string ConsertarAsTabuas = $"Consertar a barricada de tábuas (+{A.Conserto * 100f:0}%)";
+        static readonly string FaltaParaConsertar = $"Para consertar: {A.MadeiraDoConserto} madeira e {A.PregosDoConserto} pregos";
+
+        /// <summary>
+        /// As opções da barricada de tábuas na lista do E (04/12/2026, a etapa 2 do Docs/28; antes, a dica dela numa linha só),
+        /// segurando o E: do lado dela, consertar (o nível 2; era segurar o clique) e desmontar; do outro lado, só como ela
+        /// está. Com o nível 2, consertar vem primeiro; sem poder consertar, desmontar vem primeiro e, embaixo, como a dica de
+        /// antes mostrava, o que falta para o conserto (ou que ela está inteira). Essa linha fica com o número do conserto: quem
+        /// conserta até o fim continua nela (a escolha segue o número), e segurar o E de novo não arranca as tábuas.
+        /// </summary>
+        internal void OpcoesDaBarricadaDeTabuas(Construcao c, ConstrucaoNaMira dono, ArmaJogador quem, List<OpcaoDoE> lista)
         {
             float max = MaximoDe(c), pct = c.valor / max * 100f;
-            string s = $"Barricada de tábuas ({Mathf.CeilToInt(pct)}%)";
-            if (!DoLadoDela(c, quem.transform.position)) return s + "   ·   pregada do outro lado";
-            // (curta, numa linha só: a barra do segurar fica logo embaixo; 11/11/2026, a foto do conserto mostrou a dica em duas)
-            if (PodeConsertar(c, quem)) return s + $"   ·   [segure o clique] Consertar +{A.Conserto * 100f:0}%   ·   [segure E] Desmontar";
-            s += "   ·   [segure E] Desmontar" + (pct >= A.TabuasVoltamCom ? "" : " (sobram 2 madeiras)");
-            if (c.valor < max - 0.5f && A.BarricadaDe(quem.GetComponent<JogadorRede>()) >= 2)
-                s += $"   ·   conserto: {A.MadeiraDoConserto} madeira, {A.PregosDoConserto} pregos";
-            return s;
+            int p = Mathf.CeilToInt(pct);
+            if (!DoLadoDela(c, quem.transform.position))
+            {
+                lista.Add(new OpcaoDoE
+                {
+                    texto = dono.Guardado(ConstrucaoNaMira.VagaDoAviso, p)
+                            ?? dono.Guardar(ConstrucaoNaMira.VagaDoAviso, p, $"Barricada de tábuas ({p}%): pregada do outro lado"),
+                    pronto = true, dono = dono, id = ConstrucaoNaMira.Aviso,
+                });
+                return;
+            }
+            // (revisão de 04/12/2026: a linha do porquê ia em primeiro, e quem mirava a barricada inteira com o nível 2 não
+            // desmontava mais segurando o E, como antes)
+            bool nivel2 = A.BarricadaDe(quem.GetComponent<JogadorRede>()) >= 2;
+            bool consertar = nivel2 && PodeConsertar(c, quem);
+            if (consertar)
+                lista.Add(new OpcaoDoE { texto = ConsertarAsTabuas, segurar = A.SegundosDeConsertar, dono = dono, id = ConstrucaoNaMira.OpcaoConsertar });
+            bool voltam = pct >= A.TabuasVoltamCom;
+            int chave = p * 2 + (voltam ? 1 : 0);
+            lista.Add(new OpcaoDoE
+            {
+                texto = dono.Guardado(ConstrucaoNaMira.VagaDoDesmontar, chave)
+                        ?? dono.Guardar(ConstrucaoNaMira.VagaDoDesmontar, chave,
+                                        voltam ? $"Desmontar a barricada de tábuas ({p}%)" : $"Desmontar a barricada de tábuas ({p}%, sobram 2 madeiras)"),
+                segurar = A.SegundosDeDesmontar, dono = dono, id = ConstrucaoNaMira.OpcaoDesmontar,
+            });
+            if (nivel2 && !consertar)
+                lista.Add(new OpcaoDoE
+                {
+                    texto = c.valor < max - 0.5f ? FaltaParaConsertar : "Barricada de tábuas inteira",
+                    pronto = true, dono = dono, id = ConstrucaoNaMira.OpcaoConsertar,
+                });
         }
 
         /// <summary>Só no anfitrião (o teste): as barricadas (a solta e as de tábuas: a vida, a máxima, o vão e o lado).</summary>

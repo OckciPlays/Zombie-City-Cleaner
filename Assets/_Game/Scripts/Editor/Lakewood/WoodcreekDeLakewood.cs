@@ -51,6 +51,8 @@ namespace ZombieCityCleaner.EditorTools
                 Undo.RecordObject(mapa, "A Woodcreek");
                 var desenho = Desenhar(mapa);
                 desenho.Gravar();
+                // (10/12/2026, a etapa 3 do Docs/32) a oficina mecânica no lote vazio da East Shore Highway
+                Debug.Log("[Lakewood] " + VeiculosDoMapaNoEditor.PorAOficina(mapa));
                 EditorUtility.SetDirty(mapa);
                 AssetDatabase.SaveAssets();
                 EditorUtility.DisplayProgressBar("Lakewood", "A Woodcreek: o plano", 0.6f);

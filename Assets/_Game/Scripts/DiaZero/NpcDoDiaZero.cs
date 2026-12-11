@@ -60,6 +60,29 @@ namespace ZombieCityCleaner.DiaZero
         float _fase;
         bool _andando;
 
+        // (02/12/2026, a etapa 2 do Docs/27) os clientes e quem come: o controlador dos moradores (a locomoção pelo "Speed", a
+        // mão na estante, o sentar), o caminho com as paradas (o tempo de cada trecho) e a sacola na mão
+        bool _morador;
+        float[] _trechos;
+        float _ciclo;
+        Transform _sacola;
+        static readonly int SpeedId = Animator.StringToHash("Speed"), PassoId = Animator.StringToHash("Passo");
+        static RuntimeAnimatorController _controladorDosMoradores;
+        static bool _procurouOControlador;
+
+        static RuntimeAnimatorController ControladorDosMoradores
+        {
+            get
+            {
+                if (_procurouOControlador) return _controladorDosMoradores;
+                _procurouOControlador = true;
+                var r = UI.RecursosDosMoradores.Carregar();
+                var corpo = r != null && r.corpo != null ? r.corpo.GetComponent<Moradores.CorpoDoMorador>() : null;
+                _controladorDosMoradores = corpo != null ? corpo.controlador : null;
+                return _controladorDosMoradores;
+            }
+        }
+
         const int SemJogador = ~((1 << 2) | (1 << 6) | (1 << 7) | (1 << 8) | (1 << 9) | (1 << 10) | (1 << 11));
 
         public void Iniciar(RuaDoDiaZero rua, LugarDeNpc l, int indice, Material particulas)
@@ -94,8 +117,27 @@ namespace ZombieCityCleaner.DiaZero
                 case Rotina.CortarGrama: _vel = 0.65f; break;
                 case Rotina.Faxineiro: _vel = 0.45f; _passo = 1.6f; _parado = 5f; break;
                 case Rotina.Comprar: _vel = 0.9f; _passo = 3.5f; _parado = 3.5f; break;
+                case Rotina.Cliente: _vel = 1.0f + (float)r.NextDouble() * 0.25f; break;
             }
             _desvio = (float)r.NextDouble() * Mathf.Max(1f, _total);
+            // (02/12/2026) o caminho com as paradas: o tempo de cada trecho, e o ciclo inteiro (as paradas mais os trechos)
+            if (l.paradas != null && _caminho != null && _caminho.Length > 1 && l.paradas.Length == _caminho.Length)
+            {
+                _trechos = new float[_caminho.Length];
+                _ciclo = 0f;
+                for (int i = 0; i < _caminho.Length; i++)
+                {
+                    _trechos[i] = Vector3.Distance(_caminho[i], _caminho[(i + 1) % _caminho.Length]) / Mathf.Max(0.3f, _vel);
+                    _ciclo += _trechos[i] + Mathf.Max(0f, l.paradas[i]);
+                }
+                _desvio = (float)r.NextDouble() * _ciclo;
+            }
+            if ((l.rotina == Rotina.Cliente || l.rotina == Rotina.Comendo) && _an != null && ControladorDosMoradores != null)
+            {
+                _an.runtimeAnimatorController = ControladorDosMoradores;
+                _morador = true;
+            }
+            if (l.rotina == Rotina.Cliente && l.sacolaDesde >= 0) Sacola(rua.material);
             _voz = gameObject.AddComponent<AudioSource>();
             _voz.spatialBlend = 1f;
             _voz.rolloffMode = AudioRolloffMode.Linear;
@@ -123,7 +165,8 @@ namespace ZombieCityCleaner.DiaZero
                 cap.radius = 0.28f;
             }
             Tocar("Parado");
-            AoChao(transform.position);
+            // (02/12/2026) quem come já está no chão da loja: o raio do chão bateria no tampo da mesa
+            if (l.rotina != Rotina.Comendo) AoChao(transform.position);
         }
 
         // o relógio da partida, menos as conversas: pela rede (o anfitrião guarda as pausas) ou, fora dela, nesta máquina
@@ -158,11 +201,25 @@ namespace ZombieCityCleaner.DiaZero
         void Tocar(string estado, float velocidade = 1f)
         {
             if (_an == null) return;
-            _an.speed = velocidade;
+            if (_morador)
+            {
+                // (02/12/2026) no controlador dos moradores, o parado e o andar são a mesma locomoção, pelo "Speed"
+                // o "Estante_*" toca uma vez e volta sozinho para a locomoção: ali o Speed precisa estar em 0 (senão ele anda
+                // no lugar, na frente da prateleira)
+                bool anda = estado == "Andar" || estado == "Correr";
+                _an.SetFloat(SpeedId, anda ? 1f : 0f);
+                _an.SetFloat(PassoId, anda ? Mathf.Clamp(_vel / 1.25f, 0.4f, 1.4f) : 1f);
+                if (anda || estado == "Parado") estado = "Locomocao";
+                _an.speed = 1f;
+            }
+            else _an.speed = velocidade;
             if (_animacao == estado) return;
             _animacao = estado;
+            _acaoDesde = Time.time;
             _an.CrossFadeInFixedTime(estado, 0.25f);
         }
+
+        float _acaoDesde;
 
         void AoChao(Vector3 p)
         {
@@ -189,6 +246,7 @@ namespace ZombieCityCleaner.DiaZero
                     if (d.sqrMagnitude > 0.01f) transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(d), Time.deltaTime * 5f);
                 }
             }
+            else if (_trechos != null && _ciclo > 0.1f) AndarComParadas(agora);   // (02/12/2026: os clientes)
             else if (_caminho != null && _total > 0.1f)
             {
                 // com as paradas (o faxineiro esfrega, quem compra olha a prateleira): anda 'passo' metros e para 'parado' s
@@ -233,7 +291,7 @@ namespace ZombieCityCleaner.DiaZero
             }
             else
             {
-                Tocar("Parado");
+                Tocar(Lugar.pose ?? "Parado");   // (02/12/2026: quem come na lanchonete, sentado)
                 // quem conversa olha para o outro
                 if (Par != null)
                 {
@@ -263,7 +321,8 @@ namespace ZombieCityCleaner.DiaZero
             }
             // acenar para quem chega perto (os parados; quem passeia, às vezes)
             var j = JogadorRede.Local;
-            if (j != null && t >= _proximoAceno && Lugar.rotina != Rotina.Correr && Lugar.rotina != Rotina.CortarGrama && Lugar.rotina != Rotina.Faxineiro)
+            if (j != null && t >= _proximoAceno && Lugar.rotina != Rotina.Correr && Lugar.rotina != Rotina.CortarGrama && Lugar.rotina != Rotina.Faxineiro &&
+                Lugar.rotina != Rotina.Comendo && !(Lugar.rotina == Rotina.Cliente && !_andando))
             {
                 var d = j.transform.position - transform.position;
                 float dist = d.magnitude;
@@ -273,6 +332,79 @@ namespace ZombieCityCleaner.DiaZero
                     _proximoAceno = t + Random.Range(25f, 45f);
                 }
             }
+        }
+
+        // (02/12/2026) o cliente: pelo relógio, parado num ponto (a ação dele, virado para o lugar) ou andando num trecho; a
+        // sacola na mão do caixa em diante
+        void AndarComParadas(double agora)
+        {
+            int n = _caminho.Length;
+            float tau = (float)((agora + _desvio) % _ciclo);
+            if (tau < 0f) tau += _ciclo;
+            for (int i = 0; i < n; i++)
+            {
+                float parado = Mathf.Max(0f, Lugar.paradas[i]);
+                if (tau < parado)
+                {
+                    _andando = false;
+                    AoChao(_caminho[i]);
+                    var o = Lugar.olhares != null && i < Lugar.olhares.Length ? Lugar.olhares[i] : Vector3.zero;
+                    o.y = 0f;
+                    if (o.sqrMagnitude > 0.001f) transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(o), Time.deltaTime * 5f);
+                    string acao = Lugar.acoes != null && i < Lugar.acoes.Length ? Lugar.acoes[i] : null;
+                    if (_morador && acao != null && _animacao == acao && acao.StartsWith("Estante") && parado - tau > 2.2f &&
+                        Time.time - _acaoDesde > 1f && !_an.IsInTransition(0) && _an.GetCurrentAnimatorStateInfo(0).IsName("Locomocao"))
+                        _animacao = null;
+                    Tocar(acao ?? "Parado");
+                    MostrarASacola(Lugar.sacolaDesde >= 0 && i > Lugar.sacolaDesde);
+                    return;
+                }
+                tau -= parado;
+                if (tau < _trechos[i])
+                {
+                    _andando = true;
+                    var a = _caminho[i];
+                    var b = _caminho[(i + 1) % n];
+                    AoChao(Vector3.Lerp(a, b, tau / Mathf.Max(0.001f, _trechos[i])));
+                    var dir = b - a;
+                    dir.y = 0f;
+                    if (dir.sqrMagnitude > 0.001f) transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), Time.deltaTime * 6f);
+                    Tocar("Andar", Mathf.Clamp(_vel / 1.35f, 0.4f, 1.3f));
+                    MostrarASacola(Lugar.sacolaDesde >= 0 && i >= Lugar.sacolaDesde);
+                    return;
+                }
+                tau -= _trechos[i];
+            }
+        }
+
+        static Mesh _malhaDaSacola;
+
+        // a sacola de papel (o fundo, as alças): uma malha só para todos, filha do NPC, na mão direita no LateUpdate
+        void Sacola(Material material)
+        {
+            if (_malhaDaSacola == null)
+            {
+                var o = new Obra(41, Medidas.DoJogo);
+                o.Caixa(new Vector3(0f, -0.17f, 0f), new Vector3(0.3f, 0.34f, 0.15f), "Papelao");
+                o.Caixa(new Vector3(0f, -0.005f, 0f), new Vector3(0.18f, 0.02f, 0.01f), "Papelao");
+                o.Caixa(new Vector3(0.05f, -0.29f, 0.0f), new Vector3(0.08f, 0.1f, 0.155f), "PlacaVermelha");
+                _malhaDaSacola = o.vis.ParaMesh("Sacola");
+                MalhaDeObra.Devolver(o.vis);
+                MalhaDeObra.Devolver(o.col);
+            }
+            var go = new GameObject("Sacola de compras");
+            go.transform.SetParent(transform, false);
+            go.AddComponent<MeshFilter>().sharedMesh = _malhaDaSacola;
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterial = material;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            go.SetActive(false);
+            _sacola = go.transform;
+        }
+
+        void MostrarASacola(bool mostrar)
+        {
+            if (_sacola != null && _sacola.gameObject.activeSelf != mostrar) _sacola.gameObject.SetActive(mostrar);
         }
 
         // ------------------------------------------------------------------ os gestos (por cima da animação)
@@ -358,6 +490,13 @@ namespace ZombieCityCleaner.DiaZero
                     Apontar(_bracoE, _anteE, f * 0.3f - c * 0.95f - d * 0.1f, 0.8f);
                     Apontar(_anteE, _maoE, f * 0.95f - c * 0.2f, 0.8f);
                     break;
+            }
+            // (02/12/2026) a sacola na mão direita, o braço caído ao lado do corpo
+            if (_sacola != null && _sacola.gameObject.activeSelf)
+            {
+                Apontar(_bracoD, _anteD, -c * 0.97f + d * 0.12f, 0.85f);
+                Apontar(_anteD, _maoD, -c * 0.95f + f * 0.1f, 0.85f);
+                _sacola.SetPositionAndRotation(_maoD.position, Quaternion.Euler(0f, transform.eulerAngles.y, 0f));
             }
             OlharPraQuemChega();
             Acenar(t, f, d, c);

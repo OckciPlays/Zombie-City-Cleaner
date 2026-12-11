@@ -20,7 +20,7 @@ namespace ZombieCityCleaner.EditorTools
     /// Menu: Zombie City Cleaner > Montar armas. Pode rodar de novo (o painel e os itens precisam da cidade montada, com
     /// o móvel "Painel_Armas" no salão do bunker e as marcas "Lugar de item").
     /// </summary>
-    public static class MontagemDasArmas
+    public static partial class MontagemDasArmas
     {
         const string Arte = "Assets/_Game/Art/Characters/Jogador";
         const string Malhas = Arte + "/Malhas";
@@ -390,6 +390,8 @@ namespace ZombieCityCleaner.EditorTools
         {
             Directory.CreateDirectory(ArtePersonagens + "/Materials");
             PrepararAsBrancasDoCorpo();
+            PrepararOMachado3P(false);   // (06/12/2026) o machado em 3ª pessoa, se o FBX dele já está no projeto (MontagemDasArmas.Machado3P.cs)
+            PrepararARecarga(false);   // (08/12/2026) a recarga nova do rifle e da submetralhadora, se o FBX já está no projeto (MontagemDasArmas.Recarga.cs)
             for (int p = 0; p < Personagens.Quantos; p++)
             {
                 ImportarPersonagem(p, MaterialDoCorpo(p));
@@ -420,6 +422,7 @@ namespace ZombieCityCleaner.EditorTools
                                c => Qual(c) == "Atirar" ? "Cigarro_Tragar" : Qual(c) == "Recarregar" ? "Cigarro_Peteleco" : "Cigarro_Segurar", ControladorTPDoCigarroDoPersonagem(p));
             }
             MontagemDoMixamoNoJogador.TrasDasArmasLongas();   // (26/11/2026: o andar de costas com o rifle, nas armas longas)
+            TrocarARecargaNosOverrides();   // (08/12/2026: a recarga nova no rifle e na submetralhadora; o laço acima regravou a de antes)
             AssetDatabase.SaveAssets();
         }
 
@@ -479,20 +482,30 @@ namespace ZombieCityCleaner.EditorTools
         /// cima, e o Blender gira também o spine (até 25° nos golpes do machado e do bastão): esse giro passa para o chest,
         /// quadro a quadro, e o spine fica no repouso, para o peito, os braços e a arma ficarem onde o Blender pôs.
         /// </summary>
-        static void CopiarAsBrancasDoCorpo()
+        static void CopiarAsBrancasDoCorpo() => CopiarClipesDoEsqueleto(FbxDasBrancas, PastaDasBrancas, n => n, false, _ => true);
+
+        /// <summary>
+        /// (06/12/2026) A cópia de qualquer FBX só com o esqueleto (as Brancas e o machado em 3ª pessoa): 'nomeDaCopia' dá o nome
+        /// de cada clipe copiado (null: fica de fora); 'comArma' mantém as curvas do osso "arma" (o machado em 3ª pessoa, que gira
+        /// nas mãos); 'trocarOSpine' diz, por clipe, se o giro do spine passa para o chest (os da camada dos braços).
+        /// </summary>
+        static void CopiarClipesDoEsqueleto(string fbx, string pasta, System.Func<string, string> nomeDaCopia, bool comArma, System.Func<string, bool> trocarOSpine)
         {
             const string Rig = "PrincipalBloco_Rig";
-            if (!AssetDatabase.IsValidFolder(PastaDasBrancas)) AssetDatabase.CreateFolder(ArtePersonagens, "Brancas");
+            if (!AssetDatabase.IsValidFolder(pasta)) AssetDatabase.CreateFolder(Path.GetDirectoryName(pasta).Replace('\\', '/'), Path.GetFileName(pasta));
             var repouso = AssetDatabase.LoadAssetAtPath<GameObject>(FbxDoPersonagem(0)).GetComponentsInChildren<Transform>(true).First(t => t.name == "spine");
             Vector3 pS0 = repouso.localPosition;
             Quaternion qS0 = repouso.localRotation;
             string[] eixosP = { "x", "y", "z" }, eixosQ = { "x", "y", "z", "w" };
-            foreach (var fonte in AssetDatabase.LoadAllAssetsAtPath(FbxDasBrancas).OfType<AnimationClip>().Where(c => !c.name.StartsWith("__preview__")))
+            foreach (var fonte in AssetDatabase.LoadAllAssetsAtPath(fbx).OfType<AnimationClip>().Where(c => !c.name.StartsWith("__preview__")))
             {
-                string caminho = $"{PastaDasBrancas}/{fonte.name}.anim";
+                string nomeNovo = nomeDaCopia(fonte.name);
+                if (nomeNovo == null) continue;
+                bool trocar = trocarOSpine(fonte.name);
+                string caminho = $"{pasta}/{nomeNovo}.anim";
                 var copia = AssetDatabase.LoadAssetAtPath<AnimationClip>(caminho);
                 bool nova = copia == null;
-                if (nova) copia = new AnimationClip { name = fonte.name };
+                if (nova) copia = new AnimationClip { name = nomeNovo };
                 else copia.ClearCurves();
                 copia.frameRate = fonte.frameRate;
                 var ligacoes = AnimationUtility.GetCurveBindings(fonte);
@@ -500,17 +513,35 @@ namespace ZombieCityCleaner.EditorTools
                 string chest = spine + "/chest";
                 AnimationCurve Curva(string osso, string propriedade) =>
                     AnimationUtility.GetEditorCurve(fonte, EditorCurveBinding.FloatCurve(osso, typeof(Transform), propriedade));
-                bool Trocada(EditorCurveBinding b) =>
+                bool Trocada(EditorCurveBinding b) => trocar && (
                     (b.path == spine && b.propertyName.StartsWith("m_LocalRotation")) ||
-                    (b.path == chest && (b.propertyName.StartsWith("m_LocalRotation") || b.propertyName.StartsWith("m_LocalPosition")));
+                    (b.path == chest && (b.propertyName.StartsWith("m_LocalRotation") || b.propertyName.StartsWith("m_LocalPosition"))));
                 foreach (var b in ligacoes)
                 {
-                    if (b.path == "arma" || b.path.EndsWith("/arma") || b.path.Contains("/arma/") || Trocada(b)) continue;
+                    bool daArma = b.path == "arma" || b.path.EndsWith("/arma") || b.path.Contains("/arma/");
+                    if ((daArma && !comArma) || Trocada(b)) continue;
                     var novo = b;
                     novo.path = string.IsNullOrEmpty(b.path) ? Rig : Rig + "/" + b.path;
                     AnimationUtility.SetEditorCurve(copia, novo, AnimationUtility.GetEditorCurve(fonte, b));
                 }
                 // o chest com o giro do spine (S0⁻¹·S·C, com o spine parado no lugar), e o spine no repouso
+                if (trocar) TrocarOSpine(fonte, copia, Rig, spine, chest, qS0, pS0);
+                var ajustes = AnimationUtility.GetAnimationClipSettings(copia);
+                ajustes.loopTime = fonte.name.EndsWith("_Segurar") || AnimationUtility.GetAnimationClipSettings(fonte).loopTime;   // (o Machado_Preso, 06/12/2026)
+                AnimationUtility.SetAnimationClipSettings(copia, ajustes);
+                if (nova) AssetDatabase.CreateAsset(copia, caminho);
+                else EditorUtility.SetDirty(copia);
+            }
+            AssetDatabase.SaveAssets();
+        }
+
+        // o chest com o giro do spine (S0⁻¹·S·C, com o spine parado no lugar), e o spine no repouso
+        static void TrocarOSpine(AnimationClip fonte, AnimationClip copia, string Rig, string spine, string chest, Quaternion qS0, Vector3 pS0)
+        {
+            {
+                string[] eixosP = { "x", "y", "z" }, eixosQ = { "x", "y", "z", "w" };
+                AnimationCurve Curva(string osso, string propriedade) =>
+                    AnimationUtility.GetEditorCurve(fonte, EditorCurveBinding.FloatCurve(osso, typeof(Transform), propriedade));
                 var qS = eixosQ.Select(e => Curva(spine, "m_LocalRotation." + e)).ToArray();
                 var pS = eixosP.Select(e => Curva(spine, "m_LocalPosition." + e)).ToArray();
                 var qC = eixosQ.Select(e => Curva(chest, "m_LocalRotation." + e)).ToArray();
@@ -551,13 +582,7 @@ namespace ZombieCityCleaner.EditorTools
                 }
                 for (int e = 0; e < 3; e++)
                     AnimationUtility.SetEditorCurve(copia, EditorCurveBinding.FloatCurve($"{Rig}/{chest}", typeof(Transform), "m_LocalPosition." + eixosP[e]), Suave(chaveP[e]));
-                var ajustes = AnimationUtility.GetAnimationClipSettings(copia);
-                ajustes.loopTime = fonte.name.EndsWith("_Segurar");
-                AnimationUtility.SetAnimationClipSettings(copia, ajustes);
-                if (nova) AssetDatabase.CreateAsset(copia, caminho);
-                else EditorUtility.SetDirty(copia);
             }
-            AssetDatabase.SaveAssets();
         }
 
         /// <summary>
@@ -570,6 +595,13 @@ namespace ZombieCityCleaner.EditorTools
             string Qual(string c) => c.Substring("Pistola_".Length);
             var segurar = AssetDatabase.LoadAssetAtPath<AnimationClip>($"{PastaDasBrancas}/{item}_Segurar.anim");
             var golpe = AssetDatabase.LoadAssetAtPath<AnimationClip>($"{PastaDasBrancas}/{item}_Golpe.anim");
+            // (06/12/2026) o machado em 3ª pessoa: o Segurar novo (com a volta no osso "arma") e, no Atirar (os sobreviventes de
+            // machado e quem ainda usar o "Fire"), o Diagonal do peito para cima (MontagemDasArmas.Machado3P.cs)
+            if (modelo == Itens.Modelo(Item.Machado) && TemOMachado3P)
+            {
+                segurar = ClipeDoMachado3P("Machado_Segurar");
+                golpe = ClipeDoMachado3P(DiagonalAndando);
+            }
             if (segurar != null && golpe != null)
                 MontarOverride(ControladorDoCorpo(p), fbx, CamadaDeCima, c => Qual(c) == "Atirar" ? golpe : segurar, ControladorTPDoItemDoPersonagem(p, modelo));
             else
@@ -800,6 +832,8 @@ namespace ZombieCityCleaner.EditorTools
             recarga.canTransitionToSelf = false; recarga.hasExitTime = false; recarga.duration = 0.06f; recarga.hasFixedDuration = true;
             MontagemDaAgua.PorONadoNoControlador(ctrl);   // o nado (07/11/2026), se o FBX dele já existe
             MontagemDaVara.PorAVaraNoControlador(ctrl);   // a vara de pesca (07/11/2026), se os clipes dela já existem
+            PorOMachadoNoControlador(ctrl);   // os golpes do machado em 3ª pessoa (06/12/2026), se os clipes já existem
+            PorOCorrerComArmaNoControlador(ctrl);   // a corrida com a submetralhadora (08/12/2026), se os clipes da recarga já existem
             EditorUtility.SetDirty(ctrl);
         }
 
@@ -821,6 +855,8 @@ namespace ZombieCityCleaner.EditorTools
                 string t = mascara.GetTransformPath(i);
                 mascara.SetTransformActive(i, t.EndsWith("/chest") || t.Contains("/chest/"));
             }
+            if (TemOMachado3P) PorAArmaNaMascara(mascara);   // (06/12/2026) o osso "arma" do machado em 3ª pessoa
+            if (TemARecargaNova) PorOPente2NaMascara(mascara);   // (08/12/2026) o pente novo na mão esquerda (a recarga nova)
             EditorUtility.SetDirty(mascara);
             return mascara;
         }

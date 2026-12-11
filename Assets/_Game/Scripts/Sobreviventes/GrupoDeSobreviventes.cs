@@ -31,6 +31,9 @@ namespace ZombieCityCleaner.Sobreviventes
         public bool emboscada;
         /// <summary>O grupo aliado (24/11/2026, o Capitão da primeira missão): nunca hostil aos jogadores (Sobrevivente.Escolta.cs).</summary>
         public bool aliado;
+        /// <summary>(10/12/2026, a Parte B) O acampamento da mata (AcampamentosDaMata; -1: nenhum) e o refúgio (os recrutados).</summary>
+        public int mata = -1;
+        public bool refugio;
         /// <summary>Quantos ainda vão nascer (16/11/2026: o grupo nasce um por quadro, SobreviventesDoMundo.NascerUm).</summary>
         public int nascendo;
         public readonly List<Sobrevivente> membros = new List<Sobrevivente>();
@@ -57,13 +60,13 @@ namespace ZombieCityCleaner.Sobreviventes
         public void Reservar(Vector3 p, Sobrevivente eu) => _protecoes[eu] = p;
         float _proximoDestino;
         // (as pessoas do acampamento não fogem: estão em casa; os do carro quebrado não largam o carro; os militares, a base)
-        public bool Fugindo => acampamento < 0 && cena < 0 && baseMilitar < 0 && quantos >= 2 && Vivos == 1 && nascendo == 0;
+        public bool Fugindo => acampamento < 0 && cena < 0 && baseMilitar < 0 && mata < 0 && !refugio && quantos >= 2 && Vivos == 1 && nascendo == 0;
 
         /// <summary>
         /// Contra os jogadores: o grupo de busca e os militares, sempre; o acampamento, depois que alguém feriu um deles; os
         /// do carro quebrado, depois de alguém mirar neles, chegar armado ou ferir um deles.
         /// </summary>
-        public bool Hostil => !aliado && (baseMilitar >= 0 || (cena >= 0 ? CarrosQuebradosDoMundo.Instancia != null && CarrosQuebradosDoMundo.Instancia.Hostil(cena)
+        public bool Hostil => !aliado && !refugio && (mata >= 0 ? SobreviventesDoMundo.MataHostil(mata) : baseMilitar >= 0 || (cena >= 0 ? CarrosQuebradosDoMundo.Instancia != null && CarrosQuebradosDoMundo.Instancia.Hostil(cena)
             : acampamento < 0 || (AcampamentosDoMundo.Instancia != null && AcampamentosDoMundo.Instancia.Hostil(acampamento))));
 
         public Sobrevivente Lider
@@ -119,7 +122,7 @@ namespace ZombieCityCleaner.Sobreviventes
                 inimigo = null;
                 temDestino = false;
             }
-            if (acampamento >= 0 || cena >= 0 || baseMilitar >= 0 || emboscada) return;   // o acampamento, o carro quebrado e a base não exploram: cada um no seu posto
+            if (acampamento >= 0 || cena >= 0 || baseMilitar >= 0 || emboscada || mata >= 0 || refugio) return;   // o acampamento, o carro quebrado e a base não exploram: cada um no seu posto
             var lider = Lider;
             if (estado != EstadoDoGrupo.Explorando || lider == null) return;
             bool chegou = temDestino && Vector3.Distance(lider.transform.position, destino) < 2.5f;

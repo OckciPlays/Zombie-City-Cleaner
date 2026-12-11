@@ -126,27 +126,74 @@ namespace ZombieCityCleaner.Loot
         /// </summary>
         public static float GiroDaSombra(Item tipo) => tipo == Item.Estacas ? 0f : tipo == Item.CercaFogo ? 90f : 180f;
 
-        /// <summary>A dica da armadilha na mira (o que resta dela e o E).</summary>
-        public string DicaDaArmadilha(Construcao c, ArmaJogador quem)
+        /// <summary>
+        /// As opções da armadilha na lista do E (04/12/2026, a etapa 2 do Docs/28; antes, a dica dela numa linha só): recolher
+        /// ou desmontar, com o que resta dela no texto (o pedido de sempre ao anfitrião). A cerca de fogo: com fogo na mão,
+        /// acender o pavio; sem, recolher (e, embaixo, como ela acende); acesa, só como ela está.
+        /// </summary>
+        internal void OpcoesDaArmadilha(Construcao c, ConstrucaoNaMira dono, List<OpcaoDoE> lista)
         {
             float max = MaximoDe(c);
+            const int vaga = ConstrucaoNaMira.VagaPrincipal;
+            string texto;
             switch (c.tipo)
             {
                 case Item.AlarmeLatas:
-                    return $"Alarme de latas ({Mathf.CeilToInt(c.valor)} de {max:0} toques)   ·   [E] Recolher" + (c.valor > max * 0.5f ? "" : " (o barbante está gasto: sobra 1 sucata)");
+                {
+                    int n = Mathf.CeilToInt(c.valor);
+                    bool gasto = !(c.valor > max * 0.5f);
+                    int chave = n * 2 + (gasto ? 1 : 0);
+                    texto = dono.Guardado(vaga, chave)
+                            ?? dono.Guardar(vaga, chave, gasto ? $"Recolher o alarme de latas ({n} de {max:0} toques; o barbante está gasto: sobra 1 sucata)"
+                                                                : $"Recolher o alarme de latas ({n} de {max:0} toques)");
+                    break;
+                }
                 case Item.TapetePregos:
-                    return $"Tapete de pregos ({Mathf.CeilToInt(c.valor)} de {max:0} usos)   ·   [E] Recolher";
+                {
+                    int n = Mathf.CeilToInt(c.valor);
+                    texto = dono.Guardado(vaga, n) ?? dono.Guardar(vaga, n, $"Recolher o tapete de pregos ({n} de {max:0} usos)");
+                    break;
+                }
                 case Item.Estacas:
+                {
                     float pct = c.valor / max * 100f;
-                    return $"Estacas ({Mathf.CeilToInt(pct)}%)   ·   [E] Desmontar" + (pct >= A.EstacasVoltamCom ? "" : " (sobram 2 madeiras)");
+                    int p = Mathf.CeilToInt(pct);
+                    bool voltam = pct >= A.EstacasVoltamCom;
+                    int chave = p * 2 + (voltam ? 1 : 0);
+                    texto = dono.Guardado(vaga, chave)
+                            ?? dono.Guardar(vaga, chave, voltam ? $"Desmontar as estacas ({p}%)" : $"Desmontar as estacas ({p}%, sobram 2 madeiras)");
+                    break;
+                }
                 case Item.CercaFogo:
+                {
                     if (c.valor > 0f)
-                        return $"Cerca de fogo acesa ({Mathf.CeilToInt(Mathf.Max(0f, c.valor - Agora))} s)" + (ChuvaEm(c.pos) ? "   ·   a chuva está apagando" : "");
+                    {
+                        // acesa: só queima (o E não faz nada)
+                        int s = Mathf.CeilToInt(Mathf.Max(0f, c.valor - Agora));
+                        bool chuva = ChuvaEm(c.pos);
+                        int chave = s * 2 + (chuva ? 1 : 0);
+                        lista.Add(new OpcaoDoE
+                        {
+                            texto = dono.Guardado(ConstrucaoNaMira.VagaDoAviso, chave)
+                                    ?? dono.Guardar(ConstrucaoNaMira.VagaDoAviso, chave, chuva ? $"Cerca de fogo acesa ({s} s): a chuva está apagando" : $"Cerca de fogo acesa ({s} s)"),
+                            pronto = true, dono = dono, id = ConstrucaoNaMira.Aviso,
+                        });
+                        return;
+                    }
                     var j = JogadorRede.Local;
-                    if (j != null && (j.TochaAcesa || j.LampiaoAceso)) return "Cerca de fogo   ·   [E] Acender o pavio";
-                    return "Cerca de fogo apagada   ·   [E] Recolher   ·   acende com fogo na mão";
+                    if (j != null && (j.TochaAcesa || j.LampiaoAceso))
+                    {
+                        lista.Add(new OpcaoDoE { texto = "Acender o pavio da cerca de fogo", dono = dono, id = ConstrucaoNaMira.OpcaoUsar });
+                        return;
+                    }
+                    lista.Add(new OpcaoDoE { texto = "Recolher a cerca de fogo", dono = dono, id = ConstrucaoNaMira.OpcaoUsar });
+                    lista.Add(new OpcaoDoE { texto = "Com fogo na mão (a tocha ou o lampião), o pavio acende", pronto = true, dono = dono, id = ConstrucaoNaMira.Aviso });
+                    return;
+                }
+                default:
+                    return;
             }
-            return null;
+            lista.Add(new OpcaoDoE { texto = texto, dono = dono, id = ConstrucaoNaMira.OpcaoUsar });
         }
 
         // ------------------------------------------------------------------ o anfitrião: quem passa

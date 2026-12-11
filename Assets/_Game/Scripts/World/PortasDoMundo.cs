@@ -393,6 +393,15 @@ namespace ZombieCityCleaner.World
             }
         }
 
+        /// <summary>
+        /// O material das folhas numa cena sem o mapa (04/12/2026: a cena de teste do E, Scenes/Testes/TesteDoE, não tem o
+        /// TerrenoDoMundo nem o Lakewood, de onde ele vem).
+        /// </summary>
+        public void UsarMaterial(Material m)
+        {
+            if (m != null) _material = m;
+        }
+
         // a folha (a origem na dobradiça, ao longo do +X), com as duas almofadas dos dois lados e a maçaneta atravessada
         Mesh Malha(float largura, float altura, string cor)
         {

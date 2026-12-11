@@ -12,6 +12,7 @@ from v3_mosin import *  # noqa: F401,F403  (as constantes e o construir da v3)
 NOME = "Sniper3Leve"
 FOTO = "sniper_v3_leve"
 LUNETA_LEVE = True
+PENTE_LISO = True  # 08/12/2026: o fundo do pente sem os degraus (v3_mosin.pente_fechado)
 _P = "mosin9130 "
 DECIMAR = {
     _P + "stock": 0.5,

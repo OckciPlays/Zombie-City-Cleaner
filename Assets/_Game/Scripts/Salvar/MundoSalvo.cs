@@ -13,6 +13,13 @@ namespace ZombieCityCleaner.Salvar
     public enum ModoDeSalvar : byte { Automatico, AoSair, Dormindo }
 
     /// <summary>
+    /// O modo de jogo do Lakewood (10/12/2026, o Docs/32-Os-Dois-Modos-e-o-Mapa.md, a pedido do Pedro: "Modo campanha" e "Modo
+    /// sobrevivência"), escolhido no Novo jogo: a campanha é o D0, as missões e o bunker; a sobrevivência pula tudo isso e é só
+    /// viver no mapa. Os saves e os personagens de antes são da campanha (o 0).
+    /// </summary>
+    public enum ModoDeJogo : byte { Campanha, Sobrevivencia }
+
+    /// <summary>
     /// O mundo salvo, no computador de quem hospeda (<c>Application.persistentDataPath/Mundos/&lt;id&gt;.json</c>): o pedido
     /// (a semente, o tamanho, o nome e a versão do gerador), o modo de salvar, o dia e a hora, o clima, o que está no chão,
     /// os carros, as construções, a mobília aberta, os sustos já dados e onde cada personagem estava. O mapa sai da semente
@@ -72,6 +79,13 @@ namespace ZombieCityCleaner.Salvar
         /// <see cref="campanhaComDiaZero"/> diz que houve (World.MundoDeLakewood.RestaurarACampanha).
         /// </summary>
         public bool campanhaComOBunker;
+        /// <summary>O modo de jogo (10/12/2026, o Docs/32: <see cref="ModoDeJogo"/>); 0, a campanha, num save de antes.</summary>
+        public int modoDeJogo;
+        /// <summary>
+        /// Os veículos do mapa da sobrevivência que já nasceram neste mundo (10/12/2026, a etapa 3 do Docs/32: um bit por
+        /// lugar, World.LakewoodNaCena.VeiculosDoMapa.cs); 0 num save de antes.
+        /// </summary>
+        public int veiculosDoMapa;
         /// <summary>
         /// (25/11/2026, o save do Dia 0: o jogo grava no Dia 0 e na fuga, e o Continuar volta neles) A carteira de cada
         /// jogador no Dia 0, pela chave do personagem (o clientId muda de uma sessão para outra). Vazia fora da época de antes
@@ -103,6 +117,10 @@ namespace ZombieCityCleaner.Salvar
         public List<long> arvoresCortadas = new List<long>();
         /// <summary>As árvores caídas no chão, ainda sem virar toras (18/11/2026, o Lakewood).</summary>
         public List<World.TroncoNoChao> troncosNoChao = new List<World.TroncoNoChao>();
+        /// <summary>A altura do toco de cada árvore cortada (05/12/2026, o Lakewood: a árvore se parte no corte do machado).</summary>
+        public List<World.TocoDaArvore> tocosDasArvores = new List<World.TocoDaArvore>();
+        /// <summary>Os machados cravados na madeira (05/12/2026, Docs/30, a etapa 4: o jogador largou o cabo do machado preso).</summary>
+        public List<World.MachadoCravado> machadosCravados = new List<World.MachadoCravado>();
         /// <summary>Os painéis de metal desmontados (09/11/2026, a sucata; o número do PaineisDeSucata).</summary>
         public List<int> paineisDesmontados = new List<int>();
         public List<int> sustos = new List<int>();
@@ -169,18 +187,33 @@ namespace ZombieCityCleaner.Salvar
         /// <summary>O id do próximo NPC (quem for sorteado depois).</summary>
         public int proximoMorador = 1;
 
+        // (10/12/2026, a Parte B do Docs/32: um save de antes vem com as listas vazias e o 0: sorteia e começa do 1)
+        public List<AcampamentoDaMataSalvo> acampamentosDaMata = new List<AcampamentoDaMataSalvo>();
+        public List<CandidatoSalvo> candidatosDoRefugio = new List<CandidatoSalvo>();
+        public List<int> geracoesDosCarros = new List<int>();
+        public List<RecrutadoSalvo> recrutados = new List<RecrutadoSalvo>();
+        public int proximoRecrutado;
+        public List<string> lugaresDescobertos = new List<string>();
+        // o lugar fixo do refúgio (o núcleo a até 2 m daqui é o do refúgio; sem temRefugio, o refúgio ainda não existe)
+        public Vector3 refugio;
+        public bool temRefugio;
+
         /// <summary>O NPC do mundo com o id (no bunker ou no mapa), ou null.</summary>
         public FichaDoMorador NpcDoId(int id) => moradores?.Find(f => f.id == id) ?? npcsDoMapa?.Find(f => f.id == id);
 
         public ModoDeSalvar Modo => (ModoDeSalvar)Mathf.Clamp(modo, 0, 2);
+        /// <summary>O modo de jogo (10/12/2026, o Docs/32): a campanha ou a sobrevivência; 0 (a campanha) num save de antes.</summary>
+        public ModoDeJogo Jogo => (ModoDeJogo)Mathf.Clamp(modoDeJogo, 0, 1);
+        public bool Sobrevivencia => lakewood && Jogo == ModoDeJogo.Sobrevivencia;
         public PedidoDoMundo Pedido => new PedidoDoMundo
         {
             semente = semente, tamanho = (TamanhoDoMundo)Mathf.Clamp(tamanho, 0, 2), nome = nome, diaZero = false, fogoAmigo = fogoAmigo,
         };
 
         /// <summary>Um jogo novo do Lakewood (a semente vem da partida, no primeiro salvamento).</summary>
-        public static MundoSalvo NovoNoLakewood(ModoDeSalvar modo) => new MundoSalvo
+        public static MundoSalvo NovoNoLakewood(ModoDeSalvar modo, ModoDeJogo jogo = ModoDeJogo.Campanha) => new MundoSalvo
         {
+            modoDeJogo = (int)jogo,
             id = Guid.NewGuid().ToString("N"),
             nome = "Condado de Lakewood",
             lakewood = true,
@@ -216,7 +249,9 @@ namespace ZombieCityCleaner.Salvar
             string quando = DateTime.TryParse(salvoEm, out var d) ? d.ToString("dd/MM/yyyy HH:mm") : "";
             string onde = NoDiaZero ? "Dia 0" : NaFuga ? "a fuga"
                 : $"dia {dia} · {Mathf.FloorToInt(hora):00}:{Mathf.FloorToInt(hora % 1f * 60f):00}";
-            return $"{onde} · {NomeDoModo(Modo)} · {quando}";
+            // (10/12/2026, o Docs/32) no Lakewood, o modo de jogo na frente
+            string jogo = !lakewood ? "" : Jogo == ModoDeJogo.Sobrevivencia ? "Sobrevivência · " : "Campanha · ";
+            return $"{jogo}{onde} · {NomeDoModo(Modo)} · {quando}";
         }
 
         /// <summary>(25/11/2026, o save do Dia 0) Um jogo do Lakewood salvo no Dia 0.</summary>
@@ -350,6 +385,7 @@ namespace ZombieCityCleaner.Salvar
                         modo = m.modo, fogoAmigo = m.fogoAmigo, criadoEm = m.criadoEm, salvoEm = m.salvoEm, dia = m.dia, hora = m.hora, temEstado = true,
                         // (25/11/2026, o save do Dia 0: a lista mostra "Dia 0" ou "a fuga")
                         faseDaCampanha = m.faseDaCampanha, passoDaCampanha = m.passoDaCampanha,
+                        modoDeJogo = m.modoDeJogo,   // (10/12/2026, o Docs/32: a lista mostra o modo, e o menu, os personagens dele)
                     });
                 }
                 catch (Exception e)
@@ -511,6 +547,10 @@ namespace ZombieCityCleaner.Salvar
     public class CarroQuebradoSalvo
     {
         public int estado, mortos, pneu, falta;
+        /// <summary>(10/12/2026, Docs/32, a etapa 4) a vaga do carro no Lakewood mais 1 (0: um save de antes, sem vaga), o dia
+        /// em que ele se resolveu (0: não resolvido) e quantos dias ele espera para dar lugar a outro.</summary>
+        public int vaga;
+        public float resolvido, espera;
     }
 
     /// <summary>Uma marca do mapa: o tipo (1 marca, 2 anotação), o ponto no mundo, a cor, o texto e quem marcou.</summary>
@@ -570,4 +610,15 @@ namespace ZombieCityCleaner.Salvar
         public int tipo, origem;
         public List<ItemSalvo> itens = new List<ItemSalvo>();
     }
+
+    // (10/12/2026, a Parte B do Docs/32) os acampamentos da mata, os candidatos do convite e os recrutados (os enums em int:
+    // é JsonUtility; o espaço é o do MUNDO)
+    [Serializable] public class AcampamentoDaMataSalvo
+    { public Vector3 centro; public float giro, desde; public int semente, tipo, pessoas, estado, mortos, saidos, pedido, item, quantos, dica, descoberto; }
+
+    [Serializable] public class CandidatoSalvo
+    { public int origem, indice, lugar, semente, estado, tentativas, dia, roupa, arma, branca, mulher; public float desde; }
+
+    [Serializable] public class RecrutadoSalvo
+    { public int id, semente, roupa, arma, branca, mulher, origem, indice, lugar, prefere, trabalho, estado, fome, cansaco, vida; public float voltaEm; }
 }

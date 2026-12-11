@@ -118,7 +118,8 @@ namespace ZombieCityCleaner.DiaZero
             _quadroDaFuga = Time.frameCount;
             var lw = LakewoodNaCena.Instancia;
             if (lw == null) return;
-            // as pessoas e os carros do dia normal saem
+            // as pessoas e os carros do dia normal saem (02/12/2026: e os clientes das lojas)
+            ClientesDasLojas.TirarTodos();
             var npcs = GetComponent<NpcsDoDiaZero>();
             GameObject npc = npcs != null ? npcs.npc : null;
             Material particulas = npcs != null ? npcs.particulas : null;
