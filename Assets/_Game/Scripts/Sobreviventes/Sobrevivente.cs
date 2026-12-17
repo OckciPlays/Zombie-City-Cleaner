@@ -17,7 +17,9 @@ namespace ZombieCityCleaner.Sobreviventes
     /// </summary>
     public enum PapelDoSobrevivente : byte { Lider, Busca, Guarda, Comerciante, Morador, Mecanico, Vigia, Militar,
         // (10/12/2026, a Parte B do Docs/32) o morador de um acampamento da mata e o recrutado do refúgio
-        Acampado, Recrutado }
+        Acampado, Recrutado,
+        // (11/12/2026, a Parte C do Docs/33, lote 1: os contratos; só crescem no fim) o NPC de um clã rival e o morador de uma base
+        Rival, MoradorDaBase }
 
     /// <summary>O que vai pela rede de cada sobrevivente: a semente (as roupas), a arma, o tipo de roupa, o grupo e o papel.</summary>
     public struct IdentidadeDoSobrevivente : INetworkSerializeByMemcpy, IEquatable<IdentidadeDoSobrevivente>
@@ -96,6 +98,18 @@ namespace ZombieCityCleaner.Sobreviventes
         bool _vestidoUmaVez, _caido;
         ParteDoSobrevivente[] _partes;
 
+        // (11/12/2026, a Parte C, lote 1) a identidade dada antes do Spawn (o molde do CorpoDoMorador.Preparar): escrever a
+        // NetworkVariable antes do spawn dava o aviso "NetworkVariable is written to, but doesn't know its NetworkBehaviour yet"
+        IdentidadeDoSobrevivente _identidadeInicial;
+        bool _comIdentidade;
+
+        /// <summary>No anfitrião, antes do Spawn: quem é (vai junto com o corpo; o OnNetworkSpawn escreve a Identidade).</summary>
+        public void Preparar(IdentidadeDoSobrevivente quem)
+        {
+            _identidadeInicial = quem;
+            _comIdentidade = true;
+        }
+
         void Awake()
         {
             _partes = GetComponentsInChildren<ParteDoSobrevivente>(true);
@@ -104,6 +118,8 @@ namespace ZombieCityCleaner.Sobreviventes
 
         public override void OnNetworkSpawn()
         {
+            if (IsServer && _comIdentidade) { Identidade.Value = _identidadeInicial; _comIdentidade = false; }   // (11/12/2026, a Parte C: o Preparar)
+            if (IsServer && _ajoelhadoInicial) { _ajoelhado.Value = true; _ajoelhadoInicial = false; }   // (11/12/2026: o NascerAjoelhado antes do Spawn)
             Todos.Add(this);
             Identidade.OnValueChanged += AoMudarIdentidade;
             _morto.OnValueChanged += AoMudarMorto;
@@ -125,6 +141,9 @@ namespace ZombieCityCleaner.Sobreviventes
             if (Identidade.Value.papel == PapelDoSobrevivente.Acampado && GetComponent<DiaZero.ConversaComNpc>() == null) DiaZero.ConversaComNpc.Por(gameObject, new ConversaDaMata(this));
             // (10/12/2026, a Parte B: M8) o recrutado do refúgio: E conversa (ConversaDoRecrutado.cs)
             if (Identidade.Value.papel == PapelDoSobrevivente.Recrutado && GetComponent<DiaZero.ConversaComNpc>() == null) DiaZero.ConversaComNpc.Por(gameObject, new ConversaDoRecrutado(this));
+            // (11/12/2026, a Parte C, lote 2: o D7b) o morador e o guarda de uma base aliada (a North Shore, a serraria): E conversa
+            // com o estilo Cidadela (ConversaDaCidadela.cs; o comerciante continua com o ComercianteNaMira)
+            if (ConversaDaCidadela.Serve(this) && GetComponent<DiaZero.ConversaComNpc>() == null) DiaZero.ConversaComNpc.Por(gameObject, new ConversaDaCidadela(this));
             AoMudarLuz(false, _luz.Value);
             if (_morto.Value) Cair(true);
             if (IsServer) AoNascerNoServidor();
@@ -259,6 +278,7 @@ namespace ZombieCityCleaner.Sobreviventes
                 _proximoLigar = Time.time + 0.5f;
                 LigarOAgente();
             }
+            if (PensarDevagar()) return;   // (11/12/2026, a Parte C, lote 2: o cérebro lento, Sobrevivente.Lento.cs)
             Pensar();
         }
 
@@ -267,7 +287,7 @@ namespace ZombieCityCleaner.Sobreviventes
         // no anfitrião: o agente liga quando há NavMesh embaixo (até 2 m)
         void LigarOAgente()
         {
-            if (agente == null || agente.enabled || _morto.Value || NaCacamba || NoBanco) return;
+            if (agente == null || agente.enabled || _morto.Value || NaCacamba || NoBanco || SemAgenteNaArena) return;   // (15/12/2026, o F12: o gladiador na escada)
             // (o chão primeiro: perto, na altura dos pés; senão, o mais perto, sem subir mais de meio metro, como no tampo
             // de um balcão)
             if (!NavMesh.SamplePosition(transform.position, out var hit, 0.6f, NavMesh.AllAreas)
@@ -283,6 +303,8 @@ namespace ZombieCityCleaner.Sobreviventes
         public bool Comercio(out int acampamento, out int banca, out CategoriaDoComercio categoria)
         {
             var id = Identidade.Value;
+            // (12/12/2026, a Parte C, lote 3, onda 2: o F11c) o feirante da pedreira: o acampamento da feira, sem planta
+            if (AcampamentosDoMundo.ComercioDaFeira(id, out acampamento, out banca, out categoria)) return true;
             acampamento = id.grupo - AcampamentosDoMundo.GrupoBase;
             banca = -1;
             categoria = default;

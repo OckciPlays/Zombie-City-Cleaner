@@ -107,6 +107,7 @@ namespace ZombieCityCleaner.Loot
             };
             _areas.Add(a);
             EstouroRpc(centro, a.id, chao, a.raio, a.resta, f.tamanho);
+            DanoDaExplosaoNasConstrucoes(centro, f);   // (11/12/2026, a Parte C, lote 2: o muro e o portão perdem vida; ConstrucoesNoMundo.Invasao.cs)
         }
 
         // há uma parede entre a explosão e quem está perto? (o carro que explode e as pessoas em volta dele não contam)

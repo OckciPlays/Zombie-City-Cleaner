@@ -257,8 +257,50 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 8299085035455963684, guid: 9155e127c9f6a024b8e9b87fd33c9e70, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1596142403785423422}
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 9155e127c9f6a024b8e9b87fd33c9e70, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 3297553937040200074}
   m_SourcePrefab: {fileID: 100100000, guid: 9155e127c9f6a024b8e9b87fd33c9e70, type: 3}
+--- !u!1 &1595964651019447018 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 9155e127c9f6a024b8e9b87fd33c9e70, type: 3}
+  m_PrefabInstance: {fileID: 1938633291575138235}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &3297553937040200074
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1595964651019447018}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 20b3cdb0f5a4b10478cb97835fd548cb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ZombieCityCleaner.Player.MalhasDasVaras
+  pele: {fileID: 6030673750536232560}
+  malhas:
+  - {fileID: 4300000, guid: db4770d543402fb45a3079455164c30b, type: 2}
+  - {fileID: 4300000, guid: 5b71be66ced13dd47abe49d8aa7edf33, type: 2}
+  - {fileID: 4300000, guid: 39dcdbc57efedc74aa2c0be747aaf494, type: 2}
+  - {fileID: 4300000, guid: d9d059fe1fb8e5a4dbaccf3850af0166, type: 2}
+  - {fileID: 4300000, guid: c850130012876954dbec57fa3e40059d, type: 2}
+  manivela: {fileID: 0}
+  manivelas:
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  submalhaDaVara: 1
+  normal: {fileID: 2100000, guid: f974b0e92469f354ea110e2f089cac7e, type: 2}
+  mistica: {fileID: 2100000, guid: 292426ee3802a654d8037e6097b99f02, type: 2}
+--- !u!137 &6030673750536232560 stripped
+SkinnedMeshRenderer:
+  m_CorrespondingSourceObject: {fileID: 5284456731213629899, guid: 9155e127c9f6a024b8e9b87fd33c9e70, type: 3}
+  m_PrefabInstance: {fileID: 1938633291575138235}
+  m_PrefabAsset: {fileID: 0}
 --- !u!4 &7623236734474122655 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 8299085035455963684, guid: 9155e127c9f6a024b8e9b87fd33c9e70, type: 3}

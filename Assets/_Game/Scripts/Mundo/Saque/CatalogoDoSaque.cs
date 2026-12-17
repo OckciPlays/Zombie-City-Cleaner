@@ -381,6 +381,9 @@ namespace ZombieCityCleaner.Mundo
         {
             if (unidade < PontoDeMovel.Farmacia) return null;
             if (unidade == PontoDeMovel.Farmacia || unidade == PontoDeMovel.Hospital) return comodo == "rouparia" ? RegraDaRouparia : RegraDaFarmacia;
+            // (11/12/2026, a Parte C, lote 1) o baú e o caixote dos lugares (SaqueDoLugar): a regra da unidade do lugar inteira (o
+            // que vai dentro deles é o "dentro" dela); nas outras unidades, nenhuma
+            if (comodo == "caixa") return RegraDoLugar(unidade);
             // as outras lojas (23/11/2026): o escritório e o banheiro iguais em todas; o salão e os fundos pelo tipo
             if (comodo == "escritorio") return RegraDoEscritorioDaLoja;
             if (comodo == "banheiro") return RegraDoBanheiroDaLoja;
@@ -394,6 +397,9 @@ namespace ZombieCityCleaner.Mundo
                 PontoDeMovel.Ferragens => RegraDasFerragens,
                 PontoDeMovel.Esportes => RegraDosEsportes,
                 PontoDeMovel.Galpao => RegraDoGalpao,
+                // (11/12/2026, a Parte C, lote 1) os móveis antigos dos lugares: a fazenda, a base militar, a usina e o rival
+                PontoDeMovel.Fazenda or PontoDeMovel.Militar or PontoDeMovel.Usina or PontoDeMovel.Rival => RegraDoLugar(unidade),
+                PontoDeMovel.MilitarForte => RegraDoLugar(unidade),   // (12/12/2026, a Parte C, lote 3: o F10b, o comando do Fort Crowley)
                 _ => RegraDasVariedades,
             };
         }
@@ -416,6 +422,34 @@ namespace ZombieCityCleaner.Mundo
         static readonly Regra RegraDoGalpao = Tudo(EspecieDoSaque.Ferramenta | EspecieDoSaque.Galao | EspecieDoSaque.Luz | EspecieDoSaque.Machado |
                                                    EspecieDoSaque.Pano | EspecieDoSaque.Mochila | EspecieDoSaque.Limpeza | EspecieDoSaque.Comida | EspecieDoSaque.Bebida);
         static readonly Regra RegraDoBanheiroDaLoja = Tudo(EspecieDoSaque.Remedio | EspecieDoSaque.Limpeza);
+
+        // (11/12/2026, a Parte C do Docs/33, lote 1: a tabela 8.1 do projeto) as unidades dos lugares, em cima, atrás das portas e
+        // tampas (e dentro dos baús e caixotes: SaqueDoLugar) e nas gavetas: a fazenda (as gavetas só com as ferramentas, sem a
+        // munição: a gaveta sortearia 9 mm, 5,56 e 7,62; os cartuchos 12 vêm à parte, nos baús), a base militar, a usina e o
+        // rival (os lotes 2 e 3)
+        static readonly Regra RegraDaFazenda = G(EspecieDoSaque.Ferramenta | EspecieDoSaque.Comida | EspecieDoSaque.Lenha | EspecieDoSaque.Galao,
+                                                 EspecieDoSaque.Ferramenta | EspecieDoSaque.Comida | EspecieDoSaque.Bebida | EspecieDoSaque.Pano | EspecieDoSaque.Galao,
+                                                 EspecieDoSaque.Ferramenta, 1f);
+        static readonly Regra RegraDaBaseMilitar = G(EspecieDoSaque.Comida | EspecieDoSaque.Luz | EspecieDoSaque.Remedio,
+                                                     Armas | EspecieDoSaque.Comida | EspecieDoSaque.Remedio | EspecieDoSaque.Luz,
+                                                     EspecieDoSaque.Municao | EspecieDoSaque.Remedio, 1f);
+        static readonly Regra RegraDaUsina = G(EspecieDoSaque.Ferramenta | EspecieDoSaque.Luz | EspecieDoSaque.Escritorio,
+                                               EspecieDoSaque.Ferramenta | EspecieDoSaque.Galao | EspecieDoSaque.Luz,
+                                               EspecieDoSaque.Escritorio | EspecieDoSaque.Ferramenta, 1f);
+        static readonly Regra RegraDoRival = G(EspecieDoSaque.Comida | EspecieDoSaque.Bebida | EspecieDoSaque.Remedio,
+                                               Armas | EspecieDoSaque.Comida | EspecieDoSaque.Remedio,
+                                               EspecieDoSaque.Municao, 1f);
+
+        /// <summary>A regra de uma unidade dos lugares (1010–1013), ou null nas outras.</summary>
+        static Regra RegraDoLugar(int unidade) => unidade switch
+        {
+            PontoDeMovel.Fazenda => RegraDaFazenda,
+            PontoDeMovel.Militar => RegraDaBaseMilitar,
+            PontoDeMovel.MilitarForte => RegraDaBaseMilitar,   // (F10b: a mesma regra; as armas reais 5 vezes mais, SaqueDoLugar.FatorDasArmas)
+            PontoDeMovel.Usina => RegraDaUsina,
+            PontoDeMovel.Rival => RegraDoRival,
+            _ => null,
+        };
 
         /// <summary>O que o lugar do móvel aceita: em cima, atrás de uma porta ou tampa, ou numa gaveta.</summary>
         public static EspecieDoSaque Aceita(Regra r, LugarDoSaque l) =>
@@ -468,6 +502,12 @@ namespace ZombieCityCleaner.Mundo
             PontoDeMovel.VinteQuatroHoras => (8, 16),
             PontoDeMovel.Armas => (6, 12),
             PontoDeMovel.Galpao => (10, 20),
+            // os lugares da Parte C (11/12/2026, lote 1)
+            PontoDeMovel.Fazenda => (8, 16),
+            PontoDeMovel.Militar => (8, 14),
+            PontoDeMovel.MilitarForte => (8, 14),   // (F10b)
+            PontoDeMovel.Usina => (6, 12),
+            PontoDeMovel.Rival => (6, 12),
             _ => (6, 14),
         };
 
@@ -481,7 +521,7 @@ namespace ZombieCityCleaner.Mundo
         /// <summary>As chances da unidade: as da farmácia, as do hospital, ou as de todo o mapa (<see cref="Chances"/>).</summary>
         public static float[] ChancesDa(int unidade) =>
             unidade == PontoDeMovel.Farmacia ? ChancesDaFarmacia : unidade == PontoDeMovel.Hospital ? ChancesDoHospital
-            : unidade == PontoDeMovel.Armas || unidade < PontoDeMovel.Farmacia ? Chances : ChancesDasLojas;
+            : unidade == PontoDeMovel.Armas || unidade == PontoDeMovel.Militar || unidade == PontoDeMovel.MilitarForte || unidade < PontoDeMovel.Farmacia ? Chances : ChancesDasLojas;   // (11/12/2026, a Parte C: a base militar com as do mapa; 12/12, o F10b: o comando do forte também)
 
         /// <summary>As raridades nas outras lojas (23/11/2026): o que sobrou nas prateleiras é quase tudo comum (55, 33 e 12).</summary>
         public static readonly float[] ChancesDasLojas = { 0.55f, 0.33f, 0.12f, 0f, 0f };

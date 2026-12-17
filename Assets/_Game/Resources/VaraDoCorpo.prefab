@@ -162,6 +162,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 2137091781953457510}
+  - component: {fileID: 2489088119230979358}
   m_Layer: 0
   m_Name: VaraDoCorpo
   m_TagString: Untagged
@@ -185,6 +186,35 @@ Transform:
   - {fileID: 8538838225702550187}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2489088119230979358
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4501971966771268695}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 20b3cdb0f5a4b10478cb97835fd548cb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ZombieCityCleaner.Player.MalhasDasVaras
+  pele: {fileID: 3602389155051510101}
+  malhas:
+  - {fileID: 4300000, guid: f43ecfe39a3a62c4a9fe87d1318aec74, type: 2}
+  - {fileID: 4300000, guid: b99c7b2f55d5e4c47952d0aedd7e5c03, type: 2}
+  - {fileID: 4300000, guid: 411ecdb37420f83428c6d179bf0863a2, type: 2}
+  - {fileID: 4300000, guid: f539bab7d5420de41bc1fc91e778af44, type: 2}
+  - {fileID: 4300000, guid: 5d84ea391c6f34e46860aac5c3985b9a, type: 2}
+  manivela: {fileID: 2497102465811036950}
+  manivelas:
+  - {fileID: 9030315090228833648, guid: 765704538c785974fbbe17dfc0b658bc, type: 3}
+  - {fileID: 9030315090228833648, guid: 40f6c1a961f339e4fafe449075a05de7, type: 3}
+  - {fileID: 9030315090228833648, guid: 85419d7a866842b4eaeb24eb17462143, type: 3}
+  - {fileID: 9030315090228833648, guid: 216f46a91c5331940bf84fd4af4ab688, type: 3}
+  - {fileID: 9030315090228833648, guid: 23b6b4f48881b7648aad1e11b91b0ea4, type: 3}
+  submalhaDaVara: 0
+  normal: {fileID: 2100000, guid: f974b0e92469f354ea110e2f089cac7e, type: 2}
+  mistica: {fileID: 2100000, guid: 292426ee3802a654d8037e6097b99f02, type: 2}
 --- !u!1 &5218338171367720319
 GameObject:
   m_ObjectHideFlags: 0

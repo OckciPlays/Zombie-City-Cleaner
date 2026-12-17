@@ -474,6 +474,7 @@ namespace ZombieCityCleaner.Zombies
             _corpoComido = null; _levantandoAte = -99f; _devorarDesde = -99f; _seguraLevantando = false; _estadoVisto = Estado.Parado; _comeOPonto = false; _jaComendo = false; _acordaCom = AcordaCom;   // (29/11/2026, o devorar)
             for (int i = 0; i < _vidaDosMembros.Length; i++) _vidaDosMembros[i] = _m != null ? VidaDoMembro : 3f;
             ZerarEspecial();
+            ZerarDoLugar();   // (11/12/2026, a Parte C: a marca do lugar e o preso; Zumbi.ParteC.cs)
             if (Cortes != 0 || estavaSemCabeca)
             {
                 Cortes = 0;
@@ -539,6 +540,7 @@ namespace ZombieCityCleaner.Zombies
             var antes = NivelAtual;
             AplicarNivel(n);
             if (Morto) return;   // o corpo não anda mais
+            if (Preso) return;   // o preso fica no ponto, sem o agente (o SamplePosition o puxaria para a beira do furo do poste; Zumbi.ParteC.cs)
             if (antes == Nivel.Longe) ChegouDeLonge();
             else if (n == Nivel.Longe) _longeDesde = Time.time;
             if (Petrificado) return;   // a estátua não anda (nem liga o agente)
@@ -571,7 +573,11 @@ namespace ZombieCityCleaner.Zombies
             EquilibrioNoServidor(Time.time, dt);
             Velocidade = agente.enabled ? agente.velocity.magnitude : 0f;
             EspecialNoServidor(Time.time, dt);   // o avanço do Brutamonte, o cuspe e a luz no Long
-            if (_girando && !Morto)
+            if (Preso)
+            {
+                if (!Morto) GirarOPreso(dt);   // (a Parte C: devagar, e o espantalho só ±35° do poste; Zumbi.ParteC.cs)
+            }
+            else if (_girando && !Morto)
             {
                 Vector3 dir = _olharPara - transform.position;
                 dir.y = 0f;
@@ -587,6 +593,7 @@ namespace ZombieCityCleaner.Zombies
         /// <summary>Uma decisão. No nível Médio ele só vaga e responde a tiros; a percepção é só no Perto.</summary>
         internal void Pensar(float agora, float dt)
         {
+            if (Preso) { if (!Morto) PensarPreso(agora); return; }   // (a Parte C: o preso só olha e espera o gatilho; Zumbi.ParteC.cs)
             if (Morto || Petrificado || !NoNavMesh) return;
             if (Deitado) return;   // caindo, deitado ou levantando (sem uma perna): o equilíbrio decide (Zumbi.Equilibrio.cs)
             if (_semComando)
@@ -676,7 +683,9 @@ namespace ZombieCityCleaner.Zombies
                 if (perto) forca = 100f;   // sente ou ouve: na hora
                 else
                 {
+                    if (p.escondido) continue;   // (a Parte C: agachado no milho, só o contato e a corrida o denunciam)
                     float alcance = _m.AlcanceDaVisao(p);
+                    if (ZombieManager.SobOMilho != null && ZombieManager.SobOMilho(p.pes)) alcance = Mathf.Min(alcance, 10f);   // (em pé no milho, a vista vai a 10 m)
                     if (d > alcance) continue;
                     bool naFrente = Vector3.Angle(transform.forward, para) < a.meioAnguloDaVisao;
                     // a luz da lanterna batendo nele: nota mesmo de costas
@@ -791,6 +800,7 @@ namespace ZombieCityCleaner.Zombies
 
         internal void ComecarPerseguicao(IAlvoDeZumbi jogador, float agora)
         {
+            if (Preso) return;   // (a Parte C: o preso sai pelo SoltarSePreso, que liga o agente; Zumbi.ParteC.cs)
             if (jogador == null || Morto || Petrificado || tipo == TipoDeZumbi.Brutamonte || _semComando) return;   // o Brutamonte só vê pelo olho; o sem cabeça, nada
             if (tipo == TipoDeZumbi.Chefe)
             {
@@ -931,6 +941,7 @@ namespace ZombieCityCleaner.Zombies
         internal void LevarTiro(RegiaoDoCorpo regiao, Membro membro, float dano, Vector3 ponto, Vector3 direcao, bool arremesso, IAlvoDeZumbi autor, float agora, float corte = 1f)
         {
             if (Morto) return;
+            SoltarSePreso("dano");   // (a Parte C: qualquer dano solta o preso; Zumbi.ParteC.cs)
             if (tipo == TipoDeZumbi.Brutamonte)
             {
                 LevarTiroNoBrutamonte(regiao, dano, ponto, direcao, autor, agora);   // o casco e o olho (Zumbi.Brutamonte.cs)
@@ -953,6 +964,7 @@ namespace ZombieCityCleaner.Zombies
             float naPedra = Mathf.Lerp(1f, a.danoNaPedra, Pedra);
             bool naCabeca = regiao == RegiaoDoCorpo.Cabeca && Pedra < a.pedraQueProtegeACabeca;
             bool noMembro = regiao == RegiaoDoCorpo.Braco || regiao == RegiaoDoCorpo.Perna;
+            ArmaduraDoLugar(regiao, ref dano);   // (a Parte C: a armadura dos chefes dos lugares; sem corpo no lote 1)
             float fator = naCabeca ? a.multiplicadorNaCabeca : noMembro ? a.danoNosMembros : 1f;
             _danoNoCorpo += dano * fator * naPedra;
             // a vida do membro: acabou, ele cai no pedaço que levou o tiro (o de baixo, ou o membro todo); de pedra, não cai
@@ -1010,6 +1022,7 @@ namespace ZombieCityCleaner.Zombies
                 EntrarSemComando(agora);
                 return;
             }
+            if (DoLugar >= 0) _m.MorreuDoLugar(this);   // (a Parte C: a vaga do lugar morreu; ZombieManager.Lugares.cs)
             // o sem cabeça que andava desliga de uma vez (no fim do tempo, ou com mais um acerto)
             _desligou = _semComando;
             semCabeca |= _desligou;

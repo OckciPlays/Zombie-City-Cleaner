@@ -487,8 +487,9 @@ namespace ZombieCityCleaner.Loot
         void ConferirAsRoupas()
         {
             _roupasConferidas = true;
-            if ((int)Item.PrimeiraRoupa + Itens.QuantasRoupas - 1 >= (int)Item.Gerador)
-                Debug.LogError("[Refúgio] As roupas encostaram nos kits do refúgio (Itens.cs): mude os kits de lugar.");
+            // (16/12/2026: depois dos kits vêm as varas de pesca, do 240 ao 237)
+            if ((int)Item.PrimeiraRoupa + Itens.QuantasRoupas - 1 >= (int)Item.VaraMistica)
+                Debug.LogError("[Refúgio] As roupas encostaram nas varas de pesca e nos kits do refúgio (Itens.cs): mude-os de lugar.");
         }
 
         // ------------------------------------------------------------------ a lista do E (ConstrucaoNaMira)

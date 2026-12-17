@@ -316,6 +316,7 @@ namespace ZombieCityCleaner.Combat
         /// </summary>
         public static void Som(AudioClip clip, Vector3 posicao, float volume, bool espacial, float alcance, CanalDoSom canal)
         {
+            clip = SomGerado.Sorteado(clip);   // (17/12/2026: as variações dos gravados no lugar dos feitos em código)
             if (_instancia == null || clip == null) return;
             volume *= MixerDeSom.Volume(canal);
             if (volume <= 0.0005f) return;   // (o canal no zero: nem pega uma fonte)

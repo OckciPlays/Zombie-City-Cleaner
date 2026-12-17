@@ -142,10 +142,12 @@ namespace ZombieCityCleaner.Mundo
             var r = CasaDeForca;
             float pe = AlturaDoPe, baixo = FundoDaFuga, meio = pe + 5f, topo = pe + 23.5f;
             var d = new Desenho(L(r.center.x, pe, r.center.y));
-            d.Caixa(L(r.center.x, (baixo + meio) * 0.5f, r.center.y), new Vector3(r.width, meio - baixo, r.height), "Concreto", true);
-            d.Caixa(L(r.center.x, (meio + topo) * 0.5f, r.center.y), new Vector3(r.width, topo - meio, r.height), Cor.PorNormal("Concreto", "ParedeAzulEscura"), true);
-            // a laje e a platibanda
-            d.Caixa(L(r.center.x, topo + 0.3f, r.center.y - 0.5f), new Vector3(r.width + 1f, 0.6f, r.height + 1f), "Concreto");
+            // (12/12/2026, a Parte C, lote 3: o F13, o projeto 12.1) as duas caixas inteiras viraram o embasamento maciço e as 4
+            // paredes de 0,6 m, com a face de fora no mesmo plano de antes: por fora, a mesma casa; por dentro, o salão das turbinas
+            // (as peças do lugar Usina). A parede leste tem o vão da porta de enrolar (a porta é peça do lugar, em toda época)
+            ParedesDaCasaDeForca(d, r, pe, baixo, meio, topo);
+            // a laje e a platibanda (a laje com colisão: é o forro do salão; sem ela, quem subisse no telhado caía para dentro)
+            d.Caixa(L(r.center.x, topo + 0.3f, r.center.y - 0.5f), new Vector3(r.width + 1f, 0.6f, r.height + 1f), "Concreto", true);
             d.Caixa(L(r.center.x, topo + 1.05f, r.yMax + 0.35f), new Vector3(r.width + 1f, 0.9f, 0.3f), "ConcretoClaro", true);
             foreach (float u in new[] { r.xMin - 0.35f, r.xMax + 0.35f })
                 d.Caixa(L(u, topo + 1.05f, r.center.y), new Vector3(0.3f, 0.9f, r.height + 1f), "ConcretoClaro", true);
@@ -176,15 +178,16 @@ namespace ZombieCityCleaner.Mundo
             }
             Placa(d, fachada, Lado.Jusante, r.xMin, r.xMax, NivelDaFuga - 0.5f, NivelDaFuga + 0.9f, 0.035f, "Musgo");
             // a ponta leste: a porta de enrolar dos equipamentos, a porta de gente e as janelas altas
-            PortaDeEnrolar(d, r, Lado.Leste, 38f, 46f, pe, 8f, 0f);
-            Porta(d, r, Lado.Leste, 60.5f, pe);
+            // (F13) a porta de enrolar saiu daqui: são as peças "Porta fechada" e "Porta meio aberta" do lugar Usina
+            Porta(d, r, Lado.Leste, VDaPortaLeste, pe);
             d.Caixa(L(r.xMax + 0.8f, pe + 2.55f, 60.5f), new Vector3(1.6f, 0.15f, 2f), "Concreto");
             for (int k = 0; k < 6; k++) Janela(d, r, Lado.Leste, 27f + k * 8f, 32f + k * 8f, pe + 13f, pe + 18f, 2, 2, sorte);
             // a ponta oeste: uma porta e as janelas altas
-            Porta(d, r, Lado.Oeste, 70f, pe);
+            Porta(d, r, Lado.Oeste, VDaPortaOeste, pe);
             for (int k = 0; k < 5; k++) Janela(d, r, Lado.Oeste, 28f + k * 9f, 33f + k * 9f, pe + 13f, pe + 18f, 2, 2, sorte);
             // a plataforma de concreto na frente da porta de enrolar
-            d.Caixa(L(r.xMax + 6f, pe + 0.05f, 42f), new Vector3(12f, 0.3f, 12f), "Concreto", true);
+            // (16/12/2026, o conserto do Play, D1 da usina: no v da porta, que saiu do pé da barragem)
+            d.Caixa(L(r.xMax + 6f, pe + 0.05f, KitDaUsina.VDaPortaDeEnrolar), new Vector3(12f, 0.3f, 12f), "Concreto", true);
             // em cima: os ventiladores, a claraboia e o musgo
             for (int k = 0; k < 4; k++)
             {
@@ -206,6 +209,62 @@ namespace ZombieCityCleaner.Mundo
             Hera(d, L(r.xMax + 0.02f, pe, r.yMax - 4f), Vector3.right, Vector3.forward, 7f, 15f, 5);
             Hera(d, L(r.xMin + 18f, pe + 6f, r.yMax + 1.02f), Vector3.back, Vector3.right, 5f, 9f, 6);
             saida.Add(Peca("Casa de força", d));
+        }
+
+        // ------------------------------------------------------------------ a casa de força oca (12/12/2026, a Parte C, lote 3: o F13)
+
+        /// <summary>
+        /// O piso do salão das turbinas acima do pé (m): o chão do mapa dentro da casa é o pé, mas perto das paredes a malha de 2 m
+        /// do terreno sobe até 7 cm (o pátio "Casa de força" tem o talude de 8 m para fora; medido no teste do F13): o embasamento
+        /// sobe 10 cm e o cobre. As peças de dentro (o F13) vão neste piso.
+        /// </summary>
+        public const float PisoDoSalaoAcimaDoPe = 0.1f;
+        /// <summary>O v das portas de gente das pontas (fechadas por fora: emperradas), a da parede leste e a da oeste.</summary>
+        public const float VDaPortaLeste = 60.5f, VDaPortaOeste = 70f;
+        /// <summary>O u das bocas das galerias de inspeção no pé da barragem ("GALLERY 1" e "GALLERY 2", as do MontarABarragem).</summary>
+        public static readonly float[] UDasBocasDasGalerias = { 300f, 770f };
+
+        /// <summary>O piso do salão das turbinas (a altura): o pé mais o <see cref="PisoDoSalaoAcimaDoPe"/>.</summary>
+        public float PisoDoSalao => AlturaDoPe + PisoDoSalaoAcimaDoPe;
+
+        /// <summary>
+        /// O pé da porta de aço da boca da galeria em u (o meio da porta, no chão), na moldura (x = u, z = -v): o mesmo ponto do
+        /// <c>BocaDaGaleria</c>. A porta olha para +v (para jusante).
+        /// </summary>
+        public Vector3 PortaDaGaleria(float u)
+        {
+            float yb = BaseDoBloco(u - 5f, u + 5f);
+            float vT = VDeJusante(Mathf.Max(yb, AlturaDoPe - 0.5f));
+            return L(u, AlturaDoPe - 0.3f, vT + 3f);
+        }
+
+        // o embasamento maciço (do fundo do poço ao piso do salão, com colisão) e as 4 paredes de 0,6 m (a espessura do kit de dentro),
+        // cada uma em duas alturas como as duas caixas de antes (até pe + 5 o concreto; dali ao topo o concreto em cima e o azul escuro
+        // nos lados), sempre com colisão, a face de fora no plano da caixa de antes. A parede leste pula o vão da porta de enrolar
+        // (v 38–46, do pé até 8 m): as caixas dos lados e a de cima do vão
+        void ParedesDaCasaDeForca(Desenho d, Rect r, float pe, float baixo, float meio, float topo)
+        {
+            const float e = KitDaUsina.ParedeDaCasa;
+            float piso = pe + PisoDoSalaoAcimaDoPe;
+            var alto = Cor.PorNormal("Concreto", "ParedeAzulEscura");
+            d.Caixa(L(r.center.x, (baixo + piso) * 0.5f, r.center.y), new Vector3(r.width, piso - baixo, r.height), "Concreto", true);
+            // um pedaço de parede de u0 a u1, de v0 a v1 e de y0 a y1, cortado na altura do 'meio' (as duas cores de antes)
+            void Parede(float u0, float u1, float v0, float v1, float y0, float y1)
+            {
+                if (u1 - u0 < 0.01f || v1 - v0 < 0.01f || y1 - y0 < 0.01f) return;
+                float c = Mathf.Clamp(meio, y0, y1);
+                if (c - y0 > 0.01f) d.Caixa(L((u0 + u1) * 0.5f, (y0 + c) * 0.5f, (v0 + v1) * 0.5f), new Vector3(u1 - u0, c - y0, v1 - v0), "Concreto", true);
+                if (y1 - c > 0.01f) d.Caixa(L((u0 + u1) * 0.5f, (c + y1) * 0.5f, (v0 + v1) * 0.5f), new Vector3(u1 - u0, y1 - c, v1 - v0), alto, true);
+            }
+            // a de montante e a de jusante, de ponta a ponta; a oeste e a leste entre elas
+            Parede(r.xMin, r.xMax, r.yMin, r.yMin + e, pe, topo);
+            Parede(r.xMin, r.xMax, r.yMax - e, r.yMax, pe, topo);
+            Parede(r.xMin, r.xMin + e, r.yMin + e, r.yMax - e, pe, topo);
+            float v0 = KitDaUsina.VDaPortaDeEnrolar - KitDaUsina.LarguraDaPortaDeEnrolar * 0.5f, v1 = v0 + KitDaUsina.LarguraDaPortaDeEnrolar;
+            float verga = pe + KitDaUsina.AlturaDaPortaDeEnrolar;
+            Parede(r.xMax - e, r.xMax, r.yMin + e, v0, pe, topo);
+            Parede(r.xMax - e, r.xMax, v1, r.yMax - e, pe, topo);
+            Parede(r.xMax - e, r.xMax, v0, v1, verga, topo);
         }
 
         // a administração: dois andares, as janelas em fita, a entrada com a marquise na frente (para a estrada), o letreiro,

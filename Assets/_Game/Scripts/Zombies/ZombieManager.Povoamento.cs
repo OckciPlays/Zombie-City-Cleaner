@@ -124,6 +124,7 @@ namespace ZombieCityCleaner.Zombies
             if (!PovoarOMundo.Value || ForaDaEpoca) return;
             PovoarAndares(dados);   // os andares dos prédios que carregaram (ZombieManager.Predios.cs)
             PovoarOHospital(dados);   // os andares do Hospital Principal que carregaram (ZombieManager.Hospital.cs)
+            PovoarOsLugares(dados);   // (11/12/2026, a Parte C: os zumbis dos lugares, com a âncora; ZombieManager.Lugares.cs)
             float c = celulaDoPovoamento, agoraD = DensidadeAgora;
             _candidatas.Clear();
             for (int k = 0; k < QuantosJogadores; k++)
@@ -205,7 +206,7 @@ namespace ZombieCityCleaner.Zombies
                     var tentativa = tronco + new Vector3(Mathf.Sin(ang), 0f, Mathf.Cos(ang)) * dist;
                     if (!NavMesh.SamplePosition(tentativa, out var hit, 1.2f, NavMesh.AllAreas)) continue;
                     Vector3 p = hit.position;
-                    if (EmAreaLivre(p) || PertoDemaisParaNascer(p) || HospitalDoMundo.Dentro(p)) continue;
+                    if (EmAreaLivre(p) || PertoDemaisParaNascer(p) || HospitalDoMundo.Dentro(p) || DentroDeUmLugar(p)) continue;   // (a Parte C: o lugar tem os dele)
                     if (ProtegerDoSol && Exposto(p)) continue;
                     if (Nascer(p) != null) PovoamentoPos++;
                     break;
@@ -258,7 +259,7 @@ namespace ZombieCityCleaner.Zombies
                 if (!NavMesh.SamplePosition(tentativa, out var hit, 3f, NavMesh.AllAreas)) continue;
                 Vector3 p = hit.position;
                 // (o corpo do Hospital Principal tem os zumbis dele, por andar: ZombieManager.Hospital.cs)
-                if (EmAreaLivre(p) || PertoDemaisParaNascer(p) || HospitalDoMundo.Dentro(p)) continue;
+                if (EmAreaLivre(p) || PertoDemaisParaNascer(p) || HospitalDoMundo.Dentro(p) || DentroDeUmLugar(p)) continue;   // (a Parte C: o lugar tem os dele)
                 bool teto = t < 20 && querTeto;   // nas últimas tentativas, aceita sem teto
                 if (onde == Lugar.Sol && (!Exposto(p) || Coberto(p))) continue;
                 if (onde == Lugar.Sombra && Exposto(p)) continue;
@@ -310,7 +311,7 @@ namespace ZombieCityCleaner.Zombies
             for (int i = _ativos.Count - 1; i >= 0; i--)
             {
                 var z = _ativos[i];
-                if (z.Morto || z.Engajado || z.EhChefe || PertoDeAlguem(z.transform.position, r2) || DaMissao.Contains((z.Id, z.Geracao))) continue;   // (o chefe vai embora pela regra dele: ZombieManager.Chefes.cs)
+                if (z.Morto || z.Engajado || z.EhChefe || PertoDeAlguem(z.transform.position, r2) || DaMissao.Contains((z.Id, z.Geracao)) || z.DoLugar >= 0) continue;   // (o chefe vai embora pela regra dele: ZombieManager.Chefes.cs; os do lugar, pelo ZombieManager.Lugares.cs)
                 Devolver(z);
             }
             float c = celulaDoPovoamento, rc = (distanciaDeRecolher + c) * (distanciaDeRecolher + c);

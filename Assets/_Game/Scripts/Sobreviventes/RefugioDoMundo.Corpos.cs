@@ -199,11 +199,11 @@ namespace ZombieCityCleaner.Sobreviventes
                 return false;
             }
             string nome = NomeDaFicha(f);
-            sob.Identidade.Value = new IdentidadeDoSobrevivente
+            sob.Preparar(new IdentidadeDoSobrevivente   // (11/12/2026, a Parte C, lote 1: antes do Spawn, sem o aviso da NetworkVariable)
             {
                 semente = f.semente, arma = f.arma, roupa = f.roupa, grupo = (ushort)(Sobrevivente.GrupoDosRecrutados + f.id),
                 papel = PapelDoSobrevivente.Recrutado, indice = 0, branca = f.branca,
-            };
+            });
             sob.grupo = _grupoDoRefugio;
             sob.ficha = f.id;
             sob.posto = pos;
@@ -373,11 +373,11 @@ namespace ZombieCityCleaner.Sobreviventes
                     continue;
                 }
                 var arma = SobreviventesDoMundo.ArmaDoCivil(Combat.TipoDeArma.Pistola);
-                sob.Identidade.Value = new IdentidadeDoSobrevivente
+                sob.Preparar(new IdentidadeDoSobrevivente   // (11/12/2026, a Parte C, lote 1: antes do Spawn, sem o aviso da NetworkVariable)
                 {
                     semente = Random.Range(1, int.MaxValue), arma = arma, roupa = 0, grupo = 0,
                     papel = i == 0 ? PapelDoSobrevivente.Lider : PapelDoSobrevivente.Busca, indice = (byte)i, branca = Item.Nada,
-                };
+                });
                 sob.grupo = g;
                 SobreviventesDoMundo.Encher(sob, arma);
                 no.Spawn(true);

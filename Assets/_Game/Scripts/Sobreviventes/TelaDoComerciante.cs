@@ -91,7 +91,7 @@ namespace ZombieCityCleaner.Sobreviventes
             Caixa(new Rect(x0, y0, w, 3 * u), new Color(0.72f, 0.58f, 0.2f, 0.95f));
             var planta = m.Planta(a);
             GUI.Label(new Rect(x0 + 20 * u, y0 + 12 * u, w * 0.7f, 28 * u), $"COMERCIANTE  ·  {PrecosDosSobreviventes.Nome(categoria).ToUpperInvariant()}", _titulo);
-            GUI.Label(new Rect(x0 + 20 * u, y0 + 38 * u, w * 0.7f, 20 * u), planta != null ? planta.Lugar.Nome : "", _pequeno);
+            GUI.Label(new Rect(x0 + 20 * u, y0 + 38 * u, w * 0.7f, 20 * u), planta != null ? planta.Lugar.Nome : AcampamentosDoMundo.NomeSemPlanta(a), _pequeno);
             GUI.Label(new Rect(x0 + w - 300 * u, y0 + 14 * u, 280 * u, 28 * u), $"Você tem {PrecosDoDiaZero.Dinheiro(dinheiro)}", _preco);
 
             float meio = w / 2f, topo = y0 + 70 * u, alto = h - 140 * u;
@@ -105,7 +105,7 @@ namespace ZombieCityCleaner.Sobreviventes
             {
                 float y = i * linha;
                 int tem = m.Estoque(a, banca, i);
-                int preco = PrecosDosSobreviventes.PrecoDeCompra(itens[i]);
+                int preco = AcampamentosDoMundo.PrecoNaBase(a, categoria, itens[i]);   // (11/12/2026, a Parte C, lote 2: o D7b: a especialidade e a serraria)
                 // (o spray sai cheio: os usos dele junto do nome)
                 string nomeDoProduto = Primeira(Itens.Nome(itens[i])) + (Itens.ComUsos(itens[i]) ? $" ({TelaDoInventario.TextoDosUsos(Itens.UsosDoSpray)})" : "");
                 Linha(new Rect(0, y, vistaA.width - 18 * u, linha - 4 * u), inv, itens[i], tem > 0 ? $"{nomeDoProduto}  ·  {tem} {(tem == 1 ? "restante" : "restantes")}" : $"{nomeDoProduto}  ·  acabou",
@@ -119,6 +119,7 @@ namespace ZombieCityCleaner.Sobreviventes
             // (05/12/2026, Docs/29) o pneu das mãos também se vende (o Id 0: ele não está na mochila)
             if (inv.CarregandoPneu && PrecosDosSobreviventes.Compra(categoria, Item.Pneu))
                 meus.Add(new ItemNaMochila { id = 0, item = Item.Pneu, qtd = (ushort)inv.EstadoDoPneuNasMaos });
+            if (inv.CarregandoPeixe && PrecosDosSobreviventes.Compra(categoria, inv.ItemDoPeixeNasMaos)) meus.Add(inv.PeixeDasMaos);   // (16/12/2026)
             foreach (var it in inv.Mochila) if (PrecosDosSobreviventes.Compra(categoria, it.item)) meus.Add(it);
             var vistaB = new Rect(x0 + meio + 10 * u, topo + 28 * u, meio - 30 * u, alto - 28 * u);
             _rolarB = GUI.BeginScrollView(vistaB, _rolarB, new Rect(0, 0, vistaB.width - 18 * u, Mathf.Max(meus.Count * linha, vistaB.height - 4)));

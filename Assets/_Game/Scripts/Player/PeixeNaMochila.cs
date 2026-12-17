@@ -14,7 +14,8 @@ namespace ZombieCityCleaner.Player
     /// <item>a mochila mostra o tamanho, o peso e a versão nos detalhes.</item>
     /// </list>
     /// Os bits: 0 a 15 o peso (dag, 10 g), 16 e 17 a faixa, 18 o mutante, 19 e 20 a cor rara, 21 a marca de "tem os dados"
-    /// (o peixe de antes desta etapa, ou o comprado, não tem: conta como médio, sem peso).
+    /// (o peixe de antes desta etapa, ou o comprado, não tem: conta como médio, sem peso); 22 a 24 (16/12/2026) a espécie do
+    /// místico novo (de 1 a 6: o item PeixeMistico; 0, os outros).
     /// </summary>
     public static class PeixeNaMochila
     {
@@ -28,15 +29,22 @@ namespace ZombieCityCleaner.Player
         /// <summary>A chance de um peixe sair albino ou escuro (melânico): 1 em 100 (o Docs/25).</summary>
         public const float ChanceDaCorRara = 0.01f;
 
-        public static ulong Cores(int dag, Faixa faixa, bool mutante, CorRara cor) =>
-            (ulong)Mathf.Clamp(dag, 0, 0xFFFF) | ((ulong)faixa << 16) | (mutante ? 1UL << 18 : 0UL) | ((ulong)cor << 19) | Marca;
+        public static ulong Cores(int dag, Faixa faixa, bool mutante, CorRara cor, int especie = 0) =>
+            (ulong)Mathf.Clamp(dag, 0, 0xFFFF) | ((ulong)faixa << 16) | (mutante ? 1UL << 18 : 0UL) | ((ulong)cor << 19) | Marca
+            | ((ulong)(especie & 7) << 22);
 
         public static bool TemDados(ulong c) => (c & Marca) != 0UL;
+
+        /// <summary>O peixe de 40 kg ou mais (16/12/2026): vai nas duas mãos, como o pneu (InventarioJogador.PeixeNasMaos.cs).</summary>
+        public const int DagPesado = 4000;
+        public static bool Pesado(Item item, ulong c) => JeitoDoPeixe.EhDaVara(item) && Dag(c) >= DagPesado;
         public static int Dag(ulong c) => TemDados(c) ? (int)(c & 0xFFFFUL) : 0;
         public static float Kg(ulong c) => Dag(c) / 100f;
         public static Faixa FaixaDe(ulong c) => TemDados(c) ? (Faixa)((c >> 16) & 3UL) : Faixa.Medio;
         public static bool Mutante(ulong c) => TemDados(c) && ((c >> 18) & 1UL) != 0UL;
         public static CorRara Cor(ulong c) => TemDados(c) ? (CorRara)((c >> 19) & 3UL) : CorRara.Nenhuma;
+        /// <summary>A espécie do místico novo (de 1 a 6; 0, nenhuma).</summary>
+        public static int Especie(ulong c) => TemDados(c) ? (int)((c >> 22) & 7UL) : 0;
 
         /// <summary>
         /// A faixa pelo tamanho dentro da espécie (0 o menor, 1 o maior): pequeno até 0,3, médio até 0,7, grande até 0,92 e o
@@ -62,7 +70,7 @@ namespace ZombieCityCleaner.Player
         /// <summary>O valor de um peixe (o preço do comerciante na moeda de hoje): a ficha (a do mutante, se for), o tamanho e a cor rara.</summary>
         public static float Valor(Item item, ulong c)
         {
-            var j = JeitoDoPeixe.De(item, Mutante(c));
+            var j = JeitoDoPeixe.Do(item, c);
             return j.preco * Multiplicador(FaixaDe(c)) * (Cor(c) != CorRara.Nenhuma ? 3f : 1f);
         }
 

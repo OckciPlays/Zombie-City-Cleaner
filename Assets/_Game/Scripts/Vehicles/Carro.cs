@@ -607,7 +607,7 @@ namespace ZombieCityCleaner.Vehicles
             if (jogador == null || jogador.Passageiro == null || jogador.Passageiro.Sentado) return;
             if (jogador.Vida != null && jogador.Vida.Vida.Value <= 0f) return;
             var mochila = jogador.GetComponent<InventarioJogador>();
-            if (mochila != null && mochila.CarregandoPneu) return;   // com o pneu nas mãos, não entra
+            if (mochila != null && mochila.MaosCheias) return;   // com o pneu nas mãos, não entra
             if (Velocidade > VelocidadeParaEntrar) return;
             if (Vector3.Distance(jogador.transform.position, portas[lugar].transform.position) > 3.5f) return;
             foreach (var outro in Todos)

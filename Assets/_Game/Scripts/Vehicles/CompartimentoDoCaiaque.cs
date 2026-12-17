@@ -12,6 +12,8 @@ namespace ZombieCityCleaner.Vehicles
     /// escotilha.
     /// Desde 04/12/2026 (a etapa 2 do Docs/28), a mesma lista do casco (<see cref="PortaDoCaiaque"/>): "Entrar no caiaque" e
     /// "Abrir o compartimento"; mirando a escotilha, a escolha começa no compartimento.
+    /// Desde 16/12/2026 (a pedido do Pedro), de 6 × 3 e com os peixes: "Guardar o peixe no compartimento" põe o peixe grande
+    /// das mãos nele, e o peixe grande pescado sentado no caiaque vai direto para ele (InventarioJogador.Pesca.cs).
     /// </summary>
     public class CompartimentoDoCaiaque : Interagivel
     {
@@ -20,6 +22,8 @@ namespace ZombieCityCleaner.Vehicles
         // ------------------------------------------------------------------ a lista do E (04/12/2026, a etapa 2 do Docs/28)
 
         public const int Abrir = 0;
+        /// <summary>(16/12/2026) guardar o peixe grande das mãos.</summary>
+        public const int GuardarPeixe = 1;
 
         string _dicaDe, _dica;
         // o texto, guardado enquanto o número de coisas não muda (a lista é feita a cada quadro)
@@ -60,18 +64,32 @@ namespace ZombieCityCleaner.Vehicles
                 _coisasDe = n;
                 _abrir = n == 0 ? "Abrir o compartimento (vazio)" : $"Abrir o compartimento ({n} {(n == 1 ? "coisa" : "coisas")})";
             }
+            // (16/12/2026, a pedido do Pedro) o peixe grande das mãos vai para o compartimento (de 6 × 3: EstantesDoBunker)
+            var inv = quem != null ? quem.Inventario : null;
+            if (inv != null && inv.CarregandoPeixe)
+                lista.Add(EstantesDoBunker.Instancia.CabeNaEstante(caiaque.Compartimento, inv.ItemDoPeixeNasMaos)
+                    ? new OpcaoDoE { texto = "Guardar o peixe no compartimento", dono = this, id = GuardarPeixe }
+                    : new OpcaoDoE { texto = "O peixe não cabe no compartimento", pronto = true, dono = this, id = -1 });
             lista.Add(new OpcaoDoE { texto = _abrir, dono = this, id = Abrir });
         }
 
         public override void UsarOpcao(ArmaJogador quem, int id)
         {
             if (id == Abrir) Usar(quem);
+            else if (id == GuardarPeixe && caiaque != null && EstantesDoBunker.Instancia != null)
+            {
+                EstantesDoBunker.Instancia.GuardarPeixeDasMaos(caiaque.Compartimento);
+                // (17/12/2026) a tampa e o peixe caindo dentro
+                PescaJogador.SomDaPesca("tampa_abrir_", caiaque.PontoDoCompartimento, 0.6f, true, 15f);
+                PescaJogador.SomDaPesca("baque_", caiaque.PontoDoCompartimento, 0.6f, true, 15f);
+            }
         }
 
         public override void Usar(ArmaJogador quem)
         {
             if (caiaque == null || PassageiroDoCaiaque.Sentado(quem)) return;
             quem.GetComponent<TelaDoInventario>()?.AbrirEstante(caiaque.Compartimento);
+            PescaJogador.SomDaPesca("tampa_abrir_", caiaque.PontoDoCompartimento, 0.6f, true, 15f);   // (17/12/2026: a tampa abrindo)
         }
 
         // o casco e a escotilha são do caiaque: de longe, uma bolinha só

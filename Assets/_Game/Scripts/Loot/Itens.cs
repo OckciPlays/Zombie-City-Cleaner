@@ -105,7 +105,7 @@ namespace ZombieCityCleaner.Loot
         // barricada (Itens.EhArmadilha; os números no Player/ArmadilhasDoJogador.cs)
         AlarmeLatas = 156, TapetePregos = 157, Estacas = 158, CercaFogo = 159,
         // as roupas (31/10/2026, a parte 4 do Plano_Personagem.md da pasta de arte): uma por peça do catálogo das roupas,
-        // daqui em diante (Itens.Roupa; 73 hoje: até o 232; desde 06/12/2026 só podem crescer até o 240 (241–246 são os kits do refúgio, 10/12/2026): o 247 é a amanita)
+        // daqui em diante (Itens.Roupa; 73 hoje: até o 232; desde 06/12/2026 só podem crescer até o 240 (241–246 são os kits do refúgio, 10/12/2026): o 247 é a amanita; desde 16/12/2026, até o 236: 237–240 são as varas de pesca)
         PrimeiraRoupa = 160,
         // as iscas da pesca (28/11/2026, a etapa 3 do Docs/25-Os-Peixes.md; Player.IscasDaPesca): nos últimos 5 números livres
         // antes das roupas, e as 2 que não couberam no fim da lista (o 254 e o 255 são marcadores do código; as roupas, que
@@ -122,6 +122,12 @@ namespace ZombieCityCleaner.Loot
         PunhadoDeMirtilos = 249, Cogumelos = 248, Amanita = 247,
         // o refúgio (10/12/2026, a Parte B do Docs/32: ConstrucoesNoMundo.Refugio.cs), do fim para trás
         BancadaDeConserto = 246, Deposito = 245, Horta = 244, Enfermaria = 243, TorreDeVigia = 242, Gerador = 241,
+        // as varas de pesca (16/12/2026, Player/VarasDePesca.cs; a incomum é a VaraDePesca), do fim para trás: as roupas
+        // agora só vão até o 236
+        VaraDeGraveto = 240, VaraRara = 239, VaraLendaria = 238, VaraMistica = 237,
+        // (16/12/2026) o peixe místico novo: um item só para os 6 místicos novos (a espécie, de 1 a 6, vai nas cores do peixe:
+        // Player/PeixeNaMochila e Player/JeitoDoPeixe.Misticos); as roupas agora só vão até o 235
+        PeixeMistico = 236,
     }
 
     /// <summary>Uma coisa da sinuca (a caixa das bolas e os tacos): o nome do modelo (Sinuca.fbx, Icone_ e Foto_), o tamanho na mochila e o resumo.</summary>
@@ -365,7 +371,7 @@ namespace ZombieCityCleaner.Loot
             Material(Item.Isca, "Isca", "minhoca", "a minhoca", "minhocas", "A isca de quase todo peixe comum. Cada peixe (e cada um que escapa) gasta uma.", 20),
             // a vara vai na mão (06/11/2026, a pesca): no lugar da lata, com a malha dela
             NaMao(Material(Item.VaraDePesca, "VaraDePesca", "vara de pesca", "a vara de pesca", "varas de pesca",
-                           "Na mão, com isca na mochila: segure o clique e solte mirando a água funda; quando a boia sumir, clique, e leve a boia até o peixe no círculo. O R troca a isca.", 1)),
+                           "A vara incomum. Na mão, com isca na mochila: segure o clique e solte mirando a água funda; quando a boia sumir, clique, e leve a boia até o peixe no círculo. O R troca a isca. Leva iscas até as incomuns e pega peixes até os raros.", 1)),
             Material(Item.KitDeReparo, "KitDeReparo", "kit de reparo", "o kit de reparo", "kits de reparo", "Conserta uma arma ou remenda um pneu furado.", 3),
             Material(Item.Roupa, "Roupa", "roupa", "a roupa", "roupas", "Roupa velha. Desmontada, vira pano.", 5),
             // os kits de montar (a fogueira, a cama e a barricada)
@@ -589,6 +595,19 @@ namespace ZombieCityCleaner.Loot
                      "Uma plataforma alta de toras. Na área de um núcleo de nível 3: de lá, o guarda vê longe.", 1, TipoDeLoot.Construcao),
             Material(Item.Gerador, "Gerador", "gerador", "o gerador", "geradores",
                      "Um gerador a gasolina com um poste de luz. Na área de um núcleo de nível 3, acende a base à noite. Faz barulho.", 1, TipoDeLoot.Construcao),
+            // as outras 4 varas de pesca (16/12/2026, Player/VarasDePesca.cs; no fim, para os índices do saque não mudarem): sem
+            // modelo próprio no saque (o ícone e a malha são os da vara de pesca: IndiceDoLoot); na mão, a MalhasDasVaras troca
+            NaMao(Material(Item.VaraDeGraveto, null, "vara de graveto", "a vara de graveto", "varas de graveto",
+                           "Um galho com linha e um carretel de madeira. Leva só as iscas comuns (minhoca, milho) e pega só os peixes comuns.", 1)),
+            NaMao(Material(Item.VaraRara, null, "vara rara", "a vara rara", "varas raras",
+                           "Azul-marinho, com a carretilha de prata. Leva iscas até as raras e pega peixes até os épicos.", 1)),
+            NaMao(Material(Item.VaraLendaria, null, "vara lendária", "a vara lendária", "varas lendárias",
+                           "Preta e dourada, com o cabo de madeira escura. Leva iscas até as lendárias e pega os peixes lendários.", 1)),
+            NaMao(Material(Item.VaraMistica, null, "vara mística", "a vara mística", "varas místicas",
+                           "Azul, brilhando como o Guardião. Leva todas as iscas e pega os peixes místicos. Não se fabrica: é o prêmio dos pescadores.", 1)),
+            // (16/12/2026) o peixe místico novo (os 6, pela espécie nas cores: o nome de cada um vem da ficha, JeitoDoPeixe)
+            Comer(Item.PeixeMistico, "PeixeMistico", "peixe místico", "o peixe místico", "peixes místicos",
+                  "Místico: um dos peixes que o surto mudou. Só aparece um de cada por dia. Vale uma fortuna.", 1, 100f, 8f),
         };
         static int[] _indiceDoLoot;
         static int[] _comModelo;
@@ -624,6 +643,8 @@ namespace ZombieCityCleaner.Loot
         public static int IndiceDoLoot(Item i)
         {
             PrepararLoot();
+            // (16/12/2026) as outras varas de pesca usam o modelo e o ícone da vara de pesca
+            if (i == Item.VaraDeGraveto || i == Item.VaraRara || i == Item.VaraLendaria || i == Item.VaraMistica) i = Item.VaraDePesca;
             int k = _indiceDoLoot[(int)i];
             return k >= 0 && _loot[k].modelo != null ? System.Array.IndexOf(_comModelo, k) : -1;
         }
@@ -980,7 +1001,7 @@ namespace ZombieCityCleaner.Loot
             if (i == Item.Smallmouth || i == Item.TrutaMarrom || i == Item.Walleye || i == Item.Carpa || i == Item.Steelhead) return new UnityEngine.Vector2Int(2, 1);
             if (i == Item.Lucio || i == Item.BagreCabecaChata || i == Item.TrutaAncia || i == Item.LucioOco) return new UnityEngine.Vector2Int(3, 1);
             if (i == Item.Muskie) return new UnityEngine.Vector2Int(4, 1);
-            if (i == Item.EsturjaoDoLago || i == Item.Guardiao) return new UnityEngine.Vector2Int(4, 2);
+            if (i == Item.EsturjaoDoLago || i == Item.Guardiao || i == Item.PeixeMistico) return new UnityEngine.Vector2Int(4, 2);
             if (i == Item.EsturjaoBranco) return new UnityEngine.Vector2Int(5, 2);
             if (IndiceDoLoot(i) >= 0) return new UnityEngine.Vector2Int(1, 1);   // o saque: uma célula (por enquanto)
             if (EhSinuca(i)) return _sinuca[IndiceDaSinuca(i)].tamanho;

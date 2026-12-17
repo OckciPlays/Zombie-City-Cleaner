@@ -323,12 +323,29 @@ namespace ZombieCityCleaner.Player
             {
                 CorpoSemCabeca = true;
                 CorpoDoDono(true);
+                // (16/12/2026, a revisão da primeira pessoa no caiaque) já sem a cabeça neste quadro: o LateUpdate daqui roda
+                // antes da câmera, e no quadro em que a primeira pessoa começa a cabeça inteira ficava em volta do olho
+                if (IsOwner && ossoCabeca != null && !EmTerceiraPessoa) EncolherACabeca();
                 return;
             }
             if (!CorpoSemCabeca) return;
             CorpoSemCabeca = false;
             CabecaDeVolta();
             CorpoDoDono(EmTerceiraPessoa);
+        }
+
+        // o pescoço (ou a cabeça) minúsculo, depois da animação (o LateUpdate, a cada quadro; e o CorpoNoVeiculo)
+        void EncolherACabeca()
+        {
+            var osso = OssoDoPescoco != null ? OssoDoPescoco : ossoCabeca;
+            if (_cabecaEncolhida && _ossoEncolhido != osso) CabecaDeVolta();   // (o corpo mudou)
+            if (!_cabecaEncolhida)
+            {
+                _ossoEncolhido = osso;
+                _escalaDaCabeca = osso.localScale;
+                _cabecaEncolhida = true;
+            }
+            osso.localScale = Vector3.one * 0.001f;
         }
 
         void CabecaDeVolta()
@@ -409,6 +426,14 @@ namespace ZombieCityCleaner.Player
             {
                 pneu.shadowCastingMode = visivel ? ShadowCastingMode.On : ShadowCastingMode.ShadowsOnly;
                 pneu.renderingLayerMask = visivel ? 1u : MascaraDoDono;
+            }
+            // (16/12/2026) o peixe grande nas mãos, como o pneu: ele decide a sombra só ao nascer, e com a primeira pessoa na
+            // pesca (CameraTerceiraPessoa.Pesca.cs) pode nascer nela; aqui volta a aparecer quando o corpo volta
+            var peixe = Inventario != null ? Inventario.PeixeNoCorpo : null;
+            if (peixe != null)
+            {
+                peixe.shadowCastingMode = visivel ? ShadowCastingMode.On : ShadowCastingMode.ShadowsOnly;
+                peixe.renderingLayerMask = visivel ? 1u : MascaraDoDono;
             }
         }
 
@@ -517,7 +542,7 @@ namespace ZombieCityCleaner.Player
                 return;
             }
             // (05/12/2026, a segunda revisão do Docs/29) com o pneu nas mãos, a mão continua escondida (a pose dele a segura)
-            if (_naMaoEscondida && (Passageiro == null || !Passageiro.NoCarro) && (Inventario == null || !Inventario.CarregandoPneu))
+            if (_naMaoEscondida && (Passageiro == null || !Passageiro.NoCarro) && (Inventario == null || !Inventario.MaosCheias))
                 EsconderNaMao(false);
             var catalogo = Vestimenta.Catalogo;
             Vestimenta.corpo = a.Corpo;
@@ -713,7 +738,7 @@ namespace ZombieCityCleaner.Player
             int k = Itens.MaoDe(item) - Armas.Quantas;
             // (05/12/2026, Docs/29) com o pneu nas mãos, o das mãos livres (a arma está guardada; a pose do pneu põe os braços:
             // PassageiroDoCarro.Pneu.cs)
-            var controlador = Inventario.CarregandoPneu && controladorDasMaos != null ? controladorDasMaos
+            var controlador = Inventario.MaosCheias && controladorDasMaos != null ? controladorDasMaos
                 : Itens.EhArma(item) ? controladoresCorpo[(int)Itens.Arma(item)]
                 : Itens.EhTaco(item) && controladorDoTaco != null ? controladorDoTaco
                 : Itens.EhFumo(item) && controladorDoMaco != null ? (Fumo != null && Fumo.ComOCigarroNaMao && controladorDoCigarro != null ? controladorDoCigarro : controladorDoMaco)
@@ -816,7 +841,7 @@ namespace ZombieCityCleaner.Player
 
         bool CorrendoComArmaAgora()
         {
-            if (Inventario == null || Mirando.Value || Agachado.Value || _naMaoEscondida || Inventario.CarregandoPneu) return false;
+            if (Inventario == null || Mirando.Value || Agachado.Value || _naMaoEscondida || Inventario.MaosCheias) return false;
             if (Passageiro != null && Passageiro.NoCarro) return false;
             if (SentadoNoChao.Value || Morto || (Vida != null && Vida.Caido.Value)) return false;
             var item = Inventario.NaMao;
@@ -874,25 +899,14 @@ namespace ZombieCityCleaner.Player
             bool semCabeca = CorpoSemCabeca && IsOwner && ossoCabeca != null && !EmTerceiraPessoa;
             // (05/12/2026, Docs/29) com o pneu nas mãos, o peito quase não dobra com o olhar (olhando para cima, os ombros iam para
             // trás e as mãos não alcançavam o pneu, que fica na altura da barriga)
-            float noPeito = Inventario != null && Inventario.CarregandoPneu ? 0.15f : 0.5f;
+            float noPeito = Inventario != null && Inventario.MaosCheias ? 0.15f : 0.5f;
             noPeito *= PeitoNoGolpeDoMachado();   // (06/12/2026) o Lateral e o Vertical já dobram o corpo (JogadorRede.GolpesDoMachado.cs)
             // (05/12/2026, Docs/30) o machado preso na madeira: o golpe parado no acerto, e o peito com o olhar de quando prendeu
             float pitchDoPeito = SegurarOMachado(pitch);
             if (ossoPeito != null && !semCabeca) ossoPeito.rotation = Quaternion.AngleAxis(pitchDoPeito * noPeito, eixo) * ossoPeito.rotation;
             if (!semCabeca) PeitoParaOGolpe();   // (27/11/2026) o soco e o golpe para onde a mira está
             if (ossoCabeca != null) ossoCabeca.rotation = Quaternion.AngleAxis(pitch * 0.5f, eixo) * ossoCabeca.rotation;
-            if (semCabeca)
-            {
-                var osso = OssoDoPescoco != null ? OssoDoPescoco : ossoCabeca;
-                if (_cabecaEncolhida && _ossoEncolhido != osso) CabecaDeVolta();   // (o corpo mudou)
-                if (!_cabecaEncolhida)
-                {
-                    _ossoEncolhido = osso;
-                    _escalaDaCabeca = osso.localScale;
-                    _cabecaEncolhida = true;
-                }
-                osso.localScale = Vector3.one * 0.001f;
-            }
+            if (semCabeca) EncolherACabeca();
             else if (_cabecaEncolhida) CabecaDeVolta();
             PoseDaProtecao();   // (a proteção, 18/11/2026: JogadorRede.Protecao.cs)
             PoseDoRifle();   // (08/12/2026) a mão esquerda, a arma e a cabeça na mira do rifle, como o Pedro posou (JogadorRede.PoseDoRifle.cs)

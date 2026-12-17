@@ -101,7 +101,7 @@ namespace ZombieCityCleaner.Player
         int _montandoAte = -1;
         public InventarioJogador Inventario { get; private set; }
         /// <summary>As mãos estão ocupadas com um pneu: sem arma, sem soco, sem comer (o E ainda funciona).</summary>
-        public bool MaosOcupadas => Inventario != null && Inventario.CarregandoPneu;
+        public bool MaosOcupadas => Inventario != null && Inventario.MaosCheias;   // (16/12/2026: o pneu ou o peixe grande)
 
         /// <summary>Nadando (07/11/2026): o que estava na mão fica guardado, e os braços nadam.</summary>
         bool NaAgua => movimento != null && movimento.Nadando;
@@ -288,7 +288,7 @@ namespace ZombieCityCleaner.Player
             int m = ModeloDaMao(novo);   // a mão vazia mostra os punhos
             bool ocupadas = BracosEscondidos;   // com o pneu nas mãos (e nadando), os braços somem
             for (int i = 0; i < modelos.Length; i++) modelos[i].SetActive(i == m && !ocupadas);
-            VaraNosBracos(novo == Item.VaraDePesca && !ocupadas, m, true);
+            VaraNosBracos(Varas.EhVara(novo) && !ocupadas, m, true);
             // os do saque vão com a malha deles no lugar da lata ou da garrafa
             if (m >= 0 && m < modelos.Length) ItemNaMaoProprio.Aplicar(modelos[m], novo);
             // a tocha: a chama na ponta (a boca dos braços dela), só as chamas (a luz é a do corpo)
@@ -469,6 +469,9 @@ namespace ZombieCityCleaner.Player
                 return;
             }
             if (m >= 0 && m < modelos.Length && modelos[m] != null) modelos[m].SetActive(false);
+            // (16/12/2026) a vara de cada nível: só a malha troca (VarasDePesca.cs)
+            var malhasDasVaras = b.GetComponent<MalhasDasVaras>();
+            if (malhasDasVaras != null) malhasDasVaras.Usar(Varas.Nivel(NaMao));
             if (!b.activeSelf) b.SetActive(true);   // (ligando, o controlador começa no Sacar)
             else if (sacar)
             {
@@ -526,7 +529,7 @@ namespace ZombieCityCleaner.Player
             int m = ModeloDaMao(NaMao);
             bool ocupadas = BracosEscondidos;
             for (int i = 0; i < modelos.Length; i++) modelos[i].SetActive(i == m && !ocupadas);
-            VaraNosBracos(NaMao == Item.VaraDePesca && !ocupadas, m, sacar);
+            VaraNosBracos(Varas.EhVara(NaMao) && !ocupadas, m, sacar);
             if (sacar && m >= 0 && !ocupadas) Acao(SacarId);
         }
 
@@ -798,7 +801,7 @@ namespace ZombieCityCleaner.Player
                 if (Tratamento.Local != null) Tratamento.Local.Comecar(_id, PartesDoCorpo.Sortear);
             }
             // a vara de pesca (06/11/2026): o botão lança (segurando, a força), fisga e puxa (segurando, recolhe; PescaJogador)
-            else if (NaMao == Item.VaraDePesca && !bot && !noVeiculo)
+            else if (Varas.EhVara(NaMao) && !bot && !noVeiculo)
             {
                 if (PescaJogador.Local != null) PescaJogador.Local.Botao(_atirar.WasPressedThisFrame(), _atirar.IsPressed(), _atirar.WasReleasedThisFrame());
                 // (28/11/2026, a etapa 3 da pesca) o R troca a isca (com a linha recolhida)
@@ -2012,7 +2015,9 @@ namespace ZombieCityCleaner.Player
                 // (a segunda revisão de 05/12/2026) nadando, o G não larga: sair da água, em vez do "G: LARGAR"
                 bool naAgua = NaAgua;
                 string largar = naAgua ? "SAIA DA ÁGUA PARA LARGAR" : "G: LARGAR";
-                _conteudoDoPneu.text = Inventario.PneuDasMaosFurado
+                _conteudoDoPneu.text = Inventario.CarregandoPeixe   // (16/12/2026: o peixe grande)
+                    ? $"{Inventario.TextoDoPeixeNasMaos}  ·  PESADO{(naAgua ? "\n" : "  ·  ")}{largar}"
+                    : Inventario.PneuDasMaosFurado
                     ? $"PNEU FURADO NAS MÃOS ({Inventario.EstadoDoPneuNasMaos}%)\nR: REMENDAR  ·  {largar}"
                     : Inventario.EstadoDoPneuNasMaos == 0 ? $"PNEU RASGADO NAS MÃOS (SEM REMENDO)\n{largar}"
                     : naAgua ? $"PNEU NAS MÃOS ({Inventario.EstadoDoPneuNasMaos}%)  ·  PESADO\n{largar}"

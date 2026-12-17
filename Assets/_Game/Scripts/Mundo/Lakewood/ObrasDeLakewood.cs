@@ -33,6 +33,12 @@ namespace ZombieCityCleaner.Mundo
         public Medidas? Medidas;
         /// <summary>A largura e o fundo do lote (a praça: os caminhos pelo lote inteiro).</summary>
         public Vector2 TamanhoDoLote;
+        /// <summary>(11/12/2026, a Parte C, lote 1: o C3) Nos lotes das fazendas ("Farm N"): o número, a casa ou o celeiro, o
+        /// desenho e o estado (o <see cref="FazendasDaParteC.DoLote"/>); null nos outros.</summary>
+        public FazendaDoLote Fazenda;
+        /// <summary>(12/12/2026, a Parte C, lote 3: o F11a) A casa do chefe da cidade do clã (a Casa 4): a porta da frente nasce
+        /// fechada e trancada, e na cena ganha o "Trancada" com a dica (LugaresNaCena.CidadeDoCla.cs).</summary>
+        public bool FrenteTrancada;
 
         public string Nome => Uso switch
         {
@@ -73,6 +79,11 @@ namespace ZombieCityCleaner.Mundo
         public MalhaDeObra Caminhos;
         /// <summary>No prédio: as janelas escuras de cada andar (nas coordenadas da obra, já espelhadas; quem põe devolve).</summary>
         public MalhaDeObra[] Escuros;
+        // (11/12/2026, a Parte C, lote 1: o passo 12.1.2 do projeto, posto pelo C2b, que lê os PontosDeCaixa no gancho das obras)
+        // os baús e caixotes que abrem e as peças que giram (o rotor do moinho) das fazendas, nas coordenadas da obra (já
+        // espelhadas); quem enche é o EspeciaisDeLakewood.ExtrasDaFazenda (C3)
+        public readonly List<PontoDeCaixa> PontosDeCaixa = new List<PontoDeCaixa>();
+        public readonly List<PecaQueGira> QueGiram = new List<PecaQueGira>();
     }
 
     public static class ObrasDeLakewood
@@ -88,12 +99,19 @@ namespace ZombieCityCleaner.Mundo
         /// o resto comum, sorteados entre as lojas; o hospital e a loja de armas no terreno deles; os especiais e as cabanas
         /// pelo <see cref="EspeciaisDeLakewood"/>). Os vazios ficam sem plano.
         /// </summary>
-        public static Dictionary<int, PlanoDaObra> Planejar(MapaDeLakewood mapa, string cidade)
+        public static Dictionary<int, PlanoDaObra> Planejar(MapaDeLakewood mapa, string cidade) => Planejar(mapa, mapa.lotes, cidade);
+
+        /// <summary>
+        /// (11/12/2026, a Parte C, lote 1) O mesmo, com a lista dos lotes dada (no jogo, o <see cref="ChaoDeLakewood.TodosOsLotes"/>:
+        /// os do mapa e, no fim, os em código); as chaves do dicionário são os índices nela.
+        /// </summary>
+        public static Dictionary<int, PlanoDaObra> Planejar(MapaDeLakewood mapa, IReadOnlyList<LoteDoMapa> lotes, string cidade)
         {
             var planos = new Dictionary<int, PlanoDaObra>();
             var lojas = new List<int>();
-            for (int i = 0; i < mapa.lotes.Count; i++)
-                if (mapa.lotes[i].cidade == cidade && mapa.lotes[i].tipo == UsoDoLote.Loja && string.IsNullOrEmpty(mapa.lotes[i].nome)) lojas.Add(i);
+            if (lotes == null) return planos;
+            for (int i = 0; i < lotes.Count; i++)
+                if (lotes[i].cidade == cidade && lotes[i].tipo == UsoDoLote.Loja && string.IsNullOrEmpty(lotes[i].nome)) lojas.Add(i);
             // a cota das lojas, embaralhada pela semente do mapa e o nome da cidade
             var cota = new List<TipoDeLoja> { TipoDeLoja.Mercado, TipoDeLoja.Farmacia, TipoDeLoja.VinteQuatroHoras, TipoDeLoja.VinteQuatroHoras };
             while (cota.Count < lojas.Count) cota.Add(TipoDeLoja.Comum);
@@ -105,9 +123,9 @@ namespace ZombieCityCleaner.Mundo
             }
             var cid = mapa.cidades.Find(c => c.nome == cidade);
             var centro = cid != null ? cid.centro : Vector2.zero;
-            for (int i = 0; i < mapa.lotes.Count; i++)
+            for (int i = 0; i < lotes.Count; i++)
             {
-                var l = mapa.lotes[i];
+                var l = lotes[i];
                 if (l.cidade != cidade) continue;
                 PlanoDaObra p = null;
                 switch (l.tipo)
@@ -117,7 +135,7 @@ namespace ZombieCityCleaner.Mundo
                     case UsoDoLote.Posto: p = DoPosto(l); break;
                     case UsoDoLote.Hospital: p = DoHospital(l); break;
                     case UsoDoLote.LojaDeArmas: p = DaLojaDeArmas(l, mapa.semente); break;
-                    case UsoDoLote.Especial: p = DoEspecial(l, l.nome); break;
+                    case UsoDoLote.Especial: p = FazendasDaParteC.EhFazenda(l) ? DaFazenda(mapa, lotes, l) : DoEspecial(l, l.nome); break;
                     case UsoDoLote.Cabana: p = DoEspecial(l, "cabana"); break;
                     case UsoDoLote.Predio: p = DoPredio(l, centro); break;
                     case UsoDoLote.Estacionamento: p = DoChao(l, UsoDoLote.Estacionamento, 0.08f, "Asfalto"); break;
@@ -129,16 +147,41 @@ namespace ZombieCityCleaner.Mundo
             return planos;
         }
 
+        // (11/12/2026, a Parte C, lote 1: o C3) um lote de fazenda: a casa pelo caminho dos especiais (o tipo do
+        // FazendasDaParteC.TipoDoEspecial) ou o celeiro (o plano sem Casa, montado pelo EspeciaisDeLakewood.MontarSemCasa)
+        static PlanoDaObra DaFazenda(MapaDeLakewood mapa, IReadOnlyList<LoteDoMapa> lotes, LoteDoMapa l)
+        {
+            var f = FazendasDaParteC.DoLote(mapa, lotes, l);
+            if (f == null) return null;
+            var p = f.EhCeleiro ? EspeciaisDeLakewood.PlanoDoCeleiro(l, f) : DoEspecial(l, f.TipoDoEspecial);
+            if (p == null)
+            {
+                // (11/12/2026, a revisão do C3: o aviso do 12.1.3 do projeto; o T5 confere que nenhum aparece)
+                Debug.LogWarning($"[Fazendas] {l.cidade}: o {f.TipoDoEspecial} não coube no lote {l.largura}×{l.fundo}.");
+                return null;
+            }
+            p.Fazenda = f;
+            p.TamanhoDoLote = new Vector2(l.largura, l.fundo);
+            return p;
+        }
+
         static PlanoDaObra DaCasa(LoteDoMapa l)
         {
             var r = new System.Random(l.semente);
-            float largura = l.largura - 2f * LadosDaCasa, fundo = l.fundo - RecuoDaCasa - FundosDaCasa;
+            // (12/12/2026, a Parte C, lote 3: o F11a, o projeto 9.3) na cidade do clã (o degrau da cava), a casa a 1 m dos lados,
+            // 2 m da frente e 2 m do fundo do lote (sobram 18 × 16 m: só sobrados cabem) e, se a planta não couber, a volta da
+            // semente; as casas das cidades não mudam
+            bool cla = l.cidade == LugaresDaParteC.NomeDaCidadeDoCla;
+            float lados = cla ? LotesDaCidadeDoCla.LadosDaCasa : LadosDaCasa, recuo = cla ? LotesDaCidadeDoCla.RecuoDaCasa : RecuoDaCasa,
+                  fundos = cla ? LotesDaCidadeDoCla.FundosDaCasa : FundosDaCasa;
+            float largura = l.largura - 2f * lados, fundo = l.fundo - recuo - fundos;
             var p = PlantasDeCasa.ParaOLote(r, M, largura, fundo, porao: false);
+            if (p == null && cla) p = PlantaNaVolta(l, largura, fundo, ref r);
             if (p == null) return null;
             if (p.garagem != null) p.garagem.fechada = r.NextDouble() < 0.6;
             var lx = Casa.Limites(p, M);
             var lz = Casa.Profundidade(p, M);
-            var meio = new Vector2(-(lx.x + lx.y) * 0.5f, -l.fundo * 0.5f + RecuoDaCasa - lz.x);
+            var meio = new Vector2(-(lx.x + lx.y) * 0.5f, -l.fundo * 0.5f + recuo - lz.x);
             var plano = new PlanoDaObra
             {
                 Uso = UsoDoLote.Casa,
@@ -149,12 +192,55 @@ namespace ZombieCityCleaner.Mundo
                 Parede = p.cor,
                 Telhado = p.telhado,
                 Semente = p.semente,
+                FrenteTrancada = cla && LotesDaCidadeDoCla.CasaDe(l) == LotesDaCidadeDoCla.CasaDoChefe,
             };
             float sx = p.espelhar ? -1f : 1f;
             plano.Entrada = meio + new Vector2(sx * p.xPortaFrente, lz.x);
             if (Casa.LugarDoCarro(p, M, out var carro, out _) && p.garagem != null)
                 plano.EntradaDoCarro = meio + new Vector2(carro.x, p.garagem.z0 - 0.3f);
             return plano;
+        }
+
+        // (12/12/2026, a Parte C, lote 3: o F11a) a volta da semente da cidade do clã: a semente + 0x100 · k (k = 1 a 7) até uma
+        // planta caber no 18 × 16; o 'r' da volta que coube segue para a garagem. Loga a volta (ou o ERRO: o lote fica sem obra)
+        static Planta PlantaNaVolta(LoteDoMapa l, float largura, float fundo, ref System.Random r)
+        {
+            int k = VoltaDaCasa(l, largura, fundo, out var p, out var rk);
+            if (p == null)
+            {
+                Debug.LogError($"[Cidade] ERRO: a {l.nome} (a semente 0x{l.semente:X}) não coube em nenhuma das {LotesDaCidadeDoCla.VoltasDaSemente} voltas da semente; o lote fica sem obra.");
+                return null;
+            }
+            r = rk;
+            Debug.Log($"[Cidade] a {l.nome} coube na volta {k} (a semente 0x{unchecked(l.semente + LotesDaCidadeDoCla.VoltaDaSemente * k):X}).");
+            return p;
+        }
+
+        // as voltas 1 a 7: a primeira que cabe (o k, a planta e o sorteio dela) ou -1
+        static int VoltaDaCasa(LoteDoMapa l, float largura, float fundo, out Planta p, out System.Random r)
+        {
+            for (int k = 1; k <= LotesDaCidadeDoCla.VoltasDaSemente; k++)
+            {
+                r = new System.Random(unchecked(l.semente + LotesDaCidadeDoCla.VoltaDaSemente * k));
+                p = PlantasDeCasa.ParaOLote(r, M, largura, fundo, porao: false);
+                if (p != null) return k;
+            }
+            p = null;
+            r = null;
+            return -1;
+        }
+
+        /// <summary>
+        /// (12/12/2026, a Parte C, lote 3: o F11a) Em que volta da semente a casa de um lote da cidade do clã coube no 18 × 16:
+        /// 0 na primeira, 1 a 7 na semente + 0x100 · k, -1 em nenhuma. Puro e sem log (a ação 191 e o teste fora da Unity).
+        /// </summary>
+        public static int VoltaDaCasaDoCla(LoteDoMapa l)
+        {
+            if (l == null) return -1;
+            float largura = l.largura - 2f * LotesDaCidadeDoCla.LadosDaCasa;
+            float fundo = l.fundo - LotesDaCidadeDoCla.RecuoDaCasa - LotesDaCidadeDoCla.FundosDaCasa;
+            if (PlantasDeCasa.ParaOLote(new System.Random(l.semente), M, largura, fundo, porao: false) != null) return 0;
+            return VoltaDaCasa(l, largura, fundo, out _, out _);
         }
 
         // um especial (a igreja, a escola, os bombeiros, a guarda florestal, o motel) ou uma cabana: a planta desenhada pelo
@@ -555,6 +641,8 @@ namespace ZombieCityCleaner.Mundo
         public static ObraPronta Montar(PlanoDaObra plano, bool antes = false)
         {
             var o = new ObraPronta { Plano = plano, Desenho = new MalhaDeObra(), Hera = MalhaDaHera.Emprestar(), Pichacoes = MalhaDePichacao.Emprestar() };
+            // (11/12/2026, a Parte C, lote 1: o C3) o celeiro das fazendas e a ruína da queimada (sem a Casa do kit)
+            if (EspeciaisDeLakewood.MontarSemCasa(o, antes)) return o;
             switch (plano.Uso)
             {
                 case UsoDoLote.Casa: case UsoDoLote.Especial: case UsoDoLote.Cabana: MontarCasa(o, antes); break;
@@ -634,6 +722,7 @@ namespace ZombieCityCleaner.Mundo
             var casa = new Casa(p, M) { portasVivas = true, nova = antes };
             casa.Montar();
             if (o.Plano.Especial != null) EspeciaisDeLakewood.Extras(casa, o.Plano.Especial);
+            if (o.Plano.Fazenda != null) EspeciaisDeLakewood.ExtrasDaFazenda(casa, o, antes);   // (o C3: o lote da casa da fazenda)
             Abandonar(casa, p.semente, 4f, p.espelhar, o, antes);
             var pronta = new MalhasDasCasas.CasaPronta
             {
@@ -648,6 +737,18 @@ namespace ZombieCityCleaner.Mundo
             MalhaDeObra.Devolver(casa.vis);
             foreach (var pm in casa.moveis) pronta.Moveis.Add(p.espelhar ? pm.Espelhado() : pm);
             foreach (var pd in casa.portas) pronta.Portas.Add(p.espelhar ? pd.Espelhada() : pd);
+            // (12/12/2026, a Parte C, lote 3: o F11a) a casa do chefe da cidade do clã: a porta da frente fechada e trancada desde
+            // o começo, em toda máquina (o começo "do kit", sem o sorteio das casas)
+            if (o.Plano.FrenteTrancada)
+                for (int i = 0; i < pronta.Portas.Count; i++)
+                {
+                    var d = pronta.Portas[i];
+                    if (d.tipo != PortaDaObra.Tipo.Frente) continue;
+                    d.doKit = true;
+                    d.trancada = true;
+                    d.giro = 0f;
+                    pronta.Portas[i] = d;
+                }
             foreach (var jd in casa.janelas) pronta.Janelas.Add(p.espelhar ? jd.Espelhada() : jd);
             pronta.MobiliaNova = MobiliaNova.Pronta ? NovaDe(pronta) : null;
             float sx = p.espelhar ? -1f : 1f;

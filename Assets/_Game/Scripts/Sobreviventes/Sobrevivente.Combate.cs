@@ -84,7 +84,8 @@ namespace ZombieCityCleaner.Sobreviventes
         void EscolherOAlvo()
         {
             _alvoProprio = null;
-            if (grupo == null || grupo.estado != EstadoDoGrupo.Combate || !grupo.Hostil) return;
+            // (11/12/2026, a Parte C, lote 2: o D6a) com o fogo segurado (a pedreira, os olheiros), nenhum jogador
+            if (grupo == null || grupo.estado != EstadoDoGrupo.Combate || !grupo.Hostil || Time.time < grupo.segurarFogoAte) return;
             float melhor = AlcanceDaVista * AlcanceDaVista;
             float doGrupo = grupo.inimigo != null && grupo.inimigo.AlvoValido
                 ? (grupo.inimigo.transform.position - transform.position).sqrMagnitude : float.MaxValue;

@@ -65,7 +65,18 @@ namespace ZombieCityCleaner.World
         static readonly Dictionary<object, (Vector3 centro, float lado)> _ancoras = new Dictionary<object, (Vector3, float)>();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ZerarAsAncoras() => _ancoras.Clear();
+        static void ZerarAsAncoras()
+        {
+            _ancoras.Clear();
+            SemPassagem.Clear();   // (15/12/2026, a Parte C, lote 3: o F12)
+        }
+
+        /// <summary>
+        /// (15/12/2026, a Parte C, lote 3, onda 2: o F12) As caixas (o meio e o tamanho no mundo, o giro em y) que o NavMesh marca
+        /// como sem passagem: a escada do gladiador e o patamar da arena (os presos e o chefe não sobem; o jogador sobe). Quem põe
+        /// tira (a peça, ao sair); vale na próxima montagem de cada área que encosta nela (a peça chama o Mudou do montador).
+        /// </summary>
+        public static readonly List<(Vector3 meio, Vector3 tamanho, float giro)> SemPassagem = new List<(Vector3, Vector3, float)>();
 
         /// <summary>No anfitrião: uma área de NavMesh parada em cima do ponto (um quadrado de 'lado' m), até <see cref="Soltar"/>.</summary>
         public static void Ancorar(object dono, Vector3 centro, float lado)
@@ -77,6 +88,27 @@ namespace ZombieCityCleaner.World
         public static void Soltar(object dono)
         {
             if (dono != null) _ancoras.Remove(dono);
+        }
+
+        /// <summary>
+        /// (12/12/2026, a Parte C, lote 2: o TB) O meio e o raio do chão pronto da âncora do dono (o mesmo do <see cref="Ancoras"/>),
+        /// se ele tem uma.
+        /// </summary>
+        public static bool AncoraDe(object dono, out Vector3 centro, out float raio)
+        {
+            centro = default;
+            raio = 0f;
+            if (dono == null || !_ancoras.TryGetValue(dono, out var a)) return false;
+            centro = a.centro;
+            raio = a.lado * 0.72f + 4f;
+            return true;
+        }
+
+        /// <summary>(12/12/2026, o TB) A área da âncora do dono já foi montada, com a montagem acabada.</summary>
+        public static bool AncoraMontada(object dono)
+        {
+            if (dono == null || Instancia == null || !_ancoras.ContainsKey(dono)) return false;
+            return Instancia._areas.TryGetValue(dono, out var a) && a.Montada && (a.Montando == null || a.Montando.isDone);
         }
 
         /// <summary>O meio de cada âncora e o raio em volta dele que precisa do chão com colisão (os chãos pedem a colisão ali).</summary>
@@ -245,6 +277,7 @@ namespace ZombieCityCleaner.World
             for (int i = _fontes.Count - 1; i >= 0; i--)
                 if (_fontes[i].component == null || _fontes[i].component.gameObject.scene != cena) _fontes.RemoveAt(i);
             TirarAAgua(limites, chaoDoMundo);
+            TirarASemPassagem(limites);   // (15/12/2026, a Parte C, lote 3: o F12, a escada do gladiador)
             var ajustes = NavMesh.GetSettingsByIndex(0);
             // poucos workers: com todos, os jobs da física (PxScene.simulate) e do GPU Resident Drawer esperavam na fila
             // atrás dos da montagem, e o quadro passava de 30 ms na cidade
@@ -262,6 +295,23 @@ namespace ZombieCityCleaner.World
         }
 
         static float Horizontal(Vector3 v) => new Vector2(v.x, v.z).magnitude;
+
+        // (15/12/2026, a Parte C, lote 3: o F12) as caixas da SemPassagem que encostam nos limites viram a área sem passagem
+        void TirarASemPassagem(Bounds limites)
+        {
+            for (int i = 0; i < SemPassagem.Count; i++)
+            {
+                var (meio, tamanho, giro) = SemPassagem[i];
+                if (!limites.Intersects(new Bounds(meio, Vector3.one * tamanho.magnitude))) continue;
+                _fontes.Add(new NavMeshBuildSource
+                {
+                    shape = NavMeshBuildSourceShape.ModifierBox,
+                    transform = Matrix4x4.TRS(meio, Quaternion.Euler(0f, giro, 0f), Vector3.one),
+                    size = tamanho,
+                    area = AreaSemPassagem,
+                });
+            }
+        }
 
         /// <summary>
         /// A água dentro da área sai do NavMesh: nas linhas da grade (2 m), cada trecho seguido de água mais funda que

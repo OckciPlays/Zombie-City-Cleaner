@@ -201,6 +201,9 @@ namespace ZombieCityCleaner.World
 
         // quem está perto: a câmera e os jogadores (a colisão deles precisa das obras)
         readonly List<Vector3> _centros = new List<Vector3>();
+        // (11/12/2026, a Parte C, lote 1: o C2c) as âncoras dos lugares da Parte C no mapa (o centro e o raio), a cada revisão
+        readonly List<(Vector3 centro, float raio)> _ancorasDaParteC = new List<(Vector3, float)>();
+        readonly List<(Vector3 centro, float raio)> _ancorasDasInvasoes = new List<(Vector3, float)>();
 
         void RevisarAsObras()
         {
@@ -210,6 +213,13 @@ namespace ZombieCityCleaner.World
             // (no mundo: vão para o mapa, o dos lotes)
             if (cam != null) _centros.Add(OrigemDeLakewood.NoMapa(cam.transform.position));
             foreach (var j in JogadorRede.Todos) if (j != null) _centros.Add(OrigemDeLakewood.NoMapa(j.transform.position));
+            // (11/12/2026, a Parte C, lote 1: o C2c) as âncoras dos lugares da Parte C (no mundo, do C2a), no mapa, uma vez
+            _ancorasDaParteC.Clear();
+            foreach (var (c, r) in Sobreviventes.GanchosDaParteC.AncorasDosLugares) _ancorasDaParteC.Add((OrigemDeLakewood.NoMapa(c), r));
+            // (12/12/2026, a Parte C, lote 2: o TB) e as da invasão e dos olheiros (num refúgio da cidade elas não ficavam prontas)
+            _ancorasDasInvasoes.Clear();
+            Sobreviventes.InvasoesDoMundo.AncorasParaAsObras(_ancorasDasInvasoes);
+            foreach (var (c, r) in _ancorasDasInvasoes) _ancorasDaParteC.Add((OrigemDeLakewood.NoMapa(c), r));
             float raio = _semNeblina ? Mathf.Max(raioDasObras, raioDasObrasSemNeblina) : raioDasObras;
             float r2 = raio * raio;
             int montando = 0;
@@ -224,6 +234,18 @@ namespace ZombieCityCleaner.World
                     float dx = c.x - meio.x, dz = c.z - meio.y;
                     if (dx * dx + dz * dz < r2) { quer = true; break; }
                 }
+                // (11/12/2026, a Parte C, lote 1: o C2c) a obra de um lugar da Parte C monta pela âncora dele (o raio do Pronto da área)
+                if (!quer)
+                    foreach (var (cm, r) in _ancorasDaParteC)
+                    {
+                        float dx = cm.x - meio.x, dz = cm.z - meio.y;
+                        if (dx * dx + dz * dz < r * r) { quer = true; break; }
+                    }
+                // (12/12/2026, a Parte C, lote 3: o F11a) as casas da cidade do clã só montam com a Parte C ligada (antes, a cava
+                // é a do lote 2, vazia); a malha de longe delas (uma por lote) também só aparece com ela
+                bool cla = o.Lote.Lote.cidade == LugaresDaParteC.NomeDaCidadeDoCla;
+                if (quer && cla && !Sobreviventes.RegrasDaParteC.Ligada) quer = false;
+                if (cla && o.Longe != null && o.Perto == null) o.Longe.enabled = Sobreviventes.RegrasDaParteC.Ligada;
                 if (quer) o.QueridaEm = Time.time;
                 o.Querida = quer || Time.time - o.QueridaEm < 3f;
                 if (o.Querida && !o.Falhou && o.Perto == null && o.Montando == null && o.Pronta == null && montando < obrasAoMesmoTempo)
@@ -513,6 +535,16 @@ namespace ZombieCityCleaner.World
                     caixa.size = malha.bounds.size;
                 }
             }
+            // (11/12/2026, a Parte C, lote 1: o C2c) a obra pronta ainda existe aqui: as caixas que abrem, o que gira, a silhueta
+            {
+                var ouvintes = Sobreviventes.GanchosDaParteC.AoMontarAObra;
+                if (ouvintes != null)
+                    foreach (System.Action<int, GameObject, ObraPronta> ouvinte in ouvintes.GetInvocationList())
+                    {
+                        try { ouvinte(o.Lote.Indice, go, p); }
+                        catch (System.Exception e) { Debug.LogWarning($"[Lakewood] Quem ouve a obra do lote {o.Lote.Indice} deu erro: {e.Message}"); }
+                    }
+            }
             o.Pronta = null;
             if (o.Longe != null) o.Longe.enabled = false;
         }
@@ -578,6 +610,17 @@ namespace ZombieCityCleaner.World
 
         void TirarAObra(ObraNaCena o)
         {
+            // (11/12/2026, a Parte C, lote 1: o C2c) a obra vai sair da cena (o objeto ainda existe)
+            if (o.Perto != null)
+            {
+                var ouvintes = Sobreviventes.GanchosDaParteC.AoTirarAObra;
+                if (ouvintes != null)
+                    foreach (System.Action<int> ouvinte in ouvintes.GetInvocationList())
+                    {
+                        try { ouvinte(o.Lote.Indice); }
+                        catch (System.Exception e) { Debug.LogWarning($"[Lakewood] Quem ouve a saída da obra do lote {o.Lote.Indice} deu erro: {e.Message}"); }
+                    }
+            }
             if (o.Perto != null) Destroy(o.Perto);
             o.Perto = null;
             foreach (var m in o.Malhas) if (m != null) Destroy(m);

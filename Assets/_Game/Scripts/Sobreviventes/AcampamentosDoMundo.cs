@@ -50,7 +50,7 @@ namespace ZombieCityCleaner.Sobreviventes
         // no anfitrião
         sealed class Estado
         {
-            public int mortos;
+            public long mortos;   // (11/12/2026, a Parte C do Docs/33, lote 1: long, até 64 pessoas)
             public int diaDaReposicao = -1;
             public GrupoDeSobreviventes grupo;
             public float proximaFalaDaMira;
@@ -101,8 +101,11 @@ namespace ZombieCityCleaner.Sobreviventes
         // o mundo do jogo (12/11/2026: o sorteado ou o Lakewood, com os acampamentos dele)
         static IMundoDoJogo Dados => MundoDoJogo.Pronto;
 
-        /// <summary>Quantos acampamentos o mundo tem.</summary>
-        public int Quantos => Dados != null ? Dados.Acampamentos.Count : 0;
+        /// <summary>
+        /// Quantos acampamentos o mundo tem. (11/12/2026, a Parte C, lote 2: o D7a) Sem a serraria enquanto a Parte C não liga:
+        /// ela é sempre a última (o único lote Acampamento em código), e os laços "a &lt; Quantos" ficam certos sem mudar.
+        /// </summary>
+        public int Quantos => Dados != null ? Dados.Acampamentos.Count - (SerrariaDesligada ? 1 : 0) : 0;
 
         /// <summary>O desenho do acampamento (null fora do mundo).</summary>
         public PlantaDoAcampamento Planta(int a)
@@ -137,6 +140,7 @@ namespace ZombieCityCleaner.Sobreviventes
         {
             if (!IsSpawned) return;
             AtualizarConstrucoes();
+            ConferirACidadela();   // (11/12/2026, a Parte C, lote 2: o D7a, nas duas máquinas; AcampamentosDoMundo.Cidadela.cs)
             if (!IsServer || Dados == null) return;
             if (!_comecou) Comecar();
             AparecerUm();   // (as pessoas aparecem uma por quadro: AcampamentosDoMundo.Pessoas.cs)
@@ -233,11 +237,13 @@ namespace ZombieCityCleaner.Sobreviventes
         // ------------------------------------------------------------------ o save
 
         /// <summary>O estado de cada acampamento (o save): o índice, hostil, os mortos, o dia da reposição e o estoque (byte a byte: banca, produto, qtd).</summary>
-        public List<(int acampamento, bool hostil, int mortos, int dia, List<int> estoque)> Copia()
+        public List<(int acampamento, bool hostil, long mortos, int dia, List<int> estoque)> Copia()
         {
-            var lista = new List<(int, bool, int, int, List<int>)>();
+            var lista = new List<(int, bool, long, int, List<int>)>();
             Estados();
-            for (int a = 0; a < Quantos; a++)
+            // (11/12/2026, a Parte C, lote 2: o D7a) a serraria que veio do save antes de a Parte C ligar não se perde
+            int total = Mathf.Max(Quantos, Mathf.Min(_estados.Count, Dados != null ? Dados.Acampamentos.Count : 0));
+            for (int a = 0; a < total; a++)
             {
                 var estoque = new List<int>();
                 foreach (var x in _estoque)
@@ -248,10 +254,13 @@ namespace ZombieCityCleaner.Sobreviventes
             return lista;
         }
 
-        public void Restaurar(IEnumerable<(int acampamento, bool hostil, int mortos, int dia, List<int> estoque)> lista)
+        public void Restaurar(IEnumerable<(int acampamento, bool hostil, long mortos, int dia, List<int> estoque)> lista)
         {
             if (!IsServer) return;
             Estados();
+            // (11/12/2026, a Parte C, lote 2: o D7a) os índices até o Dados.Acampamentos.Count: o save da serraria carregado antes
+            // de a Parte C ligar fica guardado (o estado dela já existe; as pessoas só aparecem quando ela entra no Quantos)
+            while (Dados != null && _estados.Count < Dados.Acampamentos.Count) _estados.Add(new Estado { diaDaReposicao = CicloDoDia.Dia });
             int hostis = 0;
             bool algum = false;
             var novo = new List<EstoqueDoComerciante>();

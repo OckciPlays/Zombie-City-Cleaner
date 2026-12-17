@@ -14,29 +14,18 @@ namespace ZombieCityCleaner.Combat
     /// </summary>
     public static class SomDaMadeira
     {
-        static AudioClip[] _estalos;
-
         /// <summary>Os golpes do machado na madeira (os gravados; null sem eles).</summary>
         public static AudioClip[] Golpes => SonsGravados.Varios("Arvore", "machado_");   // (20/11/2026, os do sfxjar que o Pedro aprovou)
 
         /// <summary>Os estalos da madeira rachando (a árvore começando a cair, os galhos no tombo): os gravados.</summary>
-        public static AudioClip[] Estalos
-        {
-            get
-            {
-                if (_estalos == null || _estalos.Length == 0)
-                {
-                    var l = new System.Collections.Generic.List<AudioClip>();
-                    for (int i = 1; i <= 3; i++)
-                    {
-                        var c = Resources.Load<AudioClip>($"Arvore/Estalo_0{i}");
-                        if (c != null) l.Add(c);
-                    }
-                    _estalos = l.ToArray();
-                }
-                return _estalos;
-            }
-        }
+        /// (17/12/2026: os do Pixabay que o Pedro aprovou, Estalo_01 a 10; antes eram 3 e não estavam na pasta)
+        public static AudioClip[] Estalos => SonsGravados.Varios("Arvore", "Estalo_");
+
+        /// <summary>A árvore começando a cair, rangendo (o gravado; null sem ele). 17/12/2026.</summary>
+        public static AudioClip Queda => SonsGravados.Um("Arvore", "queda_");
+
+        /// <summary>A copa batendo no chão (o gravado; null sem ele). 17/12/2026.</summary>
+        public static AudioClip Batida => SonsGravados.Um("Arvore", "batida_");
 
         /// <summary>A árvore batendo no chão (o gravado, sorteado; null sem ele).</summary>
         public static AudioClip Tombo => SonsGravados.Um("Arvore", "tombo_");   // (20/11/2026: o gravado, sem a motosserra)

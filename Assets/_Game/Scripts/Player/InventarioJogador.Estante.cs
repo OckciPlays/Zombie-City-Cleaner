@@ -14,6 +14,7 @@ namespace ZombieCityCleaner.Player
         {
             if (!IsServer || item == Item.Nada || !Itens.NoJogo(item) || Itens.EhEquipamento(item)) return false;
             if (item == Item.Pneu) return Receber(Item.Pneu, qtd);   // (o pneu vai para as mãos, nunca para a grade: 05/12/2026, Docs/29)
+            if (PeixeNaMochila.Pesado(item, cores)) return PegarPeixeNasMaos(item, cores);   // (16/12/2026: o peixe grande também)
             if (!Cabe(item, girado, x, y)) return false;
             Mochila.Add(new ItemNaMochila { id = NovoId(), item = item, x = (byte)x, y = (byte)y, girado = girado, qtd = (ushort)Mathf.Max(0, qtd),
                                             desgaste = (byte)Mathf.Clamp(desgaste, 0, 100), cores = cores });

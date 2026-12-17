@@ -29,7 +29,7 @@ namespace ZombieCityCleaner.EditorTools
     /// </list>
     /// Pode rodar de novo: refaz a partir das malhas dos FBX. A <c>MontagemDaVara</c> chama esta no fim (ela refaz os prefabs).
     /// </summary>
-    public static class MontagemDaVaraQueEntorta
+    public static partial class MontagemDaVaraQueEntorta
     {
         const string PrefabDoCorpo = "Assets/_Game/Resources/" + VaraNoCorpo.Recurso + ".prefab";
         const string PrefabDosBracos = "Assets/_Game/Resources/" + ArmaJogador.RecursoDosBracosDaVara + ".prefab";

@@ -113,7 +113,7 @@ namespace ZombieCityCleaner.Player
             }
 
             // 1. o que não conta: desarma (e esquece o voo)
-            bool ignora = !_mov.enabled || !_cc.enabled || _mov.Voando
+            bool ignora = !_mov.enabled || !_cc.enabled || _mov.Voando || _mov.Esperando
                           || (_janela != null && _janela.Pulando)
                           || (_passageiro != null && _passageiro.NoCarro)
                           || _vida.Caido.Value || MenuOnline.Cinema || !VidaJogador.CorpoAnda;

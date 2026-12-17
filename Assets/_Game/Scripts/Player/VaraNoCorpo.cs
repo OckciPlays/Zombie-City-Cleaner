@@ -59,6 +59,7 @@ namespace ZombieCityCleaner.Player
         PescaJogador.Fase _faseAntes;
         // a ponta que entorta (a etapa 2 da pesca nova) e o último rumo da linha
         VaraQueEntorta _dobra;
+        MalhasDasVaras _malhas;
         Vector3 _rumoDaLinha = Vector3.down;
 
         static bool _procurou;
@@ -106,7 +107,7 @@ namespace ZombieCityCleaner.Player
         {
             if (_rede == null || _inventario == null || !_rede.IsSpawned) return;
             var animador = _rede.animadorCorpo;
-            bool comVara = _inventario.NaMao == Item.VaraDePesca;
+            bool comVara = Varas.EhVara(_inventario.NaMao);
             bool pode = comVara && Prefab != null && TemOsEstados(animador) && Mao(animador) != null;
             if (pode != _naVara)
             {
@@ -123,6 +124,7 @@ namespace ZombieCityCleaner.Player
                 return;
             }
             Criar();
+            if (_malhas != null) _malhas.Usar(Varas.Nivel(_inventario.NaMao));   // (16/12/2026: a vara de cada nível)
             bool mostrar = !_rede.NaMaoEscondida;
             if (_vara.activeSelf != mostrar) _vara.SetActive(mostrar);
             if (!mostrar) return;
@@ -278,6 +280,7 @@ namespace ZombieCityCleaner.Player
             if (_vara != null) return;
             _vara = Instantiate(Prefab, transform, false);   // (no jogador: some com ele)
             _vara.name = "Vara de pesca (corpo)";
+            _malhas = _vara.GetComponent<MalhasDasVaras>();
             _manivela = _ponta = null;
             _giro = 0f;
             int camada = _rede.animadorCorpo != null ? _rede.animadorCorpo.gameObject.layer : gameObject.layer;

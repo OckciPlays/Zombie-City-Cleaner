@@ -341,6 +341,9 @@ namespace ZombieCityCleaner.Sobreviventes
 
         void CombaterOInvasor(float agora, Sobrevivente invasor)   // anfitrião, do Pensar
         {
+            // (11/12/2026, a Parte C, lote 2: o D6a) no chão, com o agente: o grupo passa a lutar com ele (no quadro seguinte, o
+            // Combater de verdade, pela linha antes desta no Pensar); na torre, o de hoje (parado, mira e atira)
+            if (!NaTorre && agente.enabled) grupo?.Ver(invasor, invasor.transform.position, this);
             Parar();
             var peito = invasor.transform.position + Vector3.up * 1.3f;
             OlharPara(peito);

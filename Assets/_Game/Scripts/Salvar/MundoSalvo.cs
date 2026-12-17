@@ -198,6 +198,18 @@ namespace ZombieCityCleaner.Salvar
         public Vector3 refugio;
         public bool temRefugio;
 
+        // a Parte C (11/12/2026, o Docs/33, lote 1). Num save de antes: as listas vazias e a versão 0.
+        public List<LugarSalvo> lugaresDaParteC = new List<LugarSalvo>();
+        public List<int> caixasReviradas = new List<int>();   // as chaves (SaqueDoLugar.ChaveDaCaixa) abertas pelos jogadores
+        public int versaoDaParteC;                            // 0: um save de antes; 1: o lote 1
+        // (11/12/2026, a Parte C, lote 2) os relatórios das invasões (os mais novos) e as bases aliadas, pelo nome do lugar. Num save
+        // de antes: as listas vazias (as bases nascem de fábrica)
+        public List<RelatorioSalvo> relatoriosDasInvasoes = new List<RelatorioSalvo>();
+        public List<BaseAliadaSalva> basesAliadas = new List<BaseAliadaSalva>();
+        // (12/12/2026, a Parte C, lote 3) os moradores da cidade do clã e a arena. Num save de antes: os padrões (as casas cheias,
+        // sem troféu, sem luta); o versaoDaParteC não muda
+        public Lote3Salvo lote3 = new Lote3Salvo();
+
         /// <summary>O NPC do mundo com o id (no bunker ou no mapa), ou null.</summary>
         public FichaDoMorador NpcDoId(int id) => moradores?.Find(f => f.id == id) ?? npcsDoMapa?.Find(f => f.id == id);
 
@@ -575,8 +587,9 @@ namespace ZombieCityCleaner.Salvar
     {
         public int indice;
         public bool hostil;
-        /// <summary>Um bit por pessoa morta (na ordem dos lugares: os guardas, os comerciantes, os moradores).</summary>
-        public int mortos;
+        /// <summary>Um bit por pessoa morta (na ordem dos lugares: os guardas, os comerciantes, os moradores). Long desde
+        /// 11/12/2026 (a Parte C, lote 1: até 64 pessoas, para a pedreira); o JsonUtility lê o int de um save de antes.</summary>
+        public long mortos;
         public int diaDaReposicao = -1;
         /// <summary>O estoque, um número por produto: a banca (bits 16+), o produto (8 a 15) e a quantidade (0 a 7).</summary>
         public List<int> estoque = new List<int>();
@@ -621,4 +634,69 @@ namespace ZombieCityCleaner.Salvar
 
     [Serializable] public class RecrutadoSalvo
     { public int id, semente, roupa, arma, branca, mulher, origem, indice, lugar, prefere, trabalho, estado, fome, cansaco, vida; public float voltaEm; }
+
+    /// <summary>(11/12/2026, a Parte C do Docs/33, lote 1) Um lugar da Parte C: a chave é o nome (LugarDaParteC.Nome).</summary>
+    [System.Serializable]
+    public class LugarSalvo
+    {
+        public string nome;            // a chave (LugarDaParteC.Nome)
+        public int estado;             // EstadoDoLugar
+        public long mortos;            // as vagas mortas (até 64)
+        public int diaDoReforco = -1;  // -1: nenhum marcado
+        public int diaDaInvasao = -1;  // (o lote 3; -1 no lote 1)
+        /// <summary>(11/12/2026, a Parte C, lote 2) Os guardas mortos do lugar (a pedreira: um bit por posto) e o dia em que voltam (−1 = nenhum).</summary>
+        public int guardasMortos;
+        public int diaDosGuardas = -1;
+    }
+
+    /// <summary>
+    /// (11/12/2026, a Parte C, lote 2) Um relatório de invasão (o Sobreviventes.RelatorioDaInvasao, em int para o JsonUtility):
+    /// os ids das fichas (0 = ninguém), o como e o fim (os enums ComoFoiAInvasao e FimDaInvasao).
+    /// </summary>
+    [System.Serializable]
+    public class RelatorioSalvo
+    {
+        public int dia, hora, como, fim, invasores, mortosDeles;
+        public int ferido1, ferido2, morto, heroi;
+        public int comidaLevada, muroPerdido, eraPortao;
+        public int semente;
+    }
+
+    /// <summary>
+    /// (11/12/2026, a Parte C, lote 2) Uma base aliada: a chave é o nome do lugar (LugarDaParteC.Nome); o item do pedido pelo
+    /// NOME do Item (um Item novo no meio da lista não troca o pedido); o pedido 255 = nenhum aberto.
+    /// </summary>
+    [System.Serializable]
+    public class BaseAliadaSalva
+    {
+        public string nome;
+        public int pedidos;
+        public int pedido = 255;
+        public string item;
+        public int quantos, recrutou, diaDoPedido;
+    }
+
+    /// <summary>
+    /// (12/12/2026, a Parte C, lote 3) O lote 3 no save (o F0 copia e restaura; o F11b e o F12 escrevem os campos deles pelo
+    /// GanchosDoLote3.Preencher e leem pelo AoRestaurar). Os setores do forte, a usina e a pedreira ficam nos LugarSalvo de
+    /// sempre, pelo nome; a arena e o gerador na rede não são salvos.
+    /// </summary>
+    [Serializable]
+    public class Lote3Salvo
+    {
+        /// <summary>Os moradores mortos: a casa h, o posto k → o bit h * 4 + k (8 casas × até 3).</summary>
+        public int mortosDasCasas;
+        /// <summary>Por casa: o dia em que ela enche de novo (0 ou ausente: nenhum).</summary>
+        public int[] diaDasCasas = new int[0];
+        /// <summary>(onda 2) A cabeça-troféu do chefe da arena já caiu uma vez.</summary>
+        public bool trofeuDaArena;
+        /// <summary>(onda 2) O dia da última luta (-1: nenhuma).</summary>
+        public int noiteDaUltimaLuta = -1;
+        /// <summary>(onda 2) Quantas lutas já houve (a semente da próxima).</summary>
+        public int lutas;
+        /// <summary>(onda 2, o F11c) O estoque da feira da pedreira: banca &lt;&lt; 16 | produto &lt;&lt; 8 | qtd (vazio: ainda não feito).</summary>
+        public int[] estoqueDaFeira = new int[0];
+        /// <summary>(onda 2, o F11c) O dia da última reposição da feira (-1: nenhuma).</summary>
+        public int diaDaFeira = -1;
+    }
 }

@@ -174,7 +174,7 @@ namespace ZombieCityCleaner.Zombies
             for (int i = 0; i < _ativos.Count; i++)
             {
                 var z = _ativos[i];
-                if (!z.EhChefe || z.Morto) continue;
+                if (!z.EhChefe || z.Morto || z.DoLugar >= 0) continue;   // (a Parte C: o chefe do lugar não conta e não vai embora por esta regra)
                 vivos++;
                 // sem ninguém por perto um tempo: vai embora (não engajado)
                 float perto = float.MaxValue;
@@ -246,6 +246,7 @@ namespace ZombieCityCleaner.Zombies
         {
             Vector3 p = z.transform.position, lado = z.transform.right, frente = z.transform.forward;
             float yaw = z.transform.eulerAngles.y, agora = Time.time;
+            if (z.DoLugar >= 0) return;   // (a Parte C: o chefe do lugar não se divide; o troféu é dele, na primeira morte da vaga)
             switch (z.qualChefe)
             {
                 case QualChefe.Blindado:

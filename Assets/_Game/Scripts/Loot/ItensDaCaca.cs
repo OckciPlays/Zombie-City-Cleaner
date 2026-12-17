@@ -32,7 +32,9 @@ namespace ZombieCityCleaner.Loot
                                                 // (02/12/2026, os lanches da lanchonete do Dia 0: ItensDaCaca.Lanchonete.cs)
                                                 Item.Hamburguer, Item.CachorroQuente,
                                                 // (06/12/2026, a colheita da mata: ItensDaCaca.Colheita.cs)
-                                                Item.PunhadoDeMirtilos, Item.Cogumelos, Item.Amanita, Item.BancadaDeConserto, Item.Deposito, Item.Horta, Item.Enfermaria, Item.TorreDeVigia, Item.Gerador };
+                                                Item.PunhadoDeMirtilos, Item.Cogumelos, Item.Amanita, Item.BancadaDeConserto, Item.Deposito, Item.Horta, Item.Enfermaria, Item.TorreDeVigia, Item.Gerador,
+                                                // (16/12/2026, o peixe místico novo: ItensDaCaca.Peixes.cs)
+                                                Item.PeixeMistico };
 
         struct Caixa
         {

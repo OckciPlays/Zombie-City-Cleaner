@@ -115,8 +115,8 @@ namespace ZombieCityCleaner.Player
             var p = Progresso.Value;
             p.zumbisVistos = 0u;
             p.cacados0 = p.cacados1 = p.cacados2 = 0UL;
-            p.pescados0 = p.pescados1 = p.pescados2 = p.pescados3 = 0UL;   // (28/11/2026) e a pesca
-            p.recordes0 = p.recordes1 = p.recordes2 = p.recordes3 = p.recordes4 = p.recordes5 = p.recordes6 = p.recordes7 = 0UL;
+            p.pescados0 = p.pescados1 = p.pescados2 = p.pescados3 = p.pescados4 = 0UL;   // (28/11/2026) e a pesca
+            p.recordes0 = p.recordes1 = p.recordes2 = p.recordes3 = p.recordes4 = p.recordes5 = p.recordes6 = p.recordes7 = p.recordes8 = p.recordes9 = 0UL;
             Progresso.Value = p;
         }
     }

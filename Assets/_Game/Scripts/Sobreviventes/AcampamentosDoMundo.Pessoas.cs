@@ -67,6 +67,11 @@ namespace ZombieCityCleaner.Sobreviventes
         {
             var g = new GrupoDeSobreviventes { cidade = -1, acampamento = a, quantos = p.Pessoas };
             var s = new System.Random(unchecked(Dados.SementeDaPartida * 5113 + a * 70001 + 17));
+            // (11/12/2026, a Parte C, lote 2: o D7a) na base aliada, a cara de cada posto sai do nome do lugar (a mesma em toda
+            // partida e nos dois estilos); os serradores da serraria (os moradores 0 e 1) com o machado
+            var lugarDaBase = SobreviventesDoMundo.BaseAliadaDoAcampamento(a);
+            int sementeDoLugar = lugarDaBase != null ? PlantaDaCidadela.SementeDoNome(lugarDaBase.Nome) : 0;
+            bool serraria = lugarDaBase != null && lugarDaBase.Nome == ZombieCityCleaner.Mundo.LugaresDaParteC.NomeDaSerraria;
             for (int i = 0; i < p.Pessoas; i++)
             {
                 var papel = p.PapelDe(i);
@@ -76,7 +81,16 @@ namespace ZombieCityCleaner.Sobreviventes
                          : s.Next(100) < 60 ? TipoDeArma.Pistola : TipoDeArma.Espingarda);
                 byte roupa = papel == PapelDoSobrevivente.Guarda ? (byte)(s.Next(2) == 0 ? 1 : 2) : (byte)(s.Next(100) < 55 ? 3 : 0);
                 int sementeDaRoupa = s.Next();
-                if ((e.mortos & (1 << i)) != 0) continue;   // este morreu
+                if (lugarDaBase != null) sementeDaRoupa = unchecked(sementeDoLugar * 7919 + i);   // (o s.Next() acima roda igual: o resto do sorteio não muda)
+                // (12/12/2026, o TA: o tipo da roupa também sai do lugar na base aliada; vindo do sorteio da partida, o corpo e o nome
+                // do posto mudavam de uma partida para a outra, a mesma semente com outro tipo; o s.Next() acima continua igual)
+                if (lugarDaBase != null)
+                {
+                    var doLugar = new System.Random(unchecked(sementeDaRoupa * 31 + 7));
+                    roupa = papel == PapelDoSobrevivente.Guarda ? (byte)(doLugar.Next(2) == 0 ? 1 : 2) : (byte)(doLugar.Next(100) < 55 ? 3 : 0);
+                }
+                Item branca = serraria && i - p.PrimeiroMorador >= 0 && i - p.PrimeiroMorador < 2 ? Item.Machado : Item.Nada;
+                if ((e.mortos & (1L << i)) != 0) continue;   // este morreu (11/12/2026, a Parte C: os mortos em long)
                 int indice = i;
                 g.nascendo++;
                 _aAparecer.Add((g, () =>
@@ -86,10 +100,11 @@ namespace ZombieCityCleaner.Sobreviventes
                     var pos = NoChao(p.Mundo(local));
                     var go = Instantiate(prefab, pos, Quaternion.Euler(0f, p.GiroNoMundo(giro), 0f));
                     var sob = go.GetComponent<Sobrevivente>();
-                    sob.Identidade.Value = new IdentidadeDoSobrevivente
+                    sob.Preparar(new IdentidadeDoSobrevivente   // (11/12/2026, a Parte C, lote 1: antes do Spawn, sem o aviso da NetworkVariable)
                     {
                         semente = sementeDaRoupa, arma = arma, roupa = roupa, grupo = (ushort)(GrupoBase + a), papel = papel, indice = (byte)indice,
-                    };
+                        branca = branca,
+                    });
                     sob.grupo = g;
                     sob.acampamento = a;
                     sob.posto = pos;
@@ -155,7 +170,7 @@ namespace ZombieCityCleaner.Sobreviventes
             Estados();
             if (a < 0 || a >= _estados.Count) return;
             int i = s.Identidade.Value.indice;
-            _estados[a].mortos |= 1 << i;
+            _estados[a].mortos |= 1L << i;   // (11/12/2026, a Parte C: os mortos em long)
             var extras = new List<ItemNaMochila>();
             var p = Planta(a);
             if (p != null && s.Identidade.Value.papel == PapelDoSobrevivente.Comerciante)
@@ -194,6 +209,7 @@ namespace ZombieCityCleaner.Sobreviventes
         // perto de um comerciante ouve "Precisa de alguma coisa?"
         void VigiarAMira(int a, float passo)
         {
+            NaBaseAliada(a, passo);   // (11/12/2026, a Parte C, lote 2: o D7b) os pedidos, o recrutado e a portaria da base aliada (AcampamentosDoMundo.Base.cs)
             if (a >= _estados.Count || Hostil(a)) return;
             var e = _estados[a];
             if (e.grupo == null) return;
@@ -222,6 +238,7 @@ namespace ZombieCityCleaner.Sobreviventes
                     e.mirando.TryGetValue(j, out float tempo);
                     tempo += passo;
                     e.mirando[j] = tempo;
+                    if (MiraNaCidadela(a, j, mirado, tempo)) return;   // (11/12/2026, a Parte C, lote 2: o D7b) na cidadela: 1 s "Abaixa", 2 s "Eu avisei" e hostil
                     if (tempo >= 2f && agora >= e.proximaFalaDaMira)
                     {
                         e.proximaFalaDaMira = agora + 6f;

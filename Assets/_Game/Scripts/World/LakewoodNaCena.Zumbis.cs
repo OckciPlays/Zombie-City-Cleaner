@@ -36,7 +36,12 @@ namespace ZombieCityCleaner.World
         int IChaoDosZumbis.Semente => mapa != null ? mapa.semente : 1;
         bool IChaoDosZumbis.Ligado => Chao != null;
         float IChaoDosZumbis.Altura(float x, float z) => ChaoNoMundo.Altura(x, z);
-        bool IChaoDosZumbis.NaCidade(float x, float z) => ChaoNoMundo.LoteEm(x, z, 12f) != null;
+        // (11/12/2026, a Parte C: com ela ligada, os lotes de um lugar não têm a densidade de cidade)
+        bool IChaoDosZumbis.NaCidade(float x, float z)
+        {
+            var l = ChaoNoMundo.LoteEm(x, z, 12f);
+            return l != null && !(Sobreviventes.RegrasDaParteC.Ligada && Chao.LugarDoLote(l.Indice) != null);
+        }
 
         bool IChaoDosZumbis.TemHospital
         {

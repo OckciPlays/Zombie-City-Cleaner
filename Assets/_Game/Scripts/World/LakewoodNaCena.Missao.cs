@@ -427,10 +427,10 @@ namespace ZombieCityCleaner.World
             float giro = Mathf.Atan2(fora.x, fora.z) * Mathf.Rad2Deg;
             var go = Instantiate(sdm.prefab, ponto, Quaternion.Euler(0f, giro, 0f));
             var sob = go.GetComponent<Sobrevivente>();
-            sob.Identidade.Value = new IdentidadeDoSobrevivente
+            sob.Preparar(new IdentidadeDoSobrevivente   // (11/12/2026, a Parte C, lote 1: antes do Spawn, sem o aviso da NetworkVariable)
             {
                 semente = 7331, arma = TipoDeArma.Rifle, roupa = 1, grupo = GrupoDoCapitao, papel = PapelDoSobrevivente.Militar, indice = 0,
-            };
+            });
             var g = new GrupoDeSobreviventes { cidade = -1, aliado = true, quantos = 1 };
             sob.grupo = g;
             sob.nome = "Capitão";

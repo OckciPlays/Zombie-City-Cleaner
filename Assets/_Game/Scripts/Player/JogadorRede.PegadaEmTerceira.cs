@@ -297,7 +297,7 @@ namespace ZombieCityCleaner.Player
             if (PegadaDesligadaNoTeste) return false;
             if (Inventario == null || bocasCorpo == null || _naMaoEscondida || animadorCorpo == null) return false;
             var item = Inventario.NaMao;
-            if (!Itens.EhArma(item) || Inventario.CarregandoPneu) return false;
+            if (!Itens.EhArma(item) || Inventario.MaosCheias) return false;
             if (Passageiro != null && Passageiro.NoCarro) return false;
             if (SentadoNoChao.Value || Morto || (Vida != null && Vida.Caido.Value)) return false;
             if (!naVolta && (Recarregando() || NoCorrerComArma())) return false;   // (08/12/2026: a corrida com a submetralhadora)

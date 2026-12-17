@@ -76,7 +76,9 @@ namespace ZombieCityCleaner.Sobreviventes
             Instancia = this;
             _s = GetComponent<SobreviventesDoMundo>();
             // quem nasce nas matas não cai dentro de um acampamento (o ponto vem no espaço do mapa)
-            LugaresDeNascer.Evitar = PertoParaNascer;
+            // (11/12/2026, a Parte C, lote 1: o Evitar virou uma lista; o delegate fica guardado para sair igual)
+            _evitar = PertoParaNascer;
+            LugaresDeNascer.Evitar.Add(_evitar);
             if (GetComponent<FumacaDaMata>() == null) gameObject.AddComponent<FumacaDaMata>();
         }
 
@@ -84,7 +86,8 @@ namespace ZombieCityCleaner.Sobreviventes
         {
             if (Instancia != this) return;
             Instancia = null;
-            if (LugaresDeNascer.Evitar == (System.Func<Vector2, bool>)PertoParaNascer) LugaresDeNascer.Evitar = null;
+            if (_evitar != null) LugaresDeNascer.Evitar.Remove(_evitar);   // (11/12/2026, a Parte C, lote 1)
+            _evitar = null;
             foreach (var z in _zonas.Values) ZombieManager.ZonasSeguras.Remove(z);
             _zonas.Clear();
             foreach (var d in _donos.Values) NavMeshDoMundo.Soltar(d);
@@ -93,6 +96,7 @@ namespace ZombieCityCleaner.Sobreviventes
         }
 
         bool PertoParaNascer(Vector2 noMapa) => PertoDeUmAcampamento(noMapa, NascerLonge);
+        System.Func<Vector2, bool> _evitar;   // (11/12/2026, a Parte C, lote 1: o que foi posto no LugaresDeNascer.Evitar)
 
         // ------------------------------------------------------------------ o ciclo
 
@@ -570,11 +574,11 @@ namespace ZombieCityCleaner.Sobreviventes
                         Destroy(go);
                         return;
                     }
-                    sob.Identidade.Value = new IdentidadeDoSobrevivente
+                    sob.Preparar(new IdentidadeDoSobrevivente   // (11/12/2026, a Parte C, lote 1: antes do Spawn, sem o aviso da NetworkVariable)
                     {
                         semente = semente, arma = arma, roupa = roupa, grupo = (ushort)(Sobrevivente.GrupoDaMata + a),
                         papel = PapelDoSobrevivente.Acampado, indice = (byte)indice, branca = branca,
-                    };
+                    });
                     sob.grupo = g;
                     sob.mata = a;
                     sob.posto = pos;

@@ -528,11 +528,11 @@ namespace ZombieCityCleaner.Sobreviventes
                 float giro = mecanico ? (ajudados ? Quaternion.LookRotation(fora).eulerAngles.y : e.giroDoTrabalho) : giroDoVigia;
                 var go = Instantiate(prefab, lugar, Quaternion.Euler(0f, giro, 0f));
                 var sob = go.GetComponent<Sobrevivente>();
-                sob.Identidade.Value = new IdentidadeDoSobrevivente
+                sob.Preparar(new IdentidadeDoSobrevivente   // (11/12/2026, a Parte C, lote 1: antes do Spawn, sem o aviso da NetworkVariable)
                 {
                     semente = sementeDaRoupa, arma = arma, roupa = roupa, grupo = (ushort)(GrupoBase + q),
                     papel = mecanico ? PapelDoSobrevivente.Mecanico : PapelDoSobrevivente.Vigia, indice = (byte)i,
-                };
+                });
                 sob.grupo = g;
                 sob.cena = q;
                 sob.posto = lugar;
@@ -642,7 +642,7 @@ namespace ZombieCityCleaner.Sobreviventes
         {
             // (05/12/2026, Docs/29) com o pneu nas mãos, a arma está guardada (era ela que ficava no NaMao, e quem trazia o pneu
             // para eles virava ameaça)
-            if (j != null && j.Inventario != null && j.Inventario.CarregandoPneu) return false;
+            if (j != null && j.Inventario != null && j.Inventario.MaosCheias) return false;
             var it = j != null ? j.NaMao : Item.Nada;
             return Itens.EhArma(it) || (Itens.EhBranca(it) && it != Item.Tocha);
         }
@@ -1156,6 +1156,9 @@ namespace ZombieCityCleaner.Sobreviventes
         static AudioClip[] Batidas()
         {
             if (_batidas != null) return _batidas;
+            // (17/12/2026: as do Pixabay que o Pedro aprovou, o martelo; sem elas, as feitas em código)
+            var gravadas = Combat.SonsGravados.Varios("Gravados", "roda_");
+            if (gravadas != null) return _batidas = gravadas;
             _batidas = new AudioClip[3];
             int taxa = 22050, n = Mathf.RoundToInt(taxa * 0.3f);
             float[] parciais = { 1f, 1.63f, 2.71f, 4.23f };

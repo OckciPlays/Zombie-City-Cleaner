@@ -294,6 +294,7 @@ namespace ZombieCityCleaner.Sobreviventes
         {
             OrigemDoNpc.Carro => $"carro {chave.lugar}, pessoa {chave.indice}",
             OrigemDoNpc.Mata => $"mata {chave.lugar}, pessoa {chave.indice}",
+            OrigemDoNpc.Base => $"base aliada {chave.lugar}, pessoa {chave.indice}",   // (11/12/2026, a Parte C, lote 2)
             _ => "sem origem",
         };
 
@@ -332,6 +333,13 @@ namespace ZombieCityCleaner.Sobreviventes
                     if (e == EstadoDoCarroQuebrado.Hostis || e == EstadoDoCarroQuebrado.Mortos) return false;
                     return (MortosDoCarro(c, chave.lugar) & bit) == 0;
                 }
+                case OrigemDoNpc.Base:
+                {
+                    // (11/12/2026, a Parte C, lote 2) a base aliada: o acampamento não hostil (o corpo vivo já foi conferido em
+                    // cima); SEM o bit do posto: a cidadela tem até 17 postos, e o bit de cima só vê 8
+                    var a = AcampamentosDoMundo.Instancia;
+                    return a == null || !a.Hostil(chave.lugar);
+                }
                 default:
                     return corpo != null;
             }
@@ -358,6 +366,12 @@ namespace ZombieCityCleaner.Sobreviventes
                 return AcampamentosDaMata.Instancia.Dados(chave.lugar).centro;
             if (chave.origem == OrigemDoNpc.Carro && CarrosQuebradosDoMundo.Instancia != null
                 && CarrosQuebradosDoMundo.Instancia.Pose(chave.lugar, out var carro, out _, out _)) return carro;
+            if (chave.origem == OrigemDoNpc.Base && AcampamentosDoMundo.Instancia != null)
+            {
+                // (11/12/2026, a Parte C, lote 2) o meio da planta da base aliada
+                var p = AcampamentosDoMundo.Instancia.Planta(chave.lugar);
+                if (p != null) return new Vector3(p.Lugar.Centro.x, p.Lugar.Altura, p.Lugar.Centro.y);
+            }
             return ConstrucoesNoMundo.NucleoDoRefugio(out var n) ? n.pos : Vector3.zero;
         }
 
@@ -561,7 +575,7 @@ namespace ZombieCityCleaner.Sobreviventes
             if (m.candidatosDoRefugio != null)
                 foreach (var s in m.candidatosDoRefugio)
                 {
-                    if (s == null || s.origem <= 0 || s.origem > (int)OrigemDoNpc.Mata) continue;
+                    if (s == null || s.origem <= 0 || s.origem > (int)OrigemDoNpc.Base) continue;   // (11/12/2026, a Parte C, lote 2: até a Base)
                     d.candidatos.Add(new CandidatoNaRede
                     {
                         chave = new ChaveDoNpc

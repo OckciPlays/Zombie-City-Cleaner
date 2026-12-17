@@ -8,11 +8,15 @@ namespace ZombieCityCleaner.Player
     /// </summary>
     public partial class TelaDoInventario
     {
+        /// <summary>O nome do item da mochila: o místico novo com o da espécie dele ("o Abismo"), o resto pelo item.</summary>
+        static string NomeNaMochila(ItemNaMochila it) => it.item == Loot.Item.PeixeMistico ? JeitoDoPeixe.Do(it.item, it.cores).nome : Loot.Itens.Nome(it.item);
+
         static void LinhasDoPeixe(ItemNaMochila it, System.Action<string, string> Linha)
         {
             if (!JeitoDoPeixe.EhDaVara(it.item)) return;
             ulong c = it.cores;
-            var ficha = JeitoDoPeixe.De(it.item, PeixeNaMochila.Mutante(c));
+            var ficha = JeitoDoPeixe.Do(it.item, c);   // (16/12/2026: o mutante e a espécie do místico novo)
+            if (it.item == Loot.Item.PeixeMistico) Linha("Qual", Maiuscula(ficha.nome));
             Linha("Raridade", PeixeNaMochila.NomeDa(ficha.raridade));
             string versao = (PeixeNaMochila.Mutante(c) ? "mutante" : "")
                             + (PeixeNaMochila.Cor(c) != PeixeNaMochila.CorRara.Nenhuma ? (PeixeNaMochila.Mutante(c) ? ", " : "") + PeixeNaMochila.NomeDa(PeixeNaMochila.Cor(c)) : "");

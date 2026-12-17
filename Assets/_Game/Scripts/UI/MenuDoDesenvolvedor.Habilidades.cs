@@ -220,10 +220,20 @@ namespace ZombieCityCleaner.UI
                 if (acao == 10)
                 {
                     // (28/11/2026, a etapa 3 da pesca) a vara e um pouco de cada isca; o R troca
-                    Dar(Loot.Item.VaraDePesca, 1); Dar(Loot.Item.Isca, 10); Dar(Loot.Item.Milho, 2); Dar(Loot.Item.PeixePequeno, 2);
+                    Dar(Loot.Item.VaraMistica, 1); Dar(Loot.Item.Isca, 10); Dar(Loot.Item.Milho, 2); Dar(Loot.Item.PeixePequeno, 2);
                     Dar(Loot.Item.Ovas, 5); Dar(Loot.Item.Colher, 2); Dar(Loot.Item.CarneCrua, 2); Dar(Loot.Item.CarneDeUrso, 2);
                     Dar(Loot.Item.CarneDeOco, 2); Dar(Loot.Item.CarneDeLong, 2); Dar(Loot.Item.CarneDeBrutamonte, 2); Dar(Loot.Item.CarneDeChefe, 2);
-                    aviso10 = "A vara e as iscas (minhoca, milho, perca-sol viva, ovas, colher, as carnes): o R troca a isca.";
+                    // (16/12/2026) e os 6 místicos novos no chão, numa fila na frente (no meio do peso de cada um); os místicos do
+                    // dia voltam a morder
+                    for (int s = 1; s <= Player.JeitoDoPeixe.Misticos.Count; s++)
+                    {
+                        var j = Player.JeitoDoPeixe.De(Loot.Item.PeixeMistico, false, s);
+                        int dag = Mathf.RoundToInt(Mathf.Lerp(j.pesoMin, j.pesoMax, 0.5f) * 100f);
+                        Loot.ItensNoMundo.Instancia?.Criar(Loot.Item.PeixeMistico, transform.position + transform.forward * 2.5f + transform.right * (1.6f * (s - 3.5f)),
+                            transform.eulerAngles.y + 90f, 1, 0, Player.PeixeNaMochila.Cores(dag, Player.PeixeNaMochila.Faixa.Medio, false, Player.PeixeNaMochila.CorRara.Nenhuma, s));
+                    }
+                    World.CicloDoDia.MisticosDeVolta();
+                    aviso10 = "A vara e as iscas (minhoca, milho, perca-sol viva, ovas, colher, as carnes): o R troca a isca. E os 6 místicos novos no chão, na sua frente (os de 40 kg ou mais vão nas duas mãos: G larga).";
                 }
                 else if (acao == 11) { Dar(Loot.Item.Machado, 1); aviso10 = "Um machado: a árvore cai pelo entalhe de abate e outro do lado oposto; a tora sai onde você bate."; }
                 else if (acao == 12)

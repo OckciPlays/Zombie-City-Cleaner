@@ -32,7 +32,7 @@ namespace ZombieCityCleaner.Player
     /// volta para cá (05/12/2026).
     /// </summary>
     [DefaultExecutionOrder(100)]   // depois do movimento (a cabeça), do carro e da arma, antes do quadro ser desenhado
-    public class CameraTerceiraPessoa : MonoBehaviour
+    public partial class CameraTerceiraPessoa : MonoBehaviour   // (a primeira pessoa na pesca e no caiaque: CameraTerceiraPessoa.Pesca.cs)
     {
         public JogadorRede rede;
         public MovimentoPrimeiraPessoa movimento;
@@ -177,8 +177,9 @@ namespace ZombieCityCleaner.Player
         void Update()
         {
             if (!rede.IsSpawned || !rede.IsOwner || !MenuOnline.Controla) return;
-            // (05/12/2026) a pé, sem o V: sempre a terceira pessoa (o código abaixo fica guardado para a PrimeiraPessoaAPe)
-            if (!PrimeiraPessoaAPe) return;
+            // (05/12/2026) a pé, sem o V: sempre a terceira pessoa (o código abaixo fica guardado para a PrimeiraPessoaAPe);
+            // (16/12/2026) menos na pesca e no caiaque, que têm o V deles (CameraTerceiraPessoa.Pesca.cs)
+            if (!PrimeiraPessoaAPe) { VNaPesca(); return; }
             // no carro, o V é do carro (a mesma escolha)
             if (rede.Passageiro != null && rede.Passageiro.NoCarro) return;
             var teclado = Keyboard.current;
@@ -211,7 +212,10 @@ namespace ZombieCityCleaner.Player
             // motor e a traz de volta (TelaDoCapo). Antes ela saía da frente, e a câmera pulava para a cabeça, com o corpo escondido
             // e, no último quadro, os braços de primeira pessoa com a arma na mão. Com a primeira pessoa a pé religada, como antes
             bool noCapo = PrimeiraPessoaAPe && capo != null && capo.Aberta;
-            bool querer = (Ligada || NaProtecao || NoCraft) && !noCapo && !naLuneta && !ModoVideo.Ligado;
+            // (16/12/2026) a primeira pessoa da pesca e do caiaque, escolhida no V (CameraTerceiraPessoa.Pesca.cs)
+            bool pesca = PrimeiraNaPescaAgora;
+            bool querer = ((Ligada && !pesca) || NaProtecao || NoCraft) && !noCapo && !naLuneta && !ModoVideo.Ligado;
+            AntesDeAplicar(querer, pesca);
             if (!_conhecida || querer != _aplicada) Aplicar(querer);
             if (!querer)
             {

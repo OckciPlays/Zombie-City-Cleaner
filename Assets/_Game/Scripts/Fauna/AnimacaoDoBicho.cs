@@ -30,6 +30,10 @@ namespace ZombieCityCleaner.Fauna
         Junta _raiz, _corpo, _pescoco, _cabeca;
         readonly List<(Junta cima, Junta baixo, bool tras)> _pernas = new List<(Junta, Junta, bool)>();
         readonly List<Junta> _cauda = new List<Junta>(), _orelhas = new List<Junta>(), _asas = new List<Junta>(), _gomos = new List<Junta>();
+        // (15/12) a asa fechada das aves novas: os ossos da asa e o giro fechado de cada um (o repouso é a asa aberta)
+        readonly List<(Junta j, Quaternion fechada)> _dobra = new List<(Junta, Quaternion)>();
+        readonly Quaternion[] _baseDaAsa = new Quaternion[2];
+        readonly bool _planador;
         float _fase, _tempo, _comer, _alerta, _morto, _deitado, _voar, _ataque, _andar, _correr, _orelhaAte, _orelhaGiro, _empe, _nadar, _comendoDeitado, _uivar;
 
         public AnimacaoDoBicho(Transform bicho, ModeloDoBicho m, Especie e)
@@ -56,6 +60,10 @@ namespace ZombieCityCleaner.Fauna
             foreach (var t in m.cauda) _cauda.Add(J(t));
             foreach (var t in m.orelhas) _orelhas.Add(J(t));
             foreach (var t in m.asas) _asas.Add(J(t));
+            if (m.asaFechada != null && m.asaFechada.ossos != null)
+                for (int i = 0; i < m.asaFechada.ossos.Length && i < m.asaFechada.fechada.Length; i++)
+                    if (m.asaFechada.ossos[i] != null) _dobra.Add((J(m.asaFechada.ossos[i]), m.asaFechada.fechada[i]));
+            _planador = e == Especie.Urubu || e == Especie.Aguia;   // planam nas térmicas e batem de vez em quando
             foreach (var t in m.gomos) _gomos.Add(J(t));
         }
 
@@ -211,12 +219,27 @@ namespace ZombieCityCleaner.Fauna
         void Ave(float v, float olhar, float dt)
         {
             float bater = _voar;
-            _fase = Mathf.Repeat(_fase + (bater > 0.1f ? 3.2f : v / Mathf.Max(0.05f, _altura * 0.9f)) * dt, 1f);
+            // (15/12) os planadores (o urubu e a águia): no ar, ficam a maior parte do tempo de asa aberta e parada, um
+            // pouco para cima (o "V" do urubu), e batem em rajadas curtas; o pato bate sem parar
+            float rajada = 1f;
+            if (_planador) rajada = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((Mathf.Sin(_tempo * 0.45f + _sorte) - 0.35f) * 2.5f));
+            _fase = Mathf.Repeat(_fase + (bater > 0.1f ? (_planador ? 2.4f : 3.2f) : v / Mathf.Max(0.05f, _altura * 0.9f)) * dt, 1f);
+            // a asa fechada (no chão e na água) abrindo para voar: os ossos da dobra vão da fechada para o repouso (aberta)
+            for (int i = 0; i < _asas.Count && i < 2; i++) _baseDaAsa[i] = _asas[i].Valida ? _asas[i].repouso : Quaternion.identity;
+            foreach (var (j, fechada) in _dobra)
+            {
+                if (!j.Valida) continue;
+                var q = Quaternion.Slerp(fechada, j.repouso, bater);
+                j.t.localRotation = q;
+                for (int i = 0; i < _asas.Count && i < 2; i++) if (_asas[i].t == j.t) _baseDaAsa[i] = q;
+            }
             for (int i = 0; i < _asas.Count; i++)
             {
+                if (!_asas[i].Valida) continue;
                 float lado = i == 0 ? 1f : -1f;
-                float asa = (Mathf.Sin(_fase * Mathf.PI * 2f) * 45f + 10f) * bater;
-                Por(_asas[i], 0f, 0f, -lado * asa);
+                float asa = (Mathf.Sin(_fase * Mathf.PI * 2f) * 45f * rajada + (_planador ? 8f : 10f)) * bater;
+                var b = i < 2 ? _baseDaAsa[i] : _asas[i].repouso;
+                _asas[i].t.localRotation = Quaternion.AngleAxis(-lado * asa, Eixo(_asas[i], Vector3.forward)) * b;
             }
             for (int i = 0; i < _pernas.Count; i++)
             {

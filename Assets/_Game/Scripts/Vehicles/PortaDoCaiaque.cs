@@ -40,11 +40,11 @@ namespace ZombieCityCleaner.Vehicles
             if (p != null && p.NoCaiaque) return;
             int l = caiaque.LugarLivre();
             // (05/12/2026, Docs/29) com o pneu nas mãos, não entra (o Caiaque já recusava, sem dizer por quê)
-            if (quem.Inventario != null && quem.Inventario.CarregandoPneu)
+            if (quem.Inventario != null && quem.Inventario.MaosCheias)
                 lista.Add(new OpcaoDoE
                 {
                     // (a segunda revisão de 05/12/2026) nadando, o G não larga: o porquê é sair da água
-                    texto = quem.movimento != null && quem.movimento.Nadando ? "Saia da água para largar o pneu (G)" : "Largue o pneu (G) para entrar no caiaque",
+                    texto = quem.movimento != null && quem.movimento.Nadando ? $"Saia da água para largar {quem.Inventario.OQueCarrega} (G)" : $"Largue {quem.Inventario.OQueCarrega} (G) para entrar no caiaque",
                     pronto = true, dono = this, id = -1,
                 });
             else if (l < 0) lista.Add(new OpcaoDoE { texto = "O caiaque está cheio", pronto = true, dono = this, id = -1 });

@@ -59,7 +59,7 @@ namespace ZombieCityCleaner.UI
             ("Materiais", new[]
             {
                 Item.Madeira, Item.Toras, Item.Pano, Item.Corda, Item.FitaAdesiva, Item.PecasDeMetal, Item.Fios, Item.Pregos,
-                Item.Isca, Item.VaraDePesca, Item.KitDeReparo, Item.Roupa, Item.Fogueira, Item.Cama, Item.Barricada, Item.Lanterna, Item.Pilhas, Item.Galao,
+                Item.Isca, Item.VaraDePesca, Item.VaraDeGraveto, Item.VaraRara, Item.VaraLendaria, Item.VaraMistica, Item.KitDeReparo, Item.Roupa, Item.Fogueira, Item.Cama, Item.Barricada, Item.Lanterna, Item.Pilhas, Item.Galao,
                 Item.Polvora, Item.Sucata, Item.Lampiao, Item.Molotov, Item.KitFogueira,
                 Item.AlarmeLatas, Item.TapetePregos, Item.Estacas, Item.CercaFogo, Item.TabuasBarricada,   // (as armadilhas, 11/11/2026; as tábuas, a 5b)
             }),
@@ -324,7 +324,7 @@ namespace ZombieCityCleaner.UI
             // os painéis desenham a partir do y do "aoLado", por isso ele desce junto)
             coluna.y = area.y + 19 * u;
             AbrirColuna(3, coluna.xMax + 8 * u, coluna.y, u);
-            var zumbis = _abaDoRefugio ? PainelDoRefugio(u, coluna) : _abaDosChefes ? PainelDosChefes(u, coluna) : _abaDoBunker ? PainelDoBunker(u, coluna) : _abaDaFauna ? PainelDaFauna(u, coluna) : _abaDasHabilidades ? PainelDasHabilidades(u, coluna)
+            var zumbis = _abaDosLugares ? PainelDosLugares(u, coluna) : _abaDoRefugio ? PainelDoRefugio(u, coluna) : _abaDosChefes ? PainelDosChefes(u, coluna) : _abaDoBunker ? PainelDoBunker(u, coluna) : _abaDaFauna ? PainelDaFauna(u, coluna) : _abaDasHabilidades ? PainelDasHabilidades(u, coluna)
                        : _abaDoCorpo ? PainelDoCorpo(u, coluna) : _abaDosSobreviventes ? PainelDosSobreviventes(u, coluna)
                        : _abaDoClima ? PainelDoClima(u, coluna) : PainelDosZumbis(u, coluna);
             var trilha = PainelDaTrilha(u, zumbis);

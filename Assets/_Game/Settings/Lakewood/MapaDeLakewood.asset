@@ -37194,6 +37194,150 @@ MonoBehaviour:
     largura: 30
     fundo: 30
     semente: 239194676
+  - cidade: Farm 1
+    tipo: 6
+    nome: fazenda
+    rua: Sullivan Farms Road
+    meio: {x: 1851.5853, y: 2676.3948}
+    giro: -45
+    largura: 28
+    fundo: 26
+    semente: 168937102
+  - cidade: Farm 1
+    tipo: 6
+    nome: celeiro
+    rua: Sullivan Farms Road
+    meio: {x: 1874.2126, y: 2706.0935}
+    giro: -45
+    largura: 34
+    fundo: 36
+    semente: 168937103
+  - cidade: Farm 2
+    tipo: 6
+    nome: fazenda
+    rua: Sullivan Farms Road
+    meio: {x: 1432.1804, y: 2193.9277}
+    giro: 135.56131
+    largura: 28
+    fundo: 26
+    semente: 1336974855
+  - cidade: Farm 2
+    tipo: 6
+    nome: celeiro
+    rua: Sullivan Farms Road
+    meio: {x: 1410.6494, y: 2161.6104}
+    giro: 135.56131
+    largura: 36
+    fundo: 42
+    semente: 1336974856
+  - cidade: Farm 3
+    tipo: 6
+    nome: fazenda
+    rua: West Shore Highway
+    meio: {x: 1429.5, y: 5242.563}
+    giro: 90
+    largura: 28
+    fundo: 26
+    semente: 1650580396
+  - cidade: Farm 3
+    tipo: 6
+    nome: celeiro
+    rua: West Shore Highway
+    meio: {x: 1434.5, y: 5205.563}
+    giro: 90
+    largura: 34
+    fundo: 36
+    semente: 1650580397
+  - cidade: Farm 4
+    tipo: 6
+    nome: fazenda
+    rua: Sullivan Farms Road
+    meio: {x: 2546.2468, y: 3305.4373}
+    giro: 135
+    largura: 28
+    fundo: 26
+    semente: 2014428474
+  - cidade: Farm 4
+    tipo: 6
+    nome: celeiro
+    rua: Sullivan Farms Road
+    meio: {x: 2522.9126, y: 3279.2744}
+    giro: 135
+    largura: 30
+    fundo: 30
+    semente: 2014428475
+  - cidade: Farm 5
+    tipo: 6
+    nome: fazenda
+    rua: North Shore Highway
+    meio: {x: 9191.664, y: 7621.5}
+    giro: 0
+    largura: 28
+    fundo: 26
+    semente: 213469251
+  - cidade: Farm 5
+    tipo: 6
+    nome: celeiro
+    rua: North Shore Highway
+    meio: {x: 9226.664, y: 7623.5}
+    giro: 0
+    largura: 30
+    fundo: 30
+    semente: 213469252
+  - cidade: Farm 6
+    tipo: 6
+    nome: fazenda
+    rua: West Shore Highway
+    meio: {x: 1567.3712, y: 4708.566}
+    giro: -135
+    largura: 28
+    fundo: 26
+    semente: 462467537
+  - cidade: Farm 6
+    tipo: 6
+    nome: celeiro
+    rua: West Shore Highway
+    meio: {x: 1534.8442, y: 4729.7793}
+    giro: -135
+    largura: 36
+    fundo: 42
+    semente: 462467538
+  - cidade: Farm 7
+    tipo: 6
+    nome: fazenda
+    rua: Treatment Plant Road
+    meio: {x: 5239.0166, y: 1356.559}
+    giro: -174.67221
+    largura: 28
+    fundo: 26
+    semente: 118105145
+  - cidade: Farm 7
+    tipo: 6
+    nome: celeiro
+    rua: Treatment Plant Road
+    meio: {x: 5201.7124, y: 1355.0161}
+    giro: -174.67221
+    largura: 34
+    fundo: 36
+    semente: 118105146
+  - cidade: Farm 8
+    tipo: 6
+    nome: fazenda
+    rua: Fairview Highway
+    meio: {x: 2600.7937, y: 7220.7334}
+    giro: 134.99605
+    largura: 28
+    fundo: 26
+    semente: 420904338
+  - cidade: Farm 8
+    tipo: 6
+    nome: celeiro
+    rua: Fairview Highway
+    meio: {x: 2579.5828, y: 7188.205}
+    giro: 134.99605
+    largura: 36
+    fundo: 42
+    semente: 420904339
   partida: {x: 9675.694, y: 6300.1626}
   casaDaPartida:
     tem: 1

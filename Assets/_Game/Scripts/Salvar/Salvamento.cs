@@ -390,6 +390,7 @@ namespace ZombieCityCleaner.Salvar
                 foreach (var (indice, mortos, geracao, dia) in Sobreviventes.BasesMilitaresDoMundo.Instancia.Copia())
                     m.basesMilitares.Add(new BaseMilitarSalva { indice = indice, mortos = mortos, geracao = geracao, diaDoReforco = dia });
             Sobreviventes.SobreviventesDoMundo.Instancia?.CopiarAParteB(m);   // (10/12/2026, a Parte B do Docs/32)
+            Sobreviventes.SobreviventesDoMundo.Instancia?.CopiarAParteC(m);   // (11/12/2026, a Parte C, lote 1)
 
             m.marcas.Clear();
             var marcasDoMundo = _mundo != null ? _mundo.CopiaDasMarcas() : _lakewood != null ? _lakewood.CopiaDasMarcas() : null;
@@ -724,7 +725,7 @@ namespace ZombieCityCleaner.Salvar
             foreach (var g in m.sobreviventes) grupos.Add((g.cidade, g.parte, g.geracao, g.vivos, g.quantos, g.diaDaMorte));
             Sobreviventes.SobreviventesDoMundo.Instancia?.Restaurar(grupos);
 
-            var acampamentos = new List<(int, bool, int, int, List<int>)>(m.acampamentos.Count);
+            var acampamentos = new List<(int, bool, long, int, List<int>)>(m.acampamentos.Count);   // (11/12/2026, a Parte C: os mortos em long)
             foreach (var a in m.acampamentos) acampamentos.Add((a.indice, a.hostil, a.mortos, a.diaDaReposicao, a.estoque));
             Sobreviventes.AcampamentosDoMundo.Instancia?.Restaurar(acampamentos);
 
@@ -762,6 +763,7 @@ namespace ZombieCityCleaner.Salvar
                 Sobreviventes.BasesMilitaresDoMundo.Instancia?.Restaurar(bases);
             }
             Sobreviventes.SobreviventesDoMundo.Instancia?.RestaurarAParteB(m);   // (10/12/2026, a Parte B do Docs/32)
+            Sobreviventes.SobreviventesDoMundo.Instancia?.RestaurarAParteC(m);   // (11/12/2026, a Parte C, lote 1)
 
             var mochilas = new List<(MochilaNoChao, List<ItemNaMochila>)>(m.mochilas.Count);
             foreach (var s in m.mochilas)

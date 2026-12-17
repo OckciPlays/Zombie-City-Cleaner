@@ -93,8 +93,9 @@ namespace ZombieCityCleaner.Vehicles
             var p = quem.GetComponent<PassageiroDoCarro>();
             if (p != null && p.Sentado) return null;
             if (carro.MacacoNaRoda >= 0) return "Tire o macaco para entrar no carro";
-            if (quem.Inventario != null && quem.Inventario.CarregandoPneu)
-                return carro.moto ? "Largue o pneu (G) para subir na moto" : cacamba ? "Largue o pneu (G) para subir na caçamba" : "Largue o pneu (G) para entrar no carro";
+            if (quem.Inventario != null && quem.Inventario.MaosCheias)
+                return carro.moto ? $"Largue {quem.Inventario.OQueCarrega} (G) para subir na moto" : cacamba ? $"Largue {quem.Inventario.OQueCarrega} (G) para subir na caçamba"
+                    : $"Largue {quem.Inventario.OQueCarrega} (G) para entrar no carro";
             if (cacamba) return "[E] Subir na caçamba";
             // a moto (06/11/2026): o mesmo gatilho serve o piloto e, com ele ocupado, a garupa
             if (carro.moto) return livre == 0 ? "[E] Pilotar a moto" : "[E] Subir na garupa";
@@ -103,7 +104,7 @@ namespace ZombieCityCleaner.Vehicles
 
         public override void Usar(ArmaJogador quem)
         {
-            if (carro == null || !carro.IsSpawned || carro.MacacoNaRoda >= 0 || (quem.Inventario != null && quem.Inventario.CarregandoPneu)) return;
+            if (carro == null || !carro.IsSpawned || carro.MacacoNaRoda >= 0 || (quem.Inventario != null && quem.Inventario.MaosCheias)) return;
             int livre = LugarLivre();
             if (livre >= 0) carro.PedirEntrar(livre);
         }
@@ -123,7 +124,7 @@ namespace ZombieCityCleaner.Vehicles
             if (carro == null || !carro.IsSpawned || carro.Velocidade > Carro.VelocidadeParaEntrar || carro.portas == null) return;
             var sentado = quem.GetComponent<PassageiroDoCarro>();
             if (sentado != null && sentado.Sentado) return;
-            if (carro.MacacoNaRoda >= 0 || (quem.Inventario != null && quem.Inventario.CarregandoPneu))
+            if (carro.MacacoNaRoda >= 0 || (quem.Inventario != null && quem.Inventario.MaosCheias))
             {
                 // o porquê (sem a tecla), como antes
                 string d = Dica(quem);
@@ -184,7 +185,7 @@ namespace ZombieCityCleaner.Vehicles
         /// <summary>O E no lugar 'id' (o anfitrião confere tudo de novo: livre, perto, parado).</summary>
         public override void UsarOpcao(ArmaJogador quem, int id)
         {
-            if (id < 0 || carro == null || !carro.IsSpawned || carro.MacacoNaRoda >= 0 || (quem.Inventario != null && quem.Inventario.CarregandoPneu)) return;
+            if (id < 0 || carro == null || !carro.IsSpawned || carro.MacacoNaRoda >= 0 || (quem.Inventario != null && quem.Inventario.MaosCheias)) return;
             if (id < Mathf.Min(Carro.Lugares, carro.lugaresUsados) && !carro.Ocupado(id)) carro.PedirEntrar(id);
         }
 

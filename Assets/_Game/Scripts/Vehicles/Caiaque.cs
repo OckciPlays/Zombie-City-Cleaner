@@ -205,7 +205,7 @@ namespace ZombieCityCleaner.Vehicles
             if (!NetworkManager.ConnectedClients.TryGetValue(c, out var cliente) || cliente.PlayerObject == null) return;
             var j = cliente.PlayerObject.GetComponent<JogadorRede>();
             if (j == null || (j.Vida != null && j.Vida.Caido.Value) || (j.Passageiro != null && j.Passageiro.NoCarro)) return;
-            if (j.Inventario != null && j.Inventario.CarregandoPneu) return;
+            if (j.Inventario != null && j.Inventario.MaosCheias) return;
             foreach (var k in Todos) if (k != this && k.LugarDe(c) >= 0) return;
             if ((j.transform.position - transform.position).sqrMagnitude > 4.5f * 4.5f) return;
             var o = _ocupantes.Value;
@@ -440,7 +440,7 @@ namespace ZombieCityCleaner.Vehicles
         {
             if (_sonsDaRemada != null) return _sonsDaRemada;
             _sonsDaRemada = new AudioClip[4];
-            for (int i = 0; i < 4; i++) _sonsDaRemada[i] = Resources.Load<AudioClip>($"Agua/Agua_Bracada_{i}");
+            for (int i = 0; i < 4; i++) _sonsDaRemada[i] = Resources.Load<AudioClip>($"Agua/caiaque_remada_{i}");   // (17/12/2026: as braçadas antigas, que o nado trocou pelas do Pedro, ficaram para o remo)
             return _sonsDaRemada;
         }
 

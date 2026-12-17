@@ -65,6 +65,13 @@ namespace ZombieCityCleaner.Sobreviventes
         /// <summary>Fora do portão, na frente dele (para o F1 levar o jogador).</summary>
         public readonly Vector3 Portao;
 
+        /// <summary>(11/12/2026, a Parte C, lote 2: o D7a) O jeito: o comum de hoje ou a cidadela de sucata (a base aliada com a Parte C ligada).</summary>
+        public readonly EstiloDoAcampamento Estilo;
+        /// <summary>(11/12/2026, a Parte C, lote 2: o D7a) O desenho da cidadela (só no estilo Cidadela; null no comum).</summary>
+        public readonly PlantaDaCidadela Cidadela;
+        /// <summary>(11/12/2026, a Parte C, lote 2: o D7a) Os moradores da serraria (nos dois estilos): 6, os 2 primeiros serradores.</summary>
+        public const int MoradoresDaSerraria = 6;
+
         public int Pessoas => Guardas.Count + Bancas.Count + Moradores.Count;
         public int PrimeiroComerciante => Guardas.Count;
         public int PrimeiroMorador => Guardas.Count + Bancas.Count;
@@ -73,28 +80,33 @@ namespace ZombieCityCleaner.Sobreviventes
         readonly float _giro;
 
         // (o tamanho na chave: a mesma semente em outro tamanho é outro mundo)
-        static readonly Dictionary<(int, int, Vector2), PlantaDoAcampamento> _cache = new Dictionary<(int, int, Vector2), PlantaDoAcampamento>();
+        // (11/12/2026, a Parte C, lote 2: o D7a) e o estilo na chave: o comum e a cidadela do mesmo lugar são duas plantas
+        static readonly Dictionary<(int, int, Vector2, EstiloDoAcampamento), PlantaDoAcampamento> _cache = new Dictionary<(int, int, Vector2, EstiloDoAcampamento), PlantaDoAcampamento>();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void Zerar() => _cache.Clear();
 
         /// <summary>O desenho do acampamento (feito uma vez por mundo).</summary>
-        public static PlantaDoAcampamento Da(IMundoDoJogo d, Acampamento a)
+        public static PlantaDoAcampamento Da(IMundoDoJogo d, Acampamento a) => Da(d, a, AcampamentosDoMundo.EstiloDe(a.Indice));
+
+        /// <summary>(11/12/2026, a Parte C, lote 2: o D7a) O desenho num estilo dado (a ação 122 do F1 compara os dois).</summary>
+        public static PlantaDoAcampamento Da(IMundoDoJogo d, Acampamento a, EstiloDoAcampamento estilo)
         {
             // (o meio na chave: a mesma semente em outro mundo, ou no Lakewood, é outro acampamento)
-            var chave = (d.SementeDaPartida, a.Indice, a.Centro);
+            var chave = (d.SementeDaPartida, a.Indice, a.Centro, estilo);
             if (!_cache.TryGetValue(chave, out var p))
             {
                 if (_cache.Count >= 64) _cache.Clear();   // os mundos de antes, numa sessão longa
-                p = new PlantaDoAcampamento(d.SementeDaPartida, a);
+                p = new PlantaDoAcampamento(d.SementeDaPartida, a, estilo);
                 _cache[chave] = p;
             }
             return p;
         }
 
-        PlantaDoAcampamento(int semente, Acampamento a)
+        PlantaDoAcampamento(int semente, Acampamento a, EstiloDoAcampamento estilo)
         {
             Lugar = a;
+            Estilo = estilo;
             var r = new System.Random(unchecked(semente * 6151 + a.Indice * 92821 + 3));
             // (a cerca é bem menor que o lugar: 0,8 do raio deixava 72 m de chão vazio no grande)
             float H = Meia = Mathf.Round(a.Raio * 0.6f);
@@ -218,6 +230,18 @@ namespace ZombieCityCleaner.Sobreviventes
                 foreach (var (bp, _) in Barracas) if ((bp - pos).sqrMagnitude < 9f) perto = true;
                 if (perto) continue;
                 Coisas.Add((r.NextDouble() < 0.55 ? CoisaSolta.Barril : CoisaSolta.Caixas, pos, (float)r.NextDouble() * 360f));
+            }
+
+            // (11/12/2026, a Parte C, lote 2: o D7a) a base aliada: a serraria tem 6 moradores (os 2 primeiros, os serradores),
+            // nos dois estilos e sem sorteio (o r acima fica igual); na cidadela, o desenho de sucata muda só ONDE as coisas ficam
+            var lugarDaBase = SobreviventesDoMundo.BaseAliadaDoAcampamento(a.Indice);
+            if (lugarDaBase != null && lugarDaBase.Nome == LugaresDaParteC.NomeDaSerraria)
+                for (int k = Moradores.Count; k < MoradoresDaSerraria; k++)
+                    Moradores.Add(Fogueiras[k % Fogueiras.Count] + new Vector3(Mathf.Cos(k * 2.4f), 0f, Mathf.Sin(k * 2.4f)) * 2.3f);
+            if (estilo == EstiloDoAcampamento.Cidadela && lugarDaBase != null)
+            {
+                Cidadela = PlantaDaCidadela.Refazer(this, lugarDaBase);
+                if (Cidadela != null && Esconderijos.Count > 0) Esconderijo = Esconderijos[0];
             }
         }
 

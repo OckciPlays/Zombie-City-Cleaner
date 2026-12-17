@@ -75,6 +75,17 @@ namespace ZombieCityCleaner.Sobreviventes
                 var p = Planta(a);
                 float dist = Vector2.Distance(c2, p.Lugar.Centro);
                 bool montado = _construidos.TryGetValue(a, out var c);
+                // (11/12/2026, a Parte C, lote 2: o D7a) a cidadela é montada pelo LugaresNaCena (as 5 peças): o comum de antes da
+                // troca sai, e a casa, as barracas e a cerca de hoje não aparecem nela
+                if (EstiloDe(a) == EstiloDoAcampamento.Cidadela)
+                {
+                    if (montado)
+                    {
+                        Apagar(c);
+                        _construidos.Remove(a);
+                    }
+                    continue;
+                }
                 if (!montado && dist < raioDaConstrucao)
                 {
                     _construidos[a] = Construir(p);
@@ -291,19 +302,31 @@ namespace ZombieCityCleaner.Sobreviventes
         // a fogueira: a malha da fogueira montada e o fogo (as chamas e a luz)
         void Fogueira(PlantaDoAcampamento p, Vector3 local, Transform raiz, Construido c)
         {
+            var fogo = PorAFogueira(raiz, local);
+            if (fogo == null) return;
+            c.Fogueiras.Add((p.Mundo(local) + Vector3.up * 0.3f, fogo.GetComponent<Light>()));
+        }
+
+        /// <summary>
+        /// (11/12/2026, a Parte C, lote 2: o D7a; tirado do Fogueira) A fogueira das construções em <paramref name="local"/> (no
+        /// quadro do pai): a malha da fogueira (na <paramref name="escala"/>) e o fogo com a luz (<paramref name="alcance"/> m;
+        /// 0: sem luz). Devolve o objeto do fogo (o da luz; null sem o ConstrucoesNoMundo). O acampamento de hoje e a cidadela.
+        /// </summary>
+        internal static GameObject PorAFogueira(Transform pai, Vector3 local, float escala = 1f, float alcance = 14f)
+        {
             var construcoes = ConstrucoesNoMundo.Instancia;
-            if (construcoes == null) return;
+            if (construcoes == null) return null;
             var go = new GameObject("Fogueira");
-            go.transform.SetParent(raiz, false);
+            go.transform.SetParent(pai, false);
             go.transform.localPosition = local;
+            if (!Mathf.Approximately(escala, 1f)) go.transform.localScale = Vector3.one * escala;
             var malha = construcoes.MalhaDe(Item.Fogueira);
             if (malha != null)
             {
                 go.AddComponent<MeshFilter>().sharedMesh = malha;
                 go.AddComponent<MeshRenderer>().sharedMaterial = construcoes.material;
             }
-            var fogo = ConstrucoesNoMundo.Fogo(go.transform, new Vector3(0f, 0.12f, 0f), construcoes.materialDoFogo, 1.15f, 14f, true, go.layer);
-            c.Fogueiras.Add((p.Mundo(local) + Vector3.up * 0.3f, fogo.GetComponent<Light>()));
+            return ConstrucoesNoMundo.Fogo(go.transform, new Vector3(0f, 0.12f, 0f), construcoes.materialDoFogo, 1.15f * escala, alcance, true, go.layer);
         }
 
         // a casa do acampamento: a planta da PlantaDoAcampamento, fortificada, com a mobília (como as casas novas do Dia 0)

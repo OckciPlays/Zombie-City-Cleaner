@@ -143,7 +143,9 @@ namespace ZombieCityCleaner.World
         /// <summary>O número da estante do compartimento do primeiro caiaque (os outros, os seguintes).</summary>
         public const int BaseDosCaiaques = 60000;
         const string Compartimento = "CompartimentoDoCaiaque";
-        static readonly Forma FormaDoCompartimento = new Forma { nome = "compartimento do caiaque", colunas = 2, alturas = new[] { 0f }, largura = 0.36f, fundo = 0.36f, vao = 0.3f };
+        // (16/12/2026, a pedido do Pedro: "no caiaque ... deve ter um inventário dele ... nesse inventário, conseguimos guardar os
+        // peixes") de 2 × 2 para 6 × 3: cabe o maior peixe (o Gigante da Barragem, 5 × 2) e mais umas coisas
+        static readonly Forma FormaDoCompartimento = new Forma { nome = "compartimento do caiaque", artigo = "o", colunas = 6, linhas = 3, alturas = new[] { 0f }, largura = 0.36f, fundo = 0.36f, vao = 0.3f };
 
         /// <summary>É o compartimento de um caiaque (e não um móvel do bunker)?</summary>
         public static bool EhDoCaiaque(int estante) => estante >= BaseDosCaiaques && estante < BaseDosCaiaques + 16;
@@ -853,6 +855,46 @@ namespace ZombieCityCleaner.World
             Avisar(parametros, estante, Item.Pneu, 1, true);
         }
 
+        // ------------------------------------------------------------------ o peixe grande (16/12/2026, a pedido do Pedro)
+        // O peixe de 40 kg ou mais não entra na mochila (InventarioJogador.PeixeNasMaos.cs): o compartimento do caiaque o
+        // guarda das mãos (o E na escotilha), e o pescado sentado no caiaque vai direto para ele. Pegar de volta é o pegar de
+        // sempre (o Receber manda o peixe grande para as mãos).
+
+        /// <summary>Cabe este item em algum lugar da estante?</summary>
+        public bool CabeNaEstante(int estante, Item item) => FormaDa(estante) != null && Espaco(estante, item, out _, out _, out _);
+
+        /// <summary>Guarda o peixe grande das mãos na estante (o compartimento do caiaque), no primeiro lugar livre.</summary>
+        public void GuardarPeixeDasMaos(int estante)
+        {
+            if (IsSpawned && FormaDa(estante) != null) GuardarPeixeRpc((ushort)estante);
+        }
+
+        [Rpc(SendTo.Server)]
+        void GuardarPeixeRpc(ushort estante, RpcParams parametros = default)
+        {
+            if (!Quem(parametros, estante, out var inventario) || !inventario.CarregandoPeixe) return;
+            var item = inventario.ItemDoPeixeNasMaos;
+            if (!Espaco(estante, item, out int x, out int y, out bool girado))
+            {
+                var f = FormaDa(estante);
+                inventario.AvisarODono($"Não cabe o peixe {(f.artigo == "o" ? "no" : "na")} {f.nome}.");
+                return;
+            }
+            if (!inventario.TirarPeixeDasMaos(out item, out ulong cores)) return;
+            _itens.Add(new ItemNaEstante { estante = estante, id = NovoId(), item = item, x = (byte)x, y = (byte)y, girado = girado,
+                                           qtd = (ushort)Mathf.Max(1, Itens.QuantidadePadrao(item)), cores = cores });
+            Avisar(parametros, estante, item, 1, true);
+        }
+
+        /// <summary>No anfitrião: o item entra direto na estante, no primeiro lugar livre (o peixe pescado sentado no caiaque). Falso se não cabe.</summary>
+        public bool GuardarNoAnfitriao(int estante, Item item, int qtd, ulong cores)
+        {
+            if (!IsServer || !IsSpawned || FormaDa(estante) == null || !Espaco(estante, item, out int x, out int y, out bool girado)) return false;
+            _itens.Add(new ItemNaEstante { estante = (ushort)estante, id = NovoId(), item = item, x = (byte)x, y = (byte)y, girado = girado,
+                                           qtd = (ushort)Mathf.Max(1, qtd), cores = cores });
+            return true;
+        }
+
         const byte Livre = 255;
         static byte Byte(int v) => v < 0 || v > 254 ? Livre : (byte)v;
 
@@ -1089,7 +1131,7 @@ namespace ZombieCityCleaner.World
                     Avisar(parametros, estante, it.item, Itens.Quantos(it.item, it.qtd), false);
                 }
                 // (05/12/2026, a revisão do Docs/29) o pneu vai para as mãos: com outro nelas, o porquê
-                else if (it.item == Item.Pneu) inventario.AvisarODono("Você já carrega um pneu nas mãos.");
+                else if (it.item == Item.Pneu || PeixeNaMochila.Pesado(it.item, it.cores)) inventario.AvisarODono($"Você já carrega {inventario.OQueCarrega} nas mãos.");   // (16/12/2026: e o peixe grande)
                 return;
             }
             if (inventario.PorNaGrade(it.item, x, y, girado, it.qtd, it.desgaste, it.cores))
@@ -1097,7 +1139,7 @@ namespace ZombieCityCleaner.World
                 _itens.RemoveAt(k);
                 Avisar(parametros, estante, it.item, Itens.Quantos(it.item, it.qtd), false);
             }
-            else if (it.item == Item.Pneu) inventario.AvisarODono("Você já carrega um pneu nas mãos.");
+            else if (it.item == Item.Pneu || PeixeNaMochila.Pesado(it.item, it.cores)) inventario.AvisarODono($"Você já carrega {inventario.OQueCarrega} nas mãos.");   // (16/12/2026: e o peixe grande)
         }
 
         [Rpc(SendTo.Server)]

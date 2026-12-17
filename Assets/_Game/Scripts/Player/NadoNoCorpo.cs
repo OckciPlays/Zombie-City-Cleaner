@@ -114,7 +114,7 @@ namespace ZombieCityCleaner.Player
             Efeitos.Som(Sons.Sair, naTona + Vector3.up * 0.5f, 0.6f, true, 25f);
             AguaNaSuperficie.Onda(naTona, 0.8f);
             // a mão volta, menos com o pneu nas mãos (ele esconde também) e sentado (o carro e o caiaque cuidam)
-            bool pneu = _rede.Inventario != null && _rede.Inventario.CarregandoPneu;
+            bool pneu = _rede.Inventario != null && _rede.Inventario.MaosCheias;
             bool sentado = (_rede.Passageiro != null && _rede.Passageiro.NoCarro) || PassageiroDoCaiaque.Sentado(this);
             if (!pneu && !sentado) _rede.EsconderNaMao(false);
         }

@@ -170,7 +170,7 @@ namespace ZombieCityCleaner.Zombies
         /// <summary>A cada quadro, no anfitrião, para todos os vivos (também os de longe: o relógio de soltar à noite).</summary>
         internal void SolNoServidor(float agora, float dt)
         {
-            if (Morto || _m == null || ImuneALuz) return;   // o casco do Brutamonte não liga para o sol (nem os chefes)
+            if (Morto || _m == null || ImuneALuz || Preso) return;   // o casco do Brutamonte não liga para o sol (nem os chefes; nem o preso da Parte C)
             if (VigiarSemComando(agora)) return;   // o sem cabeça: o relógio dele, até desligar (Zumbi.SemComando.cs)
             var a = _m.ajustes;
             if (!_m.EDia)

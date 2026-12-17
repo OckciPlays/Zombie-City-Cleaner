@@ -139,6 +139,7 @@ namespace ZombieCityCleaner.Player
                                                     pescados1 = ProgressoDoPersonagem.MaiorPorByte(p.pescados1, agora.pescados1),
                                                     pescados2 = ProgressoDoPersonagem.MaiorPorByte(p.pescados2, agora.pescados2),
                                                     pescados3 = ProgressoDoPersonagem.MaiorPorByte(p.pescados3, agora.pescados3),
+                                                    pescados4 = ProgressoDoPersonagem.MaiorPorByte(p.pescados4, agora.pescados4),   // (16/12/2026)
                                                     recordes0 = ProgressoDoPersonagem.MaiorPor16(p.recordes0, agora.recordes0),
                                                     recordes1 = ProgressoDoPersonagem.MaiorPor16(p.recordes1, agora.recordes1),
                                                     recordes2 = ProgressoDoPersonagem.MaiorPor16(p.recordes2, agora.recordes2),
@@ -146,7 +147,9 @@ namespace ZombieCityCleaner.Player
                                                     recordes4 = ProgressoDoPersonagem.MaiorPor16(p.recordes4, agora.recordes4),
                                                     recordes5 = ProgressoDoPersonagem.MaiorPor16(p.recordes5, agora.recordes5),
                                                     recordes6 = ProgressoDoPersonagem.MaiorPor16(p.recordes6, agora.recordes6),
-                                                    recordes7 = ProgressoDoPersonagem.MaiorPor16(p.recordes7, agora.recordes7) };
+                                                    recordes7 = ProgressoDoPersonagem.MaiorPor16(p.recordes7, agora.recordes7),
+                                                    recordes8 = ProgressoDoPersonagem.MaiorPor16(p.recordes8, agora.recordes8),
+                                                    recordes9 = ProgressoDoPersonagem.MaiorPor16(p.recordes9, agora.recordes9) };
             for (int i = 0; i < Habilidades.Quantas; i++)
             {
                 var h = (Habilidade)i;

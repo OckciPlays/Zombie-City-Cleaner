@@ -93,6 +93,8 @@ namespace ZombieCityCleaner.Player
         /// <summary>O nome curto (os testes e o log; o do jogo é o do item, com "mutante" no mutante).</summary>
         public string nome;
         public bool mutante;
+        /// <summary>O místico novo (16/12/2026): qual dos 6 (de 1 a 6; 0, os outros), nas cores do item PeixeMistico.</summary>
+        public byte especie;
         public RaridadeDoPeixe raridade;
         public FormaDoPeixe forma;
         /// <summary>A cor do peixe no círculo (o desenho cinza tingido por ela).</summary>
@@ -182,7 +184,7 @@ namespace ZombieCityCleaner.Player
         /// mais devagar; a isca acima da raridade dele facilita, por nível de diferença (até 3): 10% mais lento, 12% menos
         /// arrancos, a barra enchendo 12% mais rápido e esvaziando 10% mais devagar.
         /// </summary>
-        public JeitoDoPeixe Ajustado(float peso01, int nivelDaIsca)
+        public JeitoDoPeixe Ajustado(float peso01, int nivelDaIsca, int nivelDaVara = 0)
         {
             var j = (JeitoDoPeixe)MemberwiseClone();
             peso01 = Mathf.Clamp01(peso01);
@@ -190,6 +192,8 @@ namespace ZombieCityCleaner.Player
             j.tamanho *= Mathf.Lerp(0.85f, 1.2f, peso01);
             j.enche *= Mathf.Lerp(1.08f, 0.9f, peso01);
             int facil = nivelDaIsca > 0 ? Mathf.Clamp(nivelDaIsca - ((int)raridade + 1), 0, 3) : 0;
+            // (16/12/2026) a vara acima da raridade dele também facilita (até 2 níveis; com a isca, até 3 no total)
+            if (nivelDaVara > 0) facil = Mathf.Min(3, facil + Mathf.Clamp(nivelDaVara - ((int)raridade + 1), 0, 2));
             if (facil > 0)
             {
                 j.velocidade *= 1f - 0.1f * facil;
@@ -397,27 +401,94 @@ namespace ZombieCityCleaner.Player
             Mutante(Item.EsturjaoDoLago, RaridadeDoPeixe.Mistico, Isca.CarneDeChefe, "o Velho Contaminado"),
         };
 
+        // ------------------------------------------------------------------ os 6 místicos novos (16/12/2026, Fauna/PLANO_MISTICOS_NOVOS.md)
+
+        // um místico novo: o item único PeixeMistico (a espécie, de 1 a 6, vai nas cores do peixe: PeixeNaMochila); como o
+        // Lúcio-Oco e o Guardião, só com a vara mística (a raridade) e o Mestre pescador; cada um num lugar e numa hora seus
+        static JeitoDoPeixe M(byte especie, string nome, FormaDoPeixe forma, Color cor, JeitoDaBriga jeitos, AguaDoPeixe agua,
+                              HoraDoPeixe hora, TempoDoPeixe tempo, Isca[] iscas, float pesoMin, float pesoMax, int preco,
+                              System.Action<JeitoDoPeixe> ajuste = null)
+        {
+            var j = F(Item.PeixeMistico, nome, RaridadeDoPeixe.Mistico, forma, cor, jeitos, agua, hora, tempo, iscas, pesoMin, pesoMax, preco, ajuste);
+            j.especie = especie;
+            j.mestre = true;
+            return j;
+        }
+
+        static readonly JeitoDoPeixe[] _misticos =
+        {
+            // o Abismo: preto, de rachaduras vermelhas; na água funda da represa, junto da barragem, nas noites de tempestade
+            M(1, "o Abismo", FormaDoPeixe.Bass, C(48, 40, 42), JeitoDaBriga.Furia | JeitoDaBriga.Mergulho | JeitoDaBriga.Fantasma,
+              AguaDoPeixe.LagoFundo | AguaDoPeixe.SoRepresa | AguaDoPeixe.JuntoDaBarragem, HoraDoPeixe.Noite, TempoDoPeixe.Tempestade | TempoDoPeixe.Raios,
+              I(Isca.CarneDeBrutamonte), 40f, 90f, 900,
+              j => { j.mergulhos = 0.1f; j.fantasmas = 0.12f; j.tamanho = 0.22f; }),
+            // a Sombra do Lago: o bagre pálido azulado; na margem rasa da represa, nas noites de chuva; some muito
+            M(2, "a Sombra do Lago", FormaDoPeixe.Bagre, C(140, 160, 185), JeitoDaBriga.Fantasma | JeitoDaBriga.Finta,
+              AguaDoPeixe.LagoRaso | AguaDoPeixe.SoRepresa, HoraDoPeixe.Noite, TempoDoPeixe.Chuvisco | TempoDoPeixe.Chuva,
+              I(Isca.CarneDeLong), 20f, 45f, 850,
+              j => { j.fantasmas = 0.26f; j.tamanho = 0.18f; j.velocidade *= 0.9f; }),
+            // o Destruidor: o predador dos dentes; no Lakewood River, no entardecer de chuva; botes e arrancos seguidos
+            M(3, "o Destruidor", FormaDoPeixe.Lucio, C(120, 104, 88), JeitoDaBriga.Bote | JeitoDaBriga.Arranco | JeitoDaBriga.Furia,
+              AguaDoPeixe.Rio | AguaDoPeixe.SoLakewoodRiver, HoraDoPeixe.Entardecer, TempoDoPeixe.Chuva | TempoDoPeixe.Tempestade,
+              I(Isca.CarneDeUrso, Isca.IscaVivaDeBass), 30f, 70f, 900,
+              j => { j.arrancosPorSegundo *= 1.3f; j.velocidade *= 1.1f; j.tamanho = 0.2f; }),
+            // o Rei das Águas: o listrado da crista dourada; no Pine River, no amanhecer de sol; saltos e zigue-zague
+            M(4, "o Rei das Águas", FormaDoPeixe.Perca, C(164, 150, 106), JeitoDaBriga.Salto | JeitoDaBriga.ZigueZague | JeitoDaBriga.Peso,
+              AguaDoPeixe.Rio | AguaDoPeixe.SoPineRiver, HoraDoPeixe.Amanhecer, TempoDoPeixe.Sol,
+              I(Isca.CarneDeChefe), 25f, 60f, 1100,
+              j => { j.saltos = 0.18f; j.giro *= 1.2f; j.tamanho = 0.2f; }),
+            // o Terror do Lago: o vermelho de bigodes; na zona contaminada (a dos mutantes), à noite
+            M(5, "o Terror do Lago", FormaDoPeixe.Bagre, C(150, 76, 70), JeitoDaBriga.Peso | JeitoDaBriga.Arranco | JeitoDaBriga.Furia,
+              AguaDoPeixe.Contaminada, HoraDoPeixe.Noite, TempoDoPeixe.Qualquer,
+              I(Isca.CarneDeOco, Isca.CarneDeLong), 50f, 120f, 1000,
+              j => { j.forcaDoPeso = 0.3f; j.tamanho = 0.23f; }),
+            // o Guardião das Profundezas: o de pedra, de olho azul; na água funda do Pine Ridge, no amanhecer de tempestade; o
+            // mais difícil
+            M(6, "o Guardião das Profundezas", FormaDoPeixe.Carpa, C(72, 80, 92),
+              JeitoDaBriga.Peso | JeitoDaBriga.Mergulho | JeitoDaBriga.Finta | JeitoDaBriga.Fantasma,
+              AguaDoPeixe.LagoFundo | AguaDoPeixe.SoPineRidge, HoraDoPeixe.Amanhecer, TempoDoPeixe.Tempestade,
+              I(Isca.CarneDeChefe), 100f, 250f, 1500,
+              j => { j.forcaDoPeso = 0.34f; j.mergulhos = 0.1f; j.fantasmas = 0.12f; j.tamanho = 0.26f; j.velocidade *= 0.85f; j.enche *= 0.8f; }),
+        };
+
         /// <summary>Os 22 peixes (sem os mutantes).</summary>
         public static IReadOnlyList<JeitoDoPeixe> Peixes => _peixes;
         /// <summary>Os 8 mutantes (as versões dos peixes da represa, na zona contaminada).</summary>
         public static IReadOnlyList<JeitoDoPeixe> Mutantes => _mutantes;
 
-        /// <summary>Quantos há no caderno da pesca (os 22 peixes e os 8 mutantes).</summary>
-        public static int Quantos => _peixes.Length + _mutantes.Length;
+        /// <summary>Os 6 místicos novos (16/12/2026: o item PeixeMistico, a espécie nas cores).</summary>
+        public static IReadOnlyList<JeitoDoPeixe> Misticos => _misticos;
+
+        /// <summary>Quantos há no caderno da pesca (os 22 peixes, os 8 mutantes e, desde 16/12/2026, os 6 místicos novos).</summary>
+        public static int Quantos => _peixes.Length + _mutantes.Length + _misticos.Length;
+
+        /// <summary>
+        /// Só 1 por dia no mapa (16/12/2026, a pedido do Pedro): os místicos (o Lúcio-Oco, o Guardião e os 6 novos; os mutantes,
+        /// não). Quem pesca um tira a espécie do sorteio de todos até o dia seguinte (World/CicloDoDia.Misticos.cs).
+        /// </summary>
+        public static bool UmPorDia(JeitoDoPeixe j) => j != null && j.raridade == RaridadeDoPeixe.Mistico && !j.mutante;
 
         /// <summary>
         /// O número do peixe no caderno da pesca (28/11/2026, a etapa 4; o ProgressoDoPersonagem guarda por ele): os 22 peixes
         /// na ordem da lista e, depois, os 8 mutantes. -1 se não é da vara.
         /// </summary>
-        public static int Indice(Item peixe, bool mutante)
+        public static int Indice(Item peixe, bool mutante, int especie = 0)
         {
+            // (16/12/2026) os místicos novos, depois dos mutantes (os números de antes não mudam: o save guarda por eles)
+            if (peixe == Item.PeixeMistico)
+            {
+                for (int i = 0; i < _misticos.Length; i++) if (_misticos[i].especie == especie) return _peixes.Length + _mutantes.Length + i;
+                return -1;
+            }
             var lista = mutante ? _mutantes : _peixes;
             for (int i = 0; i < lista.Length; i++) if (lista[i].item == peixe) return mutante ? _peixes.Length + i : i;
             return -1;
         }
 
         /// <summary>A ficha pelo número do caderno (null fora da faixa).</summary>
-        public static JeitoDoPeixe PeloIndice(int k) => k < 0 ? null : k < _peixes.Length ? _peixes[k] : k < Quantos ? _mutantes[k - _peixes.Length] : null;
+        public static JeitoDoPeixe PeloIndice(int k) => k < 0 ? null : k < _peixes.Length ? _peixes[k]
+            : k < _peixes.Length + _mutantes.Length ? _mutantes[k - _peixes.Length]
+            : k < Quantos ? _misticos[k - _peixes.Length - _mutantes.Length] : null;
 
         /// <summary>Os 22 peixes e os 8 mutantes (o sorteio da etapa 2, PescaJogador.SortearPeixe).</summary>
         public static IEnumerable<JeitoDoPeixe> Todos
@@ -426,21 +497,32 @@ namespace ZombieCityCleaner.Player
             {
                 foreach (var p in _peixes) yield return p;
                 foreach (var m in _mutantes) yield return m;
+                foreach (var m in _misticos) yield return m;   // (16/12/2026)
             }
         }
 
         /// <summary>A ficha do peixe (ou da versão mutante dele); a perca-sol para o que não tiver uma.</summary>
-        public static JeitoDoPeixe De(Item peixe, bool mutante = false)
+        public static JeitoDoPeixe De(Item peixe, bool mutante = false, int especie = 0)
         {
+            // (16/12/2026) o místico novo pela espécie (sem ela, o primeiro)
+            if (peixe == Item.PeixeMistico)
+            {
+                foreach (var m in _misticos) if (m.especie == especie) return m;
+                return _misticos[0];
+            }
             if (mutante)
                 foreach (var m in _mutantes) if (m.item == peixe) return m;
             foreach (var p in _peixes) if (p.item == peixe) return p;
             return _peixes[0];
         }
 
-        /// <summary>O item é um peixe da vara (um dos 22)?</summary>
+        /// <summary>A ficha do peixe da mochila, pelas cores dele (o mutante e a espécie do místico novo).</summary>
+        public static JeitoDoPeixe Do(Item peixe, ulong cores) => De(peixe, PeixeNaMochila.Mutante(cores), PeixeNaMochila.Especie(cores));
+
+        /// <summary>O item é um peixe da vara (um dos 22, ou o místico novo)?</summary>
         public static bool EhDaVara(Item i)
         {
+            if (i == Item.PeixeMistico) return true;
             foreach (var p in _peixes) if (p.item == i) return true;
             return false;
         }

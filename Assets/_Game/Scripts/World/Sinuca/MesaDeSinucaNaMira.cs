@@ -58,7 +58,7 @@ namespace ZombieCityCleaner.World
         {
             var inventario = quem != null ? quem.Inventario : null;
             if (mesa == null || inventario == null || !mesa.ComBolas || (mesa.Ocupada && !mesa.EuJogo)) return false;
-            return !inventario.CarregandoPneu && !Itens.EhTaco(inventario.NaMao) && inventario.Primeiro(Item.CaixaDeBolasVazia) != 0;
+            return !inventario.MaosCheias && !Itens.EhTaco(inventario.NaMao) && inventario.Primeiro(Item.CaixaDeBolasVazia) != 0;
         }
     }
 }

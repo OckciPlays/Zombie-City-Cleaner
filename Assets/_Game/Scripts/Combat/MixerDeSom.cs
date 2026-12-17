@@ -99,7 +99,7 @@ namespace ZombieCityCleaner.Combat
         };
 
         // os feitos em código (SomGerado, pelo nome que eles dão ao clipe) e os gravados carregados à parte (pelo nome do arquivo)
-        static readonly (string comeco, CanalDoSom canal)[] PeloNome =
+        static readonly (string comeco, CanalDoSom canal)[] PeloNome_ =
         {
             ("Bicho ", CanalDoSom.Animais), ("Passo ", CanalDoSom.Passos),
             ("Agua_", CanalDoSom.Agua), ("caiaque_", CanalDoSom.Agua),
@@ -124,12 +124,16 @@ namespace ZombieCityCleaner.Combat
         {
             if (clip == null) return CanalDoSom.Nenhum;
             if (_canais.TryGetValue(clip, out var c)) return c;
-            c = CanalDoSom.Nenhum;
-            string nome = clip.name;
-            foreach (var (comeco, canal) in PeloNome)
-                if (nome.StartsWith(comeco, System.StringComparison.Ordinal)) { c = canal; break; }
-            _canais[clip] = c;
+            _canais[clip] = c = PeloNome(clip.name);
             return c;
+        }
+
+        /// <summary>O canal pelo nome de um som (o dos feitos em código); sem nenhum, <see cref="CanalDoSom.Nenhum"/>.</summary>
+        public static CanalDoSom PeloNome(string nome)
+        {
+            foreach (var (comeco, canal) in PeloNome_)
+                if (nome.StartsWith(comeco, System.StringComparison.Ordinal)) return canal;
+            return CanalDoSom.Nenhum;
         }
 
         /// <summary>

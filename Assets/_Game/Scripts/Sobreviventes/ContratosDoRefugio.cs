@@ -11,7 +11,7 @@ namespace ZombieCityCleaner.Sobreviventes
     // rede vão por memcpy (NetworkList); o save tem as suas classes próprias em Salvar/MundoSalvo.cs (os enums como int).
 
     /// <summary>De onde veio quem pode ser convidado.</summary>
-    public enum OrigemDoNpc : byte { Nenhuma = 0, Carro = 1, Mata = 2 }
+    public enum OrigemDoNpc : byte { Nenhuma = 0, Carro = 1, Mata = 2, Base = 3 }   // (Base: 11/12/2026, a Parte C, lote 2: o recrutado de uma base aliada)
 
     public enum ArgumentoDoRecrutamento : byte { Seguranca = 0, Comida = 1, Amizade = 2, Presente = 3 }
 
@@ -19,7 +19,9 @@ namespace ZombieCityCleaner.Sobreviventes
 
     /// <summary>A pose parada (o override do slot "Sentado_Passageiro", Lugar = 2). Nada: a animação de sempre.</summary>
     public enum AtividadeDoNpc : byte { Nada = 0, Sentado = 1, SentadoTriste = 2, Agachado = 3, Consertando = 4, Comendo = 5,
-                                        Dormindo = 6, Cozinhando = 7, Conversando = 8 }
+                                        Dormindo = 6, Cozinhando = 7, Conversando = 8,
+                                        // (11/12/2026, a Parte C do Docs/33, lote 1: os contratos; só crescem no fim)
+                                        Lendo = 9, Rezando = 10, LavandoLouca = 11, Fumando = 12, Estante = 13 }
 
     public enum EstadoDaMata : byte { Pedindo = 0, Limpando = 1, Amigos = 2, Hostis = 3, Vazio = 4 }
     public enum TipoDaMata : byte { Familia = 0, Cacadores = 1, Fugitivos = 2 }

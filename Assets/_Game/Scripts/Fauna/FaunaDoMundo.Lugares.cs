@@ -216,6 +216,20 @@ namespace ZombieCityCleaner.Fauna
             var q = new Vector2(p.x, p.z);
             if (m.BasesMilitares != null) foreach (var b in m.BasesMilitares) if (b != null && b.Distancia(q) < b.Raio + folga) return false;
             if (m.Acampamentos != null) foreach (var a in m.Acampamentos) if (a != null && a.Distancia(q) < a.Raio + folga) return false;
+            // (11/12/2026, a Parte C, lote 1: o C2c) nem nos lugares da Parte C sem fauna (todos os ativos, não só o primeiro; no mapa)
+            var lugares = LakewoodNaCena.Instancia != null && LakewoodNaCena.Instancia.ChaoNoMapa != null ? LakewoodNaCena.Instancia.ChaoNoMapa.Lugares : null;
+            if (lugares != null)
+            {
+                var mp = OrigemDeLakewood.NoMapa(q);
+                for (int i = 0; i < lugares.Count; i++)
+                {
+                    var l = lugares[i];
+                    if (!l.Ativo || !l.SemFauna) continue;
+                    float r = l.Raio + folga;
+                    if ((mp - l.Centro).sqrMagnitude > r * r) continue;
+                    if (l.Dentro(mp, folga)) return false;
+                }
+            }
             return true;
         }
 

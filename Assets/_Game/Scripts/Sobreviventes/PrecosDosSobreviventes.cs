@@ -57,7 +57,9 @@ namespace ZombieCityCleaner.Sobreviventes
                     // (28/11/2026, a etapa 5 da pesca) no fim: os peixes novos, o salmão e a carne de urso (só compra: SoCompra)
                     Item.PercaAmarela, Item.Crappie, Item.TrutaDeRiacho, Item.Smallmouth, Item.TrutaMarrom, Item.Carpa, Item.Walleye,
                     Item.Lucio, Item.Steelhead, Item.BagreCabecaChata, Item.Muskie, Item.TrutaAncia, Item.EsturjaoDoLago, Item.EsturjaoBranco,
-                    Item.LucioOco, Item.Guardiao, Item.Salmao, Item.CarneDeUrso },
+                    Item.LucioOco, Item.Guardiao, Item.Salmao, Item.CarneDeUrso,
+                    // (16/12/2026) no fim: o peixe místico novo (o preço sai da espécie: PeixeNaMochila.Valor)
+                    Item.PeixeMistico },
             // (09/11/2026, a sucata, 2ª leva) no fim (o save guarda o estoque pelo índice): as de sucata. As reais ficam na lista
             // (o comerciante ainda compra), mas não vêm no estoque nem são repostas (SoCompra)
             new[] { Item.Pistola, Item.Espingarda, Item.Submetralhadora, Item.Rifle, Item.Sniper, Item.Faca, Item.Machado, Item.Bastao, Item.Lanca,
@@ -80,7 +82,10 @@ namespace ZombieCityCleaner.Sobreviventes
                     // (09/11/2026) a sucata
                     Item.Sucata,
                     // (28/11/2026, a etapa 3 da pesca) as ovas e a colher de pesca; e (a etapa 5) as carnes dos zumbis, só compra
-                    Item.Ovas, Item.Colher, Item.CarneDeOco, Item.CarneDeLong, Item.CarneDeBrutamonte, Item.CarneDeChefe },
+                    Item.Ovas, Item.Colher, Item.CarneDeOco, Item.CarneDeLong, Item.CarneDeBrutamonte, Item.CarneDeChefe,
+                    // (11/12/2026, a Parte C, lote 2: o D7b) no fim (o estoque é salvo pelo índice): o kit do muro e do portão de
+                    // toras, à venda só na serraria (fora dela, o estoque e a reposição dão 0: AcampamentosDoMundo.Base.cs)
+                    Item.MuroDeToras, Item.PortaoDeToras },
             new[] { Item.MochilaPequena, Item.MochilaMedia, Item.MochilaGrande, Item.Coldre, Item.Roupa, Item.Pano },
         };
 
@@ -133,6 +138,9 @@ namespace ZombieCityCleaner.Sobreviventes
             [Item.Municao9mm] = 20, [Item.Municao12] = 25, [Item.Municao556] = 25, [Item.Municao762] = 30, [Item.Coldre] = 35,
             // (28/11/2026, a etapa 5 da pesca) as iscas novas (as ovas vêm da loja do Dia 0; os peixes, da ficha: JeitoDoPeixe.preco)
             [Item.Colher] = 8, [Item.CarneDeUrso] = 12, [Item.CarneDeOco] = 4, [Item.CarneDeLong] = 10, [Item.CarneDeBrutamonte] = 25, [Item.CarneDeChefe] = 60,
+            // (11/12/2026, a Parte C, lote 2: o D7b) o kit do muro (3 toras e 4 pregos) e o do portão (3 toras, 6 pregos e uma peça de
+            // metal), com o trabalho; × 1,5 (o tipo Material, o Fator): $ 90 e $ 120; na base, o PrecoNaBase ainda aplica a especialidade e o × 1,25 da serraria
+            [Item.MuroDeToras] = 60, [Item.PortaoDeToras] = 80,
         };
 
         static Dictionary<Item, int> _base;

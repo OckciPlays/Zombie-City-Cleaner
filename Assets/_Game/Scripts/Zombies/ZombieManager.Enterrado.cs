@@ -150,7 +150,7 @@ namespace ZombieCityCleaner.Zombies
             _acordaEm = -1f;
             // um Brutamonte já de pé (o do F1): um por mundo, este não sai
             for (int i = 0; i < _ativos.Count; i++)
-                if (!_ativos[i].Morto && _ativos[i].tipo == TipoDeZumbi.Brutamonte) return;
+                if (!_ativos[i].Morto && _ativos[i].tipo == TipoDeZumbi.Brutamonte && _ativos[i].DoLugar < 0) return;   // (a Parte C: o do lugar não conta)
             Vector3 p = _enterrado;
             int maisPerto = MaisPertoDe(p);
             float yaw = Random.Range(0f, 360f);

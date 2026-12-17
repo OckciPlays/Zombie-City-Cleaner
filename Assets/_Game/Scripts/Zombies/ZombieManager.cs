@@ -61,6 +61,8 @@ namespace ZombieCityCleaner.Zombies
             /// onde os novos nascem perto dele (m).
             /// </summary>
             public float visao, nascer;
+            /// <summary>(11/12/2026, a Parte C) Agachado dentro do milho: só o contato e a corrida o denunciam (Zumbi.Perceber).</summary>
+            public bool escondido;
         }
 
         /// <summary>O campo de visão normal da câmera do mundo (o aumento da luneta conta a partir dele).</summary>
@@ -340,6 +342,7 @@ namespace ZombieCityCleaner.Zombies
                 visao = Graficos.Metros(j.Visao.Value),
                 nascer = Graficos.NascerAPartirDe(j.Visao.Value),
             };
+            a.escondido = j.Agachado.Value && SobOMilho != null && SobOMilho(a.pes);   // (a Parte C: agachado no milho)
             // (a luneta de cano no rifle de sucata, 10/11/2026: as melhorias da arma da mão)
             var dados = Melhorias.Dados(j.ArmaNaMao, j.Inventario != null ? j.Inventario.MelhoriasDaMao : 0UL);
             if (j.Luneta.Value && dados.fovLuneta > 0f)
@@ -478,6 +481,7 @@ namespace ZombieCityCleaner.Zombies
             float raio2 = alcance * alcance, direto2 = direto * direto;
             foreach (var z in m._ativos)
             {
+                if (z.Preso) { if (!z.Morto) z.OuvirOPreso(ponto, raio); continue; }   // (a Parte C: o barulho forte solta o preso)
                 if (z.NivelAtual == Zumbi.Nivel.Longe || z.Morto || z.Atual == Zumbi.Estado.Perseguindo || z.Atual == Zumbi.Estado.Atacando) continue;
                 float d2 = (z.transform.position - ponto).sqrMagnitude;
                 if (d2 > raio2 || BunkerRede.Isolado(ponto, z.transform.position)) continue;   // a porta do bunker fechada
@@ -495,6 +499,26 @@ namespace ZombieCityCleaner.Zombies
                     z.Investigar(ver, agora);
                 }
             }
+        }
+
+        /// <summary>
+        /// (16/12/2026, o conserto do Play, D2 da usina) O barulho que acorda também os de longe (o ronco do gerador da usina): o
+        /// <see cref="Barulho"/> pula o nível Longe (sem agente, a mais de 40 m de todos), e o salão de 138 m não acordava inteiro.
+        /// Quem está no alcance e longe fica engajado por 'segundos' (no nível Perto, com o agente) e ouve o mesmo barulho.
+        /// </summary>
+        public static void BarulhoQueAcorda(Vector3 ponto, float raio, float segundos)
+        {
+            var m = Instancia;
+            if (m == null || !m.IsSpawned || !m.IsServer) return;
+            float agora = Time.time, alcance = raio * Tempo.Ouvido, r2 = alcance * alcance;
+            foreach (var z in m._ativos)
+            {
+                if (z.NivelAtual != Zumbi.Nivel.Longe || z.Morto || z.Preso || z.Petrificado) continue;
+                if ((z.transform.position - ponto).sqrMagnitude > r2 || BunkerRede.Isolado(ponto, z.transform.position)) continue;
+                z.Engajar(agora, segundos);
+                z.MudarNivelNoServidor(Zumbi.Nivel.Perto);
+            }
+            Barulho(ponto, null, raio);
         }
 
         // ------------------------------------------------------------------ LOD de IA
@@ -690,6 +714,12 @@ namespace ZombieCityCleaner.Zombies
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ZerarAsZonas() => ZonasSeguras.Clear();
 
+        /// <summary>
+        /// (11/12/2026, a Parte C) Os recortes das zonas seguras: dentro de um, a zona não vale (o lugar de teste: 30 m com 10 m
+        /// recortados na torre). Zerados no SubsystemRegistration e no começo da partida (ZombieManager.Lugares.cs).
+        /// </summary>
+        public static readonly List<(Vector3 centro, float raio)> RecortesDaZonaSegura = new List<(Vector3, float)>();
+
         /// <summary>O ponto está numa zona segura (no plano: a altura não conta).</summary>
         public static bool NaZonaSegura(Vector3 p) => ZonaSeguraEm(p, out _);
 
@@ -701,6 +731,7 @@ namespace ZombieCityCleaner.Zombies
                 float dx = p.x - z.centro.x, dz = p.z - z.centro.z;
                 if (dx * dx + dz * dz < z.raio * z.raio)
                 {
+                    if (NoRecorteDaZonaSegura(p)) break;   // (a Parte C: dentro do recorte, a zona não vale)
                     zona = z;
                     return true;
                 }

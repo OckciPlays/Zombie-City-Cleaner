@@ -27,7 +27,8 @@ namespace ZombieCityCleaner.UI
         bool _abaDoClima;
         static readonly GUIContent _conteudoDoClima = new GUIContent();
 
-        static readonly string[] NomesDasAbas = { "Zumbis", "Clima", "Gente", "Corpo", "Habil.", "Fauna", "Bunker", "Chefes", "Refúgio" };
+        // (11/12/2026, a Parte C, lote 1: a 10ª aba, "Lugares", MenuDoDesenvolvedor.Lugares.cs; as 3 fileiras de 4 ainda cabem)
+        static readonly string[] NomesDasAbas = { "Zumbis", "Clima", "Gente", "Corpo", "Habil.", "Fauna", "Bunker", "Chefes", "Refúgio", "Lugares" };
 
         /// <summary>A faixa das abas acima do painel do canto (o <see cref="AbasDoCanto"/>), para a Area pegar os cliques nela.</summary>
         static float AlturaDasAbas(float u) => 57 * u;   // (duas fileiras de 4, 26/11/2026; era uma de 24) (10/12/2026: 3 fileiras, a 9ª aba)
@@ -55,7 +56,7 @@ namespace ZombieCityCleaner.UI
             }
             float vao = 4 * u, h = 18 * u, entreAsFileiras = 1 * u, y = painel.y - AlturaDasAbas(u);
             float w = (painel.width - vao * (AbasPorFileira - 1)) / AbasPorFileira;
-            int ativa = _abaDoRefugio ? 8 : _abaDosChefes ? 7 : _abaDoBunker ? 6 : _abaDaFauna ? 5 : _abaDasHabilidades ? 4 : _abaDoCorpo ? 3 : _abaDosSobreviventes ? 2 : _abaDoClima ? 1 : 0;
+            int ativa = _abaDosLugares ? 9 : _abaDoRefugio ? 8 : _abaDosChefes ? 7 : _abaDoBunker ? 6 : _abaDaFauna ? 5 : _abaDasHabilidades ? 4 : _abaDoCorpo ? 3 : _abaDosSobreviventes ? 2 : _abaDoClima ? 1 : 0;
             var antes = GUI.color;
             for (int i = 0; i < NomesDasAbas.Length; i++)
             {
@@ -78,6 +79,7 @@ namespace ZombieCityCleaner.UI
             _abaDoBunker = qual == 6;
             _abaDosChefes = qual == 7;        // (15/11/2026: MenuDoDesenvolvedor.Chefes.cs)         // (06/11/2026: MenuDoDesenvolvedor.Bunker.cs, os moradores; a 6 desde a Fauna)
             _abaDoRefugio = qual == 8;        // (10/12/2026, a Parte B do Docs/32: MenuDoDesenvolvedor.Refugio.cs)
+            _abaDosLugares = qual == 9;       // (11/12/2026, a Parte C, lote 1: MenuDoDesenvolvedor.Lugares.cs)
         }
 
         Rect PainelDoClima(float u, Rect aoLado)

@@ -276,6 +276,17 @@ namespace ZombieCityCleaner.Sobreviventes
                 if (melhor >= 0) return Marcar(ChaveDoCarro(melhor), onde, "Carro quebrado (explorador)", out marcou);
             }
 
+            // 3b. (11/12/2026, a Parte C, lote 1: o C5; o projeto, 13.5) a fazenda ainda não sabida mais perto do núcleo (a chave
+            //     "P:Farm N" vai no save pelo lugaresDescobertos, como as outras)
+            {
+                string fazenda = SobreviventesDoMundo.FazendaDoExplorador(this, centro, out bool marcouAFazenda);
+                if (fazenda != null)
+                {
+                    marcou = marcouAFazenda;
+                    return fazenda;
+                }
+            }
+
             // 4. o lugar do mapa mais perto (o ponto está no espaço do mapa)
             var mapa = lw != null ? lw.Mapa : null;
             if (mapa != null && mapa.lugares != null)
@@ -312,6 +323,11 @@ namespace ZombieCityCleaner.Sobreviventes
             float dx = a.x - b.x, dz = a.z - b.z;
             return Mathf.Sqrt(dx * dx + dz * dz);
         }
+
+        // (11/12/2026, a Parte C, lote 1) os lugares da Parte C descobertos pela chave "P:{Nome}" (a ação 2 do F1 Lugares e o
+        // "descobrir ao entrar" do C5): a mesma marca do explorador
+        internal string MarcarDescoberta(string chave, Vector3 pos, string texto, out bool marcou) => Marcar(chave, pos, texto, out marcou);
+        internal bool Sabe(string chave) => _lugaresSabidos.Contains(chave);
 
         // o lugar fica descoberto; a marca "Explorador" entra no mapa, menos a 150 m de outra ou com o mapa no teto
         string Marcar(string chave, Vector3 pos, string texto, out bool marcou)

@@ -131,6 +131,8 @@ namespace ZombieCityCleaner.Mundo
             if (Partida != null) Marcar(Partida.Meio, Partida.Raio + 3f);
             // a pegada do bunker, com o talude
             if (Bunker != null) Marcar(Bunker.MeioDaPegada, Bunker.Raio + 3f);
+            // (11/12/2026, a Parte C, lote 1) os pátios que mexem na altura (o Patamar e o Corte: a cava de prova), com o talude
+            foreach (var pt in _patios) if (pt.Tipo <= TipoDoPatioDoLugar.Corte) Marcar(pt.Centro, RaioDoPatioDoLugar(pt) + pt.Talude + 3f);
             // os patamares dos lotes das cidades, com o talude
             foreach (var l in Lotes)
                 if (l.Ocupado) Marcar(l.Lote.meio, 0.5f * Mathf.Sqrt(l.Lote.largura * l.Lote.largura + l.Lote.fundo * l.Lote.fundo) + l.Talude + 3f);

@@ -13,7 +13,8 @@ namespace ZombieCityCleaner.Loot
     /// de inventário da lixeira ... cada lixeira deve ter um tamanho diferente"): a mochila no chão de sempre (0, o dos saves de
     /// antes), o corpo de um zumbi, e o lixo da cidade (a lata de metal, o carrinho, as sacolas e a caçamba).
     /// </summary>
-    public enum TipoDeRecipiente : byte { Mochila = 0, Zumbi = 1, Lata = 2, Carrinho = 3, Sacolas = 4, Cacamba = 5 }
+    // (11/12/2026, a Parte C, lote 1) Caixa: o baú e o caixote dos lugares (CaixaNaMira; a origem é a SaqueDoLugar.ChaveDaCaixa)
+    public enum TipoDeRecipiente : byte { Mochila = 0, Zumbi = 1, Lata = 2, Carrinho = 3, Sacolas = 4, Cacamba = 5, Caixa = 6 }
 
     /// <summary>Uma mochila no chão (a de um sobrevivente morto, ou a nossa, onde caímos), ou outro recipiente (o zumbi, o lixo).</summary>
     public struct MochilaNoChao : INetworkSerializeByMemcpy, IEquatable<MochilaNoChao>
@@ -106,8 +107,9 @@ namespace ZombieCityCleaner.Loot
             var vivas = new HashSet<ushort>();
             foreach (var m in _mochilas)
             {
-                // (24/11/2026) o lixo não ganha objeto: quem abre é o próprio lixo (Fauna/LixoNaMira)
-                if (m.DoLixo) continue;
+                // (24/11/2026) o lixo não ganha objeto: quem abre é o próprio lixo (Fauna/LixoNaMira); (11/12/2026, a Parte C)
+                // nem a caixa dos lugares: ela é da malha da obra (CaixaNaMira)
+                if (m.DoLixo || m.tipo == TipoDeRecipiente.Caixa) continue;
                 vivas.Add(m.id);
                 if (!_objetos.TryGetValue(m.id, out var go) || go == null) _objetos[m.id] = go = NovoObjeto(m);
                 else Desenhar(go, m);
@@ -202,6 +204,22 @@ namespace ZombieCityCleaner.Loot
         {
             foreach (var x in _mochilas)
                 if (x.DoLixo && x.origem == chave)
+                {
+                    m = x;
+                    return true;
+                }
+            m = default;
+            return false;
+        }
+
+        /// <summary>
+        /// (11/12/2026, a Parte C, lote 1) O recipiente do baú ou do caixote de um lugar com esta chave
+        /// (SaqueDoLugar.ChaveDaCaixa), se ele existe (o que sobrou dentro; vazio, ele some).
+        /// </summary>
+        public bool AcharDaCaixa(int chave, out MochilaNoChao m)
+        {
+            foreach (var x in _mochilas)
+                if (x.tipo == TipoDeRecipiente.Caixa && x.origem == chave)
                 {
                     m = x;
                     return true;

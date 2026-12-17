@@ -37,7 +37,7 @@ namespace ZombieCityCleaner.EditorTools
             var relatorio = new StringBuilder();
             Undo.RecordObject(mapa, "O acampamento");
             // o de antes sai (o chão é feito sem ele, para a busca não contar com ele)
-            int antes = mapa.lotes.RemoveAll(l => l.tipo == UsoDoLote.Acampamento);
+            int antes = mapa.lotes.RemoveAll(l => l.tipo == UsoDoLote.Acampamento && l.nome == "acampamento");   // (11/12/2026, a Parte C: só o dos comerciantes)
             var chao = new ChaoDeLakewood(mapa, new RelevoDeLakewood(mapa));
             if (!Achar(mapa, chao, relatorio, out var lote))
             {

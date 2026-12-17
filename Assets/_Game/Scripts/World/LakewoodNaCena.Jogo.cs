@@ -106,17 +106,24 @@ namespace ZombieCityCleaner.World
                 {
                     _acampamentos = new List<Acampamento>();
                     if (mapa != null && Chao != null)
-                        for (int i = 0; i < mapa.lotes.Count && i < Chao.Lotes.Count; i++)
+                        for (int i = 0; i < Chao.TodosOsLotes.Count && i < Chao.Lotes.Count; i++)   // (11/12/2026, a Parte C: o TodosOsLotes)
                         {
-                            var l = mapa.lotes[i];
+                            var l = Chao.TodosOsLotes[i];
                             if (l.tipo != UsoDoLote.Acampamento) continue;
                             int cidade = mapa.cidades.FindIndex(c => c.nome == l.cidade);
                             // a frente do lote (para a rua) é a do portão; o raio pelo lote (a cerca fica em 0,6 dele)
                             float raio = Mathf.Min(l.largura, l.fundo) * 0.5f / 0.6f - 3f;
+                            // (11/12/2026, a Parte C, lote 2: o D7a) o acampamento de uma base aliada tem o nome do lugar ("Acampamento da
+                            // North Shore", "Acampamento da Serraria"); o teto de 45 m vale só para os lotes do asset (o da serraria, em
+                            // código, fica com o raio 77: a cerca de 46 m)
+                            var daBase = LugaresDaParteC.BaseAliadaDoAcampamento(Chao.Lugares, _acampamentos.Count);
+                            string nome = daBase != null ? $"Acampamento da {daBase.Nome}"
+                                : cidade >= 0 ? $"Acampamento de {mapa.cidades[cidade].nome}" : "Acampamento";
+                            if (i < Chao.LotesDoAsset) raio = Mathf.Min(raio, 45f);
                             _acampamentos.Add(new Acampamento
                             {
-                                Tipo = TipoDeLugar.Acampamento, Nome = cidade >= 0 ? $"Acampamento de {mapa.cidades[cidade].nome}" : "Acampamento",
-                                Centro = OrigemDeLakewood.NoMundo(l.meio), Raio = Mathf.Min(raio, 45f), Giro = l.giro, Indice = _acampamentos.Count, Cidade = cidade,
+                                Tipo = TipoDeLugar.Acampamento, Nome = nome,
+                                Centro = OrigemDeLakewood.NoMundo(l.meio), Raio = raio, Giro = l.giro, Indice = _acampamentos.Count, Cidade = cidade,
                                 Grande = true, Altura = Chao.Lotes[i].Altura, Frente = l.Frente,
                             });
                         }

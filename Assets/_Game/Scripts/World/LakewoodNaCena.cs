@@ -38,6 +38,11 @@ namespace ZombieCityCleaner.World
         public GameObject[] pinheiros;
         [Tooltip("A malha do tufo e o material da grama densa (o GeradorDeGrama).")] public Mesh malhaDaGrama;
         public Material materialDaGrama;
+        // (11/12/2026, a Parte C, lote 1: o C3) o milharal (o MilharalDoMundo): o menu "Docs 33: o milho na cena" põe
+        [Tooltip("As 6 malhas do milho (Milho_A, Milho_A_Longe1, Milho_A_Longe2, Milho_B, Milho_B_Longe1, Milho_B_Longe2); sem "
+                 + "elas, o milharal usa o pé do KitDaFazenda.")]
+        public Mesh[] malhasDoMilho;
+        [Tooltip("O material do milho (o da vegetação, o mesmo da floresta).")] public Material materialDoMilho;
         [Tooltip("Quanto tempo (ms) os pinheiros podem tomar por quadro para virar objeto (16/11/2026: antes, até 600 de uma vez; "
                  + "um bloco pode ficar pela metade, com os cartazes nos que faltam).")]
         public float msDosPinheirosPorQuadro = 1.5f;
@@ -150,6 +155,7 @@ namespace ZombieCityCleaner.World
             MobiliaNova.DeslocamentoDasChaves = OrigemDeLakewood.Meio;
             var t0 = Time.realtimeSinceStartup;
             var relevo = new RelevoDeLakewood(mapa);
+            PorOLoteDeProva();   // (11/12/2026, a Parte C, lote 1: só no Editor, um Play só; antes do chão, que junta os lotes)
             ChaoNoMapa = new ChaoDeLakewood(mapa, relevo);
             ChaoNoMundo = new ChaoNoMundo(ChaoNoMapa);
             // as alturas do relevo de longe (meio segundo) em outra thread, enquanto o resto monta; o MontarLonge espera
@@ -188,6 +194,8 @@ namespace ZombieCityCleaner.World
                 pinheirosNaPartida += PorOsPinheiros(b);
             }
             Debug.Log($"[Lakewood] Montado em {Time.realtimeSinceStartup - t0:F1} s: {mapa.setoresX * mapa.setoresZ} setores, {mapa.lagos.Count} lagos, {mapa.ilhas.Count} ilhas, {mapa.rios.Count} rios, {Chao.Estradas.Count} estradas, {pinheirosNaPartida} pinheiros em volta da partida; o relevo de longe: {Chao.ResumoDoLonge.abaixados} vértices abaixados (até {Chao.ResumoDoLonge.maisFundo:F0} m), {Chao.ResumoDoLonge.segundos:F2} s em outra thread, {esperouOLonge:F2} s de espera.");
+            // (11/12/2026, a Parte C, lote 1: o C2c) os lugares da Parte C na cena: as peças fora dos lotes, as silhuetas de longe e o farol
+            if (GetComponent<LugaresNaCena>() == null) gameObject.AddComponent<LugaresNaCena>();
         }
 
         void OnDestroy()
@@ -208,6 +216,43 @@ namespace ZombieCityCleaner.World
             Graficos.TabelaDaFloresta = false;
             MobiliaNova.DeslocamentoDasChaves = Vector3.zero;
             EsquecerAEpoca();
+            LugaresDaParteC.LoteDeProva = null;   // (11/12/2026, a Parte C, lote 1: o lote de prova vale um Play só)
+        }
+
+        /// <summary>
+        /// (11/12/2026, a Parte C do Docs/33, lote 1) O lote de prova da etapa 1, só no Editor: a chave "ZCC.LoteDeProva" do
+        /// PlayerPrefs ("x;z;giro", no mapa; gravada pela ação 4 do F1 Lugares) vira uma casa de 22 × 34 m no fim do
+        /// TodosOsLotes. Depois de lida, a chave é apagada: o lote vale UM Play (a cena não recarrega entre as partidas: ele
+        /// aparece no próximo Play, e não num Sair → Continuar).
+        /// </summary>
+        void PorOLoteDeProva()
+        {
+            LugaresDaParteC.LoteDeProva = null;
+#if UNITY_EDITOR
+            const string chave = UI.MenuDoDesenvolvedor.ChaveDoLoteDeProva;
+            if (!PlayerPrefs.HasKey(chave)) return;
+            string texto = PlayerPrefs.GetString(chave, "");
+            PlayerPrefs.DeleteKey(chave);
+            PlayerPrefs.Save();
+            var partes = texto.Split(';');
+            var ci = System.Globalization.CultureInfo.InvariantCulture;
+            const System.Globalization.NumberStyles estilo = System.Globalization.NumberStyles.Float;
+            if (partes.Length < 3 || !float.TryParse(partes[0], estilo, ci, out float x) || !float.TryParse(partes[1], estilo, ci, out float z)
+                || !float.TryParse(partes[2], estilo, ci, out float giro))
+            {
+                Debug.LogWarning($"[Lotes] A chave do lote de prova não serve (\"{texto}\"): apagada.");
+                return;
+            }
+            LugaresDaParteC.LoteDeProva = new LoteDoMapa
+            {
+                cidade = "Prova", tipo = UsoDoLote.Casa, nome = "", rua = "", meio = new Vector2(x, z), giro = giro,
+                largura = 22f, fundo = 34f, semente = 90210,
+            };
+            // (11/12/2026, o T1: com 18 × 26 m, o do projeto, nenhuma planta de casa cabia (15 × 17 m livres): o lote ficava sem
+            // plano e sem casa. Com 22 × 34, 10 de 10 sementes cabem; as casas do asset vão de 12 × 18 a 28 × 43)
+            int asset = mapa.lotes != null ? mapa.lotes.Count : 0;
+            Debug.LogWarning($"[Lotes] O LOTE DE PROVA está ligado em ({x:F0}; {z:F0}), o índice {asset} (o asset tem {asset}).");
+#endif
         }
 
         /// <summary>O nome do setor onde o ponto do mundo está ("A1" no canto sudoeste).</summary>

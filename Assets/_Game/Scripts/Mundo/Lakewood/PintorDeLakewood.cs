@@ -141,7 +141,9 @@ namespace ZombieCityCleaner.Mundo
         /// <summary>A altura da imagem (px) para a largura pedida, na proporção do mapa.</summary>
         public static int AlturaPara(MapaDeLakewood d, int larguraPx) => Mathf.Max(1, Mathf.RoundToInt(larguraPx * d.comprimento / d.largura));
 
-        public static Color32[] Pintar(MapaDeLakewood d, RelevoDeLakewood relevo, int larguraPx, List<PonteCalculada> pontes = null)
+        // (11/12/2026, a Parte C, lote 1) os lotes: null, os do mapa; o mapa M do jogo passa o ChaoDeLakewood.TodosOsLotes
+        public static Color32[] Pintar(MapaDeLakewood d, RelevoDeLakewood relevo, int larguraPx, List<PonteCalculada> pontes = null,
+                                       IReadOnlyList<LoteDoMapa> lotes = null)
         {
             int alturaPx = AlturaPara(d, larguraPx);
             var p = new Pincel(d, larguraPx, alturaPx);
@@ -317,8 +319,9 @@ namespace ZombieCityCleaner.Mundo
 
             // os lotes das cidades (Etapa 6), por cima das estradas (no mapa elas são mais largas que as de verdade): o chão
             // do lote e a construção, sem os vazios (a mata)
-            if (d.lotes != null)
-                foreach (var l in d.lotes)
+            var osLotes = lotes ?? d.lotes;
+            if (osLotes != null)
+                foreach (var l in osLotes)
                 {
                     if (l.tipo == UsoDoLote.Vazio) continue;
                     p.Caixa(l.meio, l.Lado, l.largura * 0.5f, l.fundo * 0.5f, Quintal);

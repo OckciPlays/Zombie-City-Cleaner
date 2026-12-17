@@ -1,3 +1,8 @@
+# ATENÇÃO (16/12/2026): as pernas do Nadar e do Boiar do corpo (chaves_do_nado e boiar, a pernada de sapo e o
+# agachamento aberto) são reescritas na Unity, depois da cópia dos clipes: MontagemDaAgua (ClipesDoCorpo chama o
+# PernasDoNado, em Assets/_Game/Scripts/Editor/MontagemDaAgua.PernasDoNado.cs): o Nadar com a pernada alternada de
+# crawl e o Boiar pedalando, as pernas juntas. Mudar as pernas daqui não muda o jogo; os braços e o tronco valem.
+#
 # Nadar e remar (07/11/2026, a pedido: o nado e o caiaque): as animações feitas por script num Blender sem janela, a
 # partir dos FBX que já estão no projeto (que só são lidos, nunca gravados de novo), em três FBX novos:
 #

@@ -254,10 +254,7 @@ namespace ZombieCityCleaner.Loot
                     BarricadaDeTabuasQuebrou(k, c);
                     continue;
                 }
-                _lista.RemoveAt(k);
-                // sobram umas tábuas no chão (do muro e do portão, uma tora; da mesa, as 2 madeiras, como a barricada)
-                if (c.tipo == Item.MuroDeToras || c.tipo == Item.PortaoDeToras) ItensNoMundo.Instancia?.Criar(Item.Toras, c.pos, c.giro, 1);
-                else ItensNoMundo.Instancia?.Criar(Item.Madeira, c.pos, c.giro, 2);
+                Desmontou(k, c);   // (11/12/2026, a Parte C, lote 2: o mesmo do golpe do invasor e da explosão)
             }
             if (Time.time >= _proximoConserto)
             {
@@ -294,6 +291,16 @@ namespace ZombieCityCleaner.Loot
 
         /// <summary>Um zumbi bateu nela agora (as estacas também contam para o sossego da Fortaleza).</summary>
         void BateuNa(ushort id) => _batidaEm[id] = Time.time;
+
+        // (11/12/2026, a Parte C, lote 2: extraído do BarricadasNoServidor) a solta, o muro, o portão ou a mesa quebrou: sai da
+        // lista e sobram umas tábuas no chão (do muro e do portão, uma tora; da mesa, as 2 madeiras, como a barricada). Os zumbis,
+        // o golpe do invasor e a explosão (ConstrucoesNoMundo.Invasao.cs) passam por aqui
+        void Desmontou(int k, Construcao c)
+        {
+            _lista.RemoveAt(k);
+            if (c.tipo == Item.MuroDeToras || c.tipo == Item.PortaoDeToras) ItensNoMundo.Instancia?.Criar(Item.Toras, c.pos, c.giro, 1);
+            else ItensNoMundo.Instancia?.Criar(Item.Madeira, c.pos, c.giro, 2);
+        }
 
         // a barricada de tábuas caiu (os zumbis, o golpe, o Brutamonte): some, 2 madeiras no chão em frente, e a porta volta
         // a funcionar (fechada: ninguém escreve nela)

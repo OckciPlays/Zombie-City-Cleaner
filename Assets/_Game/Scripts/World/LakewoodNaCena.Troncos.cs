@@ -296,6 +296,7 @@ namespace ZombieCityCleaner.World
             {
                 transform.SetPositionAndRotation(t.PivoNoToco, Quaternion.identity);
                 Efeitos.Som(SomDaMadeira.Estalos, t.pe + Vector3.up * 1f, 1f, true, 60f);
+                Efeitos.Som(SomDaMadeira.Queda, t.pe + Vector3.up * 2f, 0.8f, true, 60f);   // (17/12/2026: o tronco rangendo ao cair)
             }
             // o lado do tronco que fica para cima (os entalhes das toras: o machado vem de cima)
             var cima = Quaternion.Inverse(_alvo) * Vector3.up;

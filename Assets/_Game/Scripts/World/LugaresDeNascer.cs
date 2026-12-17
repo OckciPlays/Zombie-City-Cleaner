@@ -43,8 +43,20 @@ namespace ZombieCityCleaner.World
         internal static ChaoDeLakewood Chao => LakewoodNaCena.Instancia != null ? LakewoodNaCena.Instancia.ChaoNoMapa : null;
 
         /// <summary>(10/12/2026, a Parte B) O AcampamentosDaMata põe: verdadeiro se o ponto (no espaço do MAPA) está a menos de 80 m de
-        /// um acampamento da mata. Null: nada a evitar.</summary>
-        internal static System.Func<Vector2, bool> Evitar;
+        /// um acampamento da mata. (11/12/2026, a Parte C, lote 1) Uma lista: quem põe guarda o delegate e tira o mesmo; o
+        /// sorteio pula o ponto se algum devolver verdadeiro. Zerada no SubsystemRegistration.</summary>
+        internal static readonly List<System.Func<Vector2, bool>> Evitar = new List<System.Func<Vector2, bool>>();
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ZerarOEvitar() => Evitar.Clear();
+
+        // algum dos que evitam pede para pular o ponto
+        static bool Evitado(Vector2 p)
+        {
+            for (int i = 0; i < Evitar.Count; i++)
+                if (Evitar[i] != null && Evitar[i](p)) return true;
+            return false;
+        }
 
         /// <summary>As regiões já podem sortear (o Lakewood com o chão).</summary>
         public static bool Prontas => Mapa != null && Chao != null;
@@ -120,7 +132,7 @@ namespace ZombieCityCleaner.World
                 }
                 else p = new Vector2(Mathf.Lerp(caixa.xMin, caixa.xMax, (float)acaso.NextDouble()), Mathf.Lerp(caixa.yMin, caixa.yMax, (float)acaso.NextDouble()));
                 if (!Seguro(mapa, chao, p)) continue;
-                if (Evitar != null && Evitar(p)) continue;   // (10/12/2026, a Parte B: longe dos acampamentos da mata)
+                if (Evitado(p)) continue;   // (10/12/2026, a Parte B: longe dos acampamentos da mata; 11/12/2026: a lista)
                 switch (r.tipo)
                 {
                     case Tipo.Cidade:
@@ -167,6 +179,24 @@ namespace ZombieCityCleaner.World
             float h = chao.Altura(p.x, p.y);
             if (Mathf.Abs(chao.Altura(p.x + 3f, p.y) - h) > 1.5f || Mathf.Abs(chao.Altura(p.x - 3f, p.y) - h) > 1.5f ||
                 Mathf.Abs(chao.Altura(p.x, p.y + 3f) - h) > 1.5f || Mathf.Abs(chao.Altura(p.x, p.y - 3f) - h) > 1.5f) return false;
+            // (11/12/2026, a Parte C, lote 1) fora dos lugares da Parte C com o SemNascer (as fazendas, 150 m; o Teste, 50 m). Vale
+            // sempre (é físico), também para o sorteio dos acampamentos da mata. (11/12/2026, a revisão do C1: todos os lugares,
+            // cada um com a folga dele; o LugarEm devolvia só o primeiro, e um lugar sem o SemNascer na frente, o sítio, escondia
+            // o Teste que vem depois dele no registro)
+            if (chao != null)
+            {
+                var lugares = chao.Lugares;
+                for (int i = 0; i < lugares.Count; i++)
+                {
+                    var lc = lugares[i];
+                    if (!lc.Ativo || !lc.SemNascer) continue;
+                    // (11/12/2026, o T1: o raio que cobre a caixa inteira com a folga, os cantos também; com o Raio + a folga,
+                    // um ponto no canto da caixa + folga passava)
+                    float r = new Vector2(lc.MeiaCaixa.x + lc.FolgaDeNascer, lc.MeiaCaixa.y + lc.FolgaDeNascer).magnitude;
+                    if ((p - lc.Centro).sqrMagnitude > r * r) continue;
+                    if (lc.Dentro(p, lc.FolgaDeNascer)) return false;
+                }
+            }
             return true;
         }
 

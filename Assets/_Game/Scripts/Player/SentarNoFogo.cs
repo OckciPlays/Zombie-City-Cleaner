@@ -41,7 +41,7 @@ namespace ZombieCityCleaner.Player
         bool PodeFicar =>
             _rede != null && _rede.IsSpawned && _rede.IsOwner && _mov != null && _mov.enabled && !_mov.Voando && !_mov.Nadando
             && (_rede.Passageiro == null || !_rede.Passageiro.NoCarro) && (_rede.Vida == null || _rede.Vida.Vida.Value > 0f)
-            && (_rede.Inventario == null || !_rede.Inventario.CarregandoPneu);   // (com o pneu nas mãos, não: 05/12/2026, Docs/29)
+            && (_rede.Inventario == null || !_rede.Inventario.MaosCheias);   // (com o pneu nas mãos, não: 05/12/2026, Docs/29)
 
         /// <summary>Senta virado para o fogo (só no dono).</summary>
         public void Sentar(Vector3 fogo)

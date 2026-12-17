@@ -77,9 +77,41 @@ namespace ZombieCityCleaner.Zombies
             return null;
         }
 
+        // (11/12/2026, a Parte C) o ofício dos zumbis das fazendas, no lugar do ofício do modelo
+        static readonly Entrada[] Fazendeiro =
+        {
+            L(Item.Milho, 5, 1, 2), L(Item.Corda, 3), L(Item.Pregos, 2, 3, 8), L(Item.Municao12, 1, 1, 3),
+            R("Camisa_Xadrez", 3), R("Calca_Trabalho", 2), R("Bota_Trabalho", 2), R("Chapeu_Cauboi", 1),
+        };
+
+        // (12/12/2026, a Parte C, lote 3: o F10b, o projeto 8.4) o soldado morto do Fort Crowley, pelo caminho dos ofícios: a ração
+        // (a comida enlatada do catálogo), 1 ou 2 ataduras, às vezes (20%) uma caixa de 9 mm ou de 5,56 (as balas da caixa do
+        // catálogo) e, raro (4%), o colete tático ou o capacete militar. O capacete que caiu da cabeça dele não vira item.
+        public const float ChanceDaMunicaoDoSoldado = 0.2f, ChanceDaFardaDoSoldado = 0.04f;
+
+        static void DoSoldado(List<ItemNaMochila> itens)
+        {
+            Por(itens, Item.Comida, 1);
+            Por(itens, Item.Atadura, Random.Range(1, 3));
+            if (Random.value < ChanceDaMunicaoDoSoldado)
+            {
+                bool nove = Random.value < 0.5f;
+                var c = ZombieCityCleaner.Mundo.SaqueDoLugar.DoCatalogo(nove ? "Municao9mm" : "Municao556");
+                int balas = c != null ? Random.Range(c.min, c.max + 1) : nove ? Random.Range(12, 41) : Random.Range(10, 31);
+                Por(itens, nove ? Item.Municao9mm : Item.Municao556, balas);
+            }
+            if (Random.value < ChanceDaFardaDoSoldado)
+            {
+                var roupa = Itens.RoupaDaPeca(Random.value < 0.5f ? "Colete_Tatico" : "Capacete_Militar");
+                if (roupa != Item.Nada && Itens.NoJogo(roupa)) itens.Add(new ItemNaMochila { item = roupa, qtd = 0 });
+            }
+        }
+
         // o nome do corpo (o título da tela) pelo modelo e pelo tipo
         static string NomeDoCorpo(Zumbi z, string modelo)
         {
+            if (z.Soldado) return "o corpo do soldado";   // (F10b)
+            if (z.ModoPreso == Zumbi.Espantalho || (z.VagaNoLugar == 0 && ZumbisDoLugarC.DaFazenda(z))) return "o corpo do espantalho";   // (a Parte C: a vaga 0 é o espantalho)
             switch (z.tipo)
             {
                 case TipoDeZumbi.Brutamonte: return "o corpo do Brutamonte";
@@ -101,6 +133,19 @@ namespace ZombieCityCleaner.Zombies
         /// <summary>Quantos recipientes de zumbi foram criados nesta partida (o teste).</summary>
         public static int Criados { get; private set; }
 
+        // (16/12/2026, o conserto do Play, D4 da arena) a cabeça do chefe no chão, a 0,8 m do lado do corpo (no chão embaixo do ponto)
+        static bool CabecaDoChefeNoChao(Zumbi z)
+        {
+            var itens = ItensNoMundo.Instancia;
+            if (itens == null || !itens.IsServer || !itens.IsSpawned) return false;
+            var p = z.transform.position + z.transform.right * 0.8f;
+            const int chao = ~((1 << 2) | (1 << 6) | (1 << 7) | (1 << 8) | (1 << JogadorRede.CamadaJogador) | (1 << 10) | (1 << 12) | (1 << 14) | (1 << 16));
+            if (Physics.Raycast(p + Vector3.up * 1.2f, Vector3.down, out var hit, 4f, chao, QueryTriggerInteraction.Ignore)) p = hit.point + Vector3.up * 0.02f;
+            itens.Criar(Item.CabecaDeChefe, p, Random.Range(0f, 360f));
+            Debug.Log($"[Saque] a cabeça-troféu do chefe do lugar {z.DoLugar} no chão em {p:F1} (vai no save).");
+            return true;
+        }
+
         /// <summary>No anfitrião: o zumbi morreu; o corpo vira o recipiente com o que ele levava.</summary>
         public static void AoMorrer(Zumbi z)
         {
@@ -108,6 +153,10 @@ namespace ZombieCityCleaner.Zombies
             // (05/12/2026, Docs/30: "Vivo, e ele leva") os machados cravados nele caem no chão, do lado do corpo: o item no chão
             // fica e vai no save (o corpo é um recipiente que some em 10 min, tem teto e não vai no save)
             ZombieManager.Instancia?.SoltarMachadosNoChao(z, true);
+            // (16/12/2026, o conserto do Play, D4 da arena) a cabeça-troféu do chefe de um lugar (a arena, o heliponto) cai no chão,
+            // do lado do corpo: o item no chão vai no save, e o troféu do lugar já fica marcado na morte. No corpo (o recipiente, que
+            // não vai no save), salvar antes de pegá-la a apagava; e o chefe morto longe de todos (pelo gladiador) nem tinha corpo
+            bool cabecaNoChao = z.tipo == TipoDeZumbi.Chefe && z.DoLugar >= 0 && !z.SemTrofeu && !Video.ModoVideo.Ligado && CabecaDoChefeNoChao(z);
             var mochilas = MochilasNoChao.Instancia;
             if (mochilas == null || !mochilas.IsServer || !mochilas.IsSpawned || Video.ModoVideo.Ligado) return;
             // só perto de alguém (os zumbis que os sobreviventes matam longe não gastam o teto de recipientes)
@@ -121,6 +170,8 @@ namespace ZombieCityCleaner.Zombies
 
             // os troféus dos especiais (o núcleo da base) e, desde 28/11/2026 (a etapa 3 da pesca), a carne deles: a isca dos
             // peixes da água contaminada (o Oco às vezes; o Long, o Brutamonte e o chefe sempre)
+            // (a Parte C: a vaga de um lugar que já morreu antes não dá o troféu de novo; ZombieManager.Lugares.cs)
+            if (!z.SemTrofeu)
             switch (z.tipo)
             {
                 case TipoDeZumbi.Brutamonte:
@@ -133,9 +184,10 @@ namespace ZombieCityCleaner.Zombies
                     break;
                 case TipoDeZumbi.Chefe:
                     // (o Blindado se divide e o Alongado vira o Longo: a cabeça é de quem morre de vez)
-                    if (z.qualChefe != QualChefe.Blindado && z.qualChefe != QualChefe.Alongado)
+                    // (a Parte C: o chefe do lugar não se divide; a cabeça é dele)
+                    if (z.DoLugar >= 0 || (z.qualChefe != QualChefe.Blindado && z.qualChefe != QualChefe.Alongado))
                     {
-                        Por(itens, Item.CabecaDeChefe, 1);
+                        if (!cabecaNoChao) Por(itens, Item.CabecaDeChefe, 1);
                         Por(itens, Item.CarneDeChefe, 2);
                     }
                     grade = new Vector2Int(5, 4);
@@ -160,9 +212,10 @@ namespace ZombieCityCleaner.Zombies
             }
             if (z.tipo == TipoDeZumbi.Oco || z.tipo == TipoDeZumbi.Corredor)
             {
+                if (z.Soldado) DoSoldado(itens);   // (F10b: o soldado sempre leva a ração e as ataduras; os bolsos, como os outros)
                 if (Random.value < ChanceDeTerAlgo)
                 {
-                    var oficio = DoOficio(modelo);
+                    var oficio = z.Soldado ? null : ZumbisDoLugarC.DaFazenda(z) ? Fazendeiro : DoOficio(modelo);   // (a Parte C: os da fazenda são fazendeiros; o soldado já levou o dele, F10b)
                     int n = Random.Range(1, 4);
                     for (int i = 0; i < n; i++) Sortear(itens, oficio != null && Random.value < 0.4f ? oficio : DosBolsos);
                 }

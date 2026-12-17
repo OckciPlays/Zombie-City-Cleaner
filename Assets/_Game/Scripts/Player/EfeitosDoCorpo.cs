@@ -76,7 +76,7 @@ namespace ZombieCityCleaner.Player
         float _febre, _sepse, _mostrar;
         // as ondas do calafrio (Time.time): a próxima, a de agora (começo e duração) e o seu tremor (graus, já com o peso)
         float _proximoCalafrio = -1f, _calafrioDe = -10f, _calafrioDura = 2.5f, _calafrio;
-        bool _dentesNaOnda;
+        bool _dentesNaOnda, _dentesNaFebre;
         float _proximaRespiracao = -1f;
 
         // o Volume da febre (criado na primeira febre, só no dono)
@@ -211,7 +211,7 @@ namespace ZombieCityCleaner.Player
                     if (sons) Tocar(frio != null ? frio : SomDoCorpo.Calafrio, VolumeDosSons * Mathf.Max(0.4f, _febre));
                 }
             }
-            else if (!comFebre) _proximoCalafrio = -1f;
+            else if (!comFebre) { _proximoCalafrio = -1f; _dentesNaFebre = false; }
 
             float k = (t - _calafrioDe) / _calafrioDura;
             float onda = k >= 0f && k <= 1f ? Mathf.Clamp01(k / 0.15f) * Mathf.Clamp01((1f - k) / 0.35f) : 0f;
@@ -219,7 +219,12 @@ namespace ZombieCityCleaner.Player
             if (onda > 0f && k >= 0.3f && !_dentesNaOnda)
             {
                 _dentesNaOnda = true;
-                if (sons && Random.value < 0.7f) Tocar(SomDoCorpo.Dentes, VolumeDosSons * Mathf.Max(0.4f, _febre));
+                // (17/12/2026, a pedido do Pedro: "fazer só por um momento", não a febre toda) uma vez em cada febre
+                if (sons && !_dentesNaFebre)
+                {
+                    _dentesNaFebre = true;
+                    Tocar(SomDoCorpo.Dentes, VolumeDosSons * Mathf.Max(0.4f, _febre));
+                }
             }
             float pico = Mathf.Lerp(CalafrioNaFebre, CalafrioNaSepse, _sepse);
             _calafrio = pico * onda * _febre * _mostrar * (mirando ? 0.5f : 1f) * (Opcoes.CameraCalma ? Calma : 1f);

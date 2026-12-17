@@ -809,8 +809,8 @@ namespace ZombieCityCleaner.Loot
                     if (Minha(c))
                     {
                         // (05/12/2026, a revisão do Docs/29) com o pneu nas mãos, não dorme: o porquê (como na fogueira)
-                        if (quem.Inventario != null && quem.Inventario.CarregandoPneu)
-                            lista.Add(new OpcaoDoE { texto = "Largue o pneu (G) para dormir", pronto = true, dono = this, id = Aviso });
+                        if (quem.Inventario != null && quem.Inventario.MaosCheias)
+                            lista.Add(new OpcaoDoE { texto = $"Largue {quem.Inventario.OQueCarrega} (G) para dormir", pronto = true, dono = this, id = Aviso });
                         else lista.Add(new OpcaoDoE { texto = "Dormir e salvar", dono = this, id = OpcaoDormir });
                         lista.Add(new OpcaoDoE { texto = "Recolher a cama", dono = this, id = OpcaoUsar });
                         lista.Add(new OpcaoDoE { texto = "Sua cama: você volta aqui quando cair", pronto = true, dono = this, id = Aviso });
@@ -918,8 +918,8 @@ namespace ZombieCityCleaner.Loot
                 // segurar o E senta em volta dela (SentarNoFogo); sentado, a mesma linha diz como levantar
                 if (SentarNoFogo.Sentado) lista.Add(new OpcaoDoE { texto = "Sentado (andar levanta)", pronto = true, dono = this, id = OpcaoSentar });
                 // (05/12/2026, Docs/29) com o pneu nas mãos, não senta: o porquê
-                else if (quem.Inventario != null && quem.Inventario.CarregandoPneu)
-                    lista.Add(new OpcaoDoE { texto = "Largue o pneu (G) para sentar", pronto = true, dono = this, id = -1 });
+                else if (quem.Inventario != null && quem.Inventario.MaosCheias)
+                    lista.Add(new OpcaoDoE { texto = $"Largue {quem.Inventario.OQueCarrega} (G) para sentar", pronto = true, dono = this, id = -1 });
                 else lista.Add(new OpcaoDoE { texto = "Sentar em volta da fogueira", segurar = SegundosDeSentar, dono = this, id = OpcaoSentar });
                 if (c.tipo == Item.KitFogueira && ConstrucoesNoMundo.ChuvaEm(c.pos))
                     lista.Add(new OpcaoDoE { texto = "A chuva está apagando a fogueira (debaixo de um teto ela fica)", pronto = true, dono = this, id = AvisoDaChuva });
@@ -965,7 +965,7 @@ namespace ZombieCityCleaner.Loot
                     break;
                 case OpcaoAssar:
                     // (o assar, 18/11/2026: com a comida que assa na mão; o anfitrião diz o que falta)
-                    if (Itens.EhFogueira(c.tipo) && quem.Inventario != null && !quem.Inventario.CarregandoPneu
+                    if (Itens.EhFogueira(c.tipo) && quem.Inventario != null && !quem.Inventario.MaosCheias
                         && ConstrucoesNoMundo.Assavel(quem.Inventario.NaMao)) mundo.PedirAssar(id);
                     break;
                 case OpcaoPorLenha:
@@ -973,7 +973,7 @@ namespace ZombieCityCleaner.Loot
                     break;
                 case OpcaoDormir:
                     // na própria cama, dormir e salvar (02/11/2026, o save)
-                    if (!Minha(c) || (quem.Inventario != null && quem.Inventario.CarregandoPneu)) break;
+                    if (!Minha(c) || (quem.Inventario != null && quem.Inventario.MaosCheias)) break;
                     Salvar.Salvamento.PedirDormir();
                     JogadorRede.Local?.Vida?.PedirDormir();   // a mente (06/11/2026): dormir de verdade (o cansaço, a noite passando)
                     break;

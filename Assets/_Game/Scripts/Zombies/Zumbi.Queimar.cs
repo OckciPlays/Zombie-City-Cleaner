@@ -15,6 +15,7 @@ namespace ZombieCityCleaner.Zombies
         internal bool Queimar(float dano, float agora)
         {
             if (Morto || tipo == TipoDeZumbi.Brutamonte || dano <= 0f) return false;
+            SoltarSePreso("dano");   // (a Parte C: Zumbi.ParteC.cs)
             _danoNoCorpo += dano * Mathf.Lerp(1f, _m.ajustes.danoNaPedra, Pedra);
             if (_danoNoCorpo < VidaDoCorpo) return false;
             Morrer(agora, false, transform.position + Vector3.up, -transform.forward, false);

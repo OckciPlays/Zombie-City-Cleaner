@@ -1083,6 +1083,7 @@ namespace ZombieCityCleaner.Zombies
                 Morrer(agora, false, ponto, direcao, false);
                 return;
             }
+            CorrenteNoDano(tirado, autor);   // (15/12/2026, a Parte C, lote 3: o F12; o chefe da arena na corrente)
             _engajadoAte = agora + 15f;
             // os amigos atirando nele: solta quem ele segura
             if (_segurado != null)

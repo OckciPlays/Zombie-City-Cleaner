@@ -50,7 +50,8 @@ namespace ZombieCityCleaner.Sobreviventes
                     var itens = PrecosDosSobreviventes.Itens(p.Bancas[b].categoria);
                     for (int i = 0; i < itens.Length; i++)
                     {
-                        int qtd = QtdInicial(itens[i], r);
+                        // (11/12/2026, a Parte C, lote 2: o D7b) na base aliada: o dobro na especialidade; o kit do muro só na serraria
+                        int qtd = QtdNaBase(a, p.Bancas[b].categoria, itens[i], QtdInicial(itens[i], r));
                         _estoque.Add(new EstoqueDoComerciante { acampamento = (byte)a, banca = (byte)b, produto = (byte)i, qtd = (byte)qtd });
                     }
                 }
@@ -86,7 +87,7 @@ namespace ZombieCityCleaner.Sobreviventes
                     var itens = PrecosDosSobreviventes.Itens(p.Bancas[b].categoria);
                     for (int i = 0; i < itens.Length; i++)
                     {
-                        int qtd = QtdInicial(itens[i], r);
+                        int qtd = QtdNaBase(a, p.Bancas[b].categoria, itens[i], QtdInicial(itens[i], r));   // (11/12/2026, a Parte C, lote 2: o D7b)
                         if (!tem.Contains((a << 16) | (b << 8) | i))
                             lista.Add(new EstoqueDoComerciante { acampamento = (byte)a, banca = (byte)b, produto = (byte)i, qtd = (byte)qtd });
                     }
@@ -111,7 +112,7 @@ namespace ZombieCityCleaner.Sobreviventes
                     if (x.acampamento != a || x.banca >= p.Bancas.Count) continue;
                     var itens = PrecosDosSobreviventes.Itens(p.Bancas[x.banca].categoria);
                     if (x.produto >= itens.Length) continue;
-                    int max = PrecosDosSobreviventes.Maximo(itens[x.produto]);
+                    int max = MaximoNaBase(a, p.Bancas[x.banca].categoria, itens[x.produto]);   // (11/12/2026, a Parte C, lote 2: o D7b: a especialidade ×2; o kit do muro só na serraria)
                     if (PrecosDosSobreviventes.SoCompra(itens[x.produto])) continue;   // (as armas e a munição reais não voltam, 09/11/2026)
                     if (x.qtd >= max || Random.value > 0.75f) continue;
                     x.qtd = (byte)Mathf.Min(max, x.qtd + Mathf.Max(1, Mathf.CeilToInt(max / 2f)));
@@ -129,6 +130,12 @@ namespace ZombieCityCleaner.Sobreviventes
         // quem pede: o inventário dele, se o comerciante está vivo, a até 4 m, e o acampamento é amigo
         InventarioJogador QuemNegocia(RpcParams parametros, int a, int banca, out PlantaDoAcampamento p)
         {
+            // (12/12/2026, a Parte C, lote 3, onda 2: o F11c) a feira da pedreira: sem planta
+            if (a == AcampamentoDaFeira)
+            {
+                p = null;
+                return QuemNegociaNaFeira(parametros, banca);
+            }
             p = Planta(a);
             if (p == null || banca >= p.Bancas.Count || Hostil(a)) return null;
             if (!NetworkManager.ConnectedClients.TryGetValue(parametros.Receive.SenderClientId, out var c) || c.PlayerObject == null) return null;
@@ -147,7 +154,7 @@ namespace ZombieCityCleaner.Sobreviventes
         {
             var inv = QuemNegocia(parametros, a, banca, out var p);
             if (inv == null) return;
-            var itens = PrecosDosSobreviventes.Itens(p.Bancas[banca].categoria);
+            var itens = PrecosDosSobreviventes.Itens(CategoriaDaBanca(p, a, banca));   // (o F11c: a feira não tem planta)
             if (produto >= itens.Length) return;
             int k = IndiceDoEstoque(a, banca, produto);
             if (k < 0 || _estoque[k].qtd == 0)
@@ -156,7 +163,7 @@ namespace ZombieCityCleaner.Sobreviventes
                 return;
             }
             var item = itens[produto];
-            int preco = PrecosDosSobreviventes.PrecoDeCompra(item);
+            int preco = PrecoNaBase(a, CategoriaDaBanca(p, a, banca), item);   // (11/12/2026, a Parte C, lote 2: o D7b: a especialidade e a serraria)
             if (inv.Dinheiro.Value < preco)
             {
                 inv.AvisarDono($"Falta dinheiro: custa {PrecosDoDiaZero.Dinheiro(preco)}.");
@@ -185,11 +192,15 @@ namespace ZombieCityCleaner.Sobreviventes
             ItemNaMochila it;
             if (dasMaos)
             {
-                if (!inv.CarregandoPneu) return;
-                it = new ItemNaMochila { item = Item.Pneu, qtd = (ushort)inv.EstadoDoPneuNasMaos };
+                if (inv.CarregandoPeixe) it = inv.PeixeDasMaos;   // (16/12/2026: o peixe grande, também nas mãos)
+                else
+                {
+                    if (!inv.CarregandoPneu) return;
+                    it = new ItemNaMochila { item = Item.Pneu, qtd = (ushort)inv.EstadoDoPneuNasMaos };
+                }
             }
             else if (!inv.Achar(id, out it)) return;
-            var categoria = p.Bancas[banca].categoria;
+            var categoria = CategoriaDaBanca(p, a, banca);   // (o F11c: a feira não tem planta)
             if (!PrecosDosSobreviventes.Compra(categoria, it.item))
             {
                 inv.AvisarDono("Ele não compra isso.");
@@ -201,7 +212,7 @@ namespace ZombieCityCleaner.Sobreviventes
                 inv.AvisarDono("Isso não vale nada para ele.");
                 return;
             }
-            if (dasMaos) { if (!inv.TirarPneuDasMaos(out _)) return; }
+            if (dasMaos) { if (it.item == Item.Pneu ? !inv.TirarPneuDasMaos(out _) : !inv.TirarPeixeDasMaos(out _, out _)) return; }
             else inv.Tirar(id);
             inv.Pagar(preco);
             // o que ele compra vai para a banca (até o máximo)

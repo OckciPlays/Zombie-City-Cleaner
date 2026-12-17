@@ -88,6 +88,7 @@ namespace ZombieCityCleaner.Zombies
             TipoDeZumbi.Brutamonte => BrutamonteNaRede,
             TipoDeZumbi.Long => LongNaRede,
             TipoDeZumbi.Chefe => ChefeNaRede,   // a ação e o contador (Zumbi.Chefes.cs)
+            TipoDeZumbi.Oco => SoldadoNaRede,   // (12/12/2026, a Parte C, lote 3: o F10b) o soldado e o capacete (Zumbi.Soldado.cs)
             _ => (byte)0,
         };
 
@@ -96,6 +97,7 @@ namespace ZombieCityCleaner.Zombies
             if (tipo == TipoDeZumbi.Brutamonte) ReceberBrutamonte(valor, comEfeito);
             else if (tipo == TipoDeZumbi.Long) ReceberLong(valor, comEfeito);
             else if (tipo == TipoDeZumbi.Chefe) ReceberChefe(valor, comEfeito);
+            else if (tipo == TipoDeZumbi.Oco) ReceberSoldado(valor, comEfeito);   // (F10b: veste o soldado; o capacete cai no quadro do bit)
         }
 
         // ------------------------------------------------------------------ preparar e zerar
@@ -131,6 +133,7 @@ namespace ZombieCityCleaner.Zombies
             _fracaoRecebida = 1f;
             _frenesiAte = 0f;   // (o frenesi do Condutor: Zumbi.Chefes.cs)
             _chamadoAte = 0f;   // (o chamado do grito)
+            TirarOSoldado();   // (12/12/2026, a Parte C, lote 3: o F10b; o capacete e o colete saem no pool, junto da mochila)
             if (tipo == TipoDeZumbi.Brutamonte) ZerarBrutamonte();
             else if (tipo == TipoDeZumbi.Long) ZerarLong();
             else if (tipo == TipoDeZumbi.Chefe) ZerarChefe();

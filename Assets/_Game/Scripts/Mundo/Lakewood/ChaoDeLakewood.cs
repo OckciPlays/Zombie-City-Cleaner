@@ -87,8 +87,15 @@ namespace ZombieCityCleaner.Mundo
             }
             // a casa da partida (o terreiro plano na frente dela, na altura da estrada): ChaoDeLakewood.Partida.cs
             Partida = LugarDaPartida.De(this);
+            // (11/12/2026, a Parte C, lote 1) os pátios em código: as bases militares e a cava de prova (não dependem dos lotes):
+            // ChaoDeLakewood.Patios.cs
+            MontarOsPatios();
             // os lotes das cidades (Etapa 6: o patamar de cada um na altura da rua da frente): ChaoDeLakewood.Lotes.cs
             MontarOsLotes();
+            // (11/12/2026, a Parte C, lote 1) o registro dos lugares da Parte C (lê o TodosOsLotes): ChaoDeLakewood.LugaresDaParteC.cs
+            MontarOsLugaresDaParteC();
+            // (11/12/2026, a Parte C, lote 1) os terreiros e os milharais do registro (não mexem na altura); fecha o índice dos pátios
+            PatiosDosLugares();
             // o bunker da comunidade (a etapa 2 do Docs/23): a pegada plana e o buraco embaixo da caixa (ChaoDeLakewood.Bunker.cs)
             PorOBunker();
         }
@@ -312,6 +319,8 @@ namespace ZombieCityCleaner.Mundo
             if (Partida != null) h = Partida.Chao(x, z, h);
             // a pegada do bunker (plana, na altura da estrada do portão, com o talude largo até o chão de fora)
             if (Bunker != null) h = Bunker.Chao(x, z, h);
+            // (11/12/2026, a Parte C, lote 1) os pátios dos lugares que mexem na altura: o patamar e a cava em degraus (ChaoDeLakewood.Patios.cs)
+            h = ChaoDosPatios(x, z, h);
             // os patamares dos lotes das cidades (na altura da rua da frente, com o talude até o chão de fora)
             h = ChaoDosLotes(x, z, h);
             // as estradas: o asfalto, o acostamento e o corte ou o aterro (na ponte, o chão fica como está); e onde duas
@@ -488,6 +497,27 @@ namespace ZombieCityCleaner.Mundo
             }
             // o chão dos lotes das cidades: a grama do quintal com a terra batida em manchas, sem as folhas
             PesosDosLotes(x, z, ref r, ref g, ref b, ref a);
+            // (11/12/2026, a Parte C, lote 1) os pátios dos lugares (ChaoDeLakewood.Patios.cs): o cascalho (as bases militares, a
+            // cava) com os números do da usina e a terra batida dos terreiros das fazendas com os do bunker. Depois dos lotes: o
+            // terreiro cobre os dois lotes da fazenda, e o quintal deles pintava a grama por cima
+            float casP = CascalhoDosPatios(x, z, out bool terraP);
+            if (casP > 0f)
+            {
+                float n2 = 0.5f + 0.5f * _sorte.Amostra(x / 7f, z / 7f);
+                if (terraP)
+                {
+                    r = Mathf.Lerp(r, 0.15f + 0.15f * n2, casP);
+                    g = Mathf.Lerp(g, 0.55f, casP);
+                    b = Mathf.Lerp(b, 0.3f - 0.1f * n2, casP);
+                }
+                else
+                {
+                    r = Mathf.Lerp(r, 0.12f + 0.2f * n2, casP);
+                    g = Mathf.Lerp(g, 0.25f, casP);
+                    b = Mathf.Lerp(b, 0.75f - 0.2f * n2, casP);
+                }
+                a = Mathf.Lerp(a, 0f, casP);
+            }
             if (EstradaPerto(x, z, Acostamento + 2f, out float de, out _, out bool ponte, out float meia) && !ponte && de < meia + Acostamento + 1f)
             {
                 r = 0.05f; g = 0.1f; b = 0.85f; a = 0f;
@@ -857,26 +887,13 @@ namespace ZombieCityCleaner.Mundo
 
         /// <summary>
         /// O meio do pátio das bases militares fica sem árvores (12/11/2026, a base dos militares, a parte 5 do "O jogo do
-        /// mundo sorteado no Lakewood"): um círculo de 36 m em volta do ponto do lugar (a cerca tem 40 × 40 m).
+        /// mundo sorteado no Lakewood"): um círculo de 36 m em volta do ponto do lugar (a cerca tem 40 × 40 m). (11/12/2026, a
+        /// Parte C, lote 1: o círculo virou um pátio SemArvores, com o cascalho e a grama rala: ChaoDeLakewood.Patios.cs.)
         /// </summary>
         public const float RaioDoPatioDaBase = 36f;
 
-        Vector2[] _bases;
-
-        /// <summary>O ponto fica no pátio de uma base militar (sem árvores).</summary>
-        public bool NaBaseMilitar(float x, float z)
-        {
-            if (_bases == null)
-            {
-                var l = new List<Vector2>();
-                if (Mapa.lugares != null)
-                    foreach (var lugar in Mapa.lugares) if (lugar.tipo == TipoDeLugarDoMapa.BaseMilitar) l.Add(lugar.ponto);
-                _bases = l.ToArray();
-            }
-            foreach (var b in _bases)
-                if ((b.x - x) * (b.x - x) + (b.y - z) * (b.y - z) < RaioDoPatioDaBase * RaioDoPatioDaBase) return true;
-            return false;
-        }
+        /// <summary>O ponto fica no pátio de uma base militar (sem árvores; pelo índice dos pátios).</summary>
+        public bool NaBaseMilitar(float x, float z) => NasBasesDosPatios(x, z);
 
         /// <summary>A clareira (0 mata fechada, 1 clareira aberta) num ponto: as manchas de uns 50 m da cena de floresta.</summary>
         public float Clareira(float x, float z)
@@ -946,7 +963,7 @@ namespace ZombieCityCleaner.Mundo
                 if (Usina.SemArvores(x, z)) continue;                                                              // a usina e as linhas
                 if (Partida != null && Partida.DistanciaDoTerreiro(x, z) < 8f) continue;                         // a casa da partida
                 if (Bunker != null && Bunker.DistanciaDaPegada(x, z) < 10f) continue;                            // o bunker e o talude dele
-                if (NaBaseMilitar(x, z)) continue;                                                                 // o pátio das bases
+                if (NaBaseMilitar(x, z) || SemArvoresNosPatios(x, z)) continue;                                    // o pátio das bases e os dos lugares (11/12/2026)
                 if (Relevo.Inclinacao(x, z) > 1.1f) continue;                                                      // os paredões
                 int tamanho = cob switch
                 {
@@ -1002,6 +1019,8 @@ namespace ZombieCityCleaner.Mundo
             // a pegada do bunker (embaixo do morro e do pátio, os tufos furariam a obra)
             if (Bunker != null) fator *= Geo.Suave(1f, 3f, Bunker.DistanciaDaPegada(x, z));
             fator *= GramaDosLotes(x, z);
+            // (11/12/2026, a Parte C, lote 1) os pátios dos lugares: a grama rala no terreiro, no milharal e nas bases; nada na cava
+            fator *= GramaDosPatios(x, z);
             if (fator <= 0f) return 0f;
             Span<float> f = stackalloc float[MapaDeLakewood.Coberturas];
             var pd = MapaDeLakewood.Deformar(_sorte, x, z);

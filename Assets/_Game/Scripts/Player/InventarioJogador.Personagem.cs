@@ -14,6 +14,8 @@ namespace ZombieCityCleaner.Player
         public ItemNaMochila[] itens;
         public Item mochila;
         public byte pneu;
+        /// <summary>O peixe grande nas mãos (16/12/2026: InventarioJogador.PeixeNasMaos).</summary>
+        public ulong peixeNasMaos;
         public int dinheiro;
         public float vida, fome, sede;
         /// <summary>Os 3 atalhos: o índice do item em <see cref="itens"/> (-1, vazio).</summary>
@@ -42,6 +44,7 @@ namespace ZombieCityCleaner.Player
             for (int i = 0; i < n; i++) s.SerializeValue(ref itens[i]);
             s.SerializeValue(ref mochila);
             s.SerializeValue(ref pneu);
+            s.SerializeValue(ref peixeNasMaos);
             s.SerializeValue(ref dinheiro);
             s.SerializeValue(ref vida);
             s.SerializeValue(ref fome);
@@ -113,7 +116,7 @@ namespace ZombieCityCleaner.Player
             sbyte A(int k) => (sbyte)(p.atalhos != null && k < p.atalhos.Length ? Mathf.Clamp(p.atalhos[k], -1, 127) : -1);
             return new PacoteDoPersonagem
             {
-                itens = itens, mochila = (Item)p.mochila, pneu = (byte)Mathf.Clamp(p.pneu, 0, 255), dinheiro = p.dinheiro,
+                itens = itens, mochila = (Item)p.mochila, pneu = (byte)Mathf.Clamp(p.pneu, 0, 255), peixeNasMaos = unchecked((ulong)p.peixeNasMaos), dinheiro = p.dinheiro,
                 vida = p.vida, fome = p.fome, sede = p.sede, a0 = A(0), a1 = A(1), a2 = A(2), escolhido = (byte)Mathf.Clamp(p.escolhido, 0, 2),
                 roupas = roupas, comRoupas = comRoupas, corpo = p.corpo.Conferido(),
                 abaloDaMente = Mathf.Clamp(p.abaloDaMente, 0f, VidaJogador.MenteMaxima),
@@ -182,6 +185,7 @@ namespace ZombieCityCleaner.Player
             mochila = MochilaVestida.Value;
             pneu = PneuNasMaos.Value;
             if (!IsServer) return itens;
+            SoltarPeixeAosPes();   // (16/12/2026: o peixe grande das mãos fica no chão)
             foreach (var it in Mochila) itens.Add(it);
             Mochila.Clear();
             MochilaVestida.Value = Item.Nada;
@@ -301,6 +305,7 @@ namespace ZombieCityCleaner.Player
             Mochila.Clear();
             _proximoId = 1;
             PneuNasMaos.Value = SemPneu;
+            PeixeNasMaos.Value = 0UL;
             MochilaVestida.Value = Itens.EhMochila(p.mochila) ? p.mochila : Item.Nada;
             var espaco = TamanhoDaGrade;
             var postos = new List<ItemNaMochila>();
@@ -344,6 +349,7 @@ namespace ZombieCityCleaner.Player
                 Mochila.Add(it);
             }
             if (p.pneu != SemPneu) PneuNasMaos.Value = (byte)Mathf.Clamp(p.pneu, 0, 100);
+            else if (p.peixeNasMaos != 0UL) PeixeNasMaos.Value = p.peixeNasMaos;   // (16/12/2026)
             if (melhorPneu >= 0)
             {
                 if (PneuNasMaos.Value == SemPneu) PneuNasMaos.Value = (byte)melhorPneu;
@@ -404,6 +410,7 @@ namespace ZombieCityCleaner.Player
             }
             p.mochila = (int)MochilaVestida.Value;
             p.pneu = PneuNasMaos.Value;
+            p.peixeNasMaos = unchecked((long)PeixeNasMaos.Value);   // (16/12/2026)
             p.dinheiro = Dinheiro.Value;
             if (p.atalhos == null || p.atalhos.Length != Atalhos) p.atalhos = new int[Atalhos];
             for (int i = 0; i < Atalhos; i++)

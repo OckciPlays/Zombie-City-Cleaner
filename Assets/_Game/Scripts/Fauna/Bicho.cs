@@ -317,7 +317,7 @@ namespace ZombieCityCleaner.Fauna
             else
                 lista.Add(new Player.OpcaoDoE
                 {
-                    texto = quem != null && quem.MaosOcupadas && quem.NaMao == Loot.Item.Faca ? "Largue o pneu (G) para carnear" : _semFaca,
+                    texto = quem != null && quem.MaosOcupadas && quem.NaMao == Loot.Item.Faca ? $"Largue {quem.Inventario.OQueCarrega} (G) para carnear" : _semFaca,
                     pronto = true, dono = this, id = -1,
                 });
         }

@@ -34,6 +34,11 @@ namespace ZombieCityCleaner.Mundo
             /// </summary>
             public List<Vector2> Trilha;
             public Rect CaixaDaTrilha;
+            /// <summary>
+            /// (12/12/2026, a Parte C, lote 3: o F11a) O lote da cidade do clã, no degrau da cava: a altura é a do degrau
+            /// (ChaoDeLakewood.LotesNoCorte.cs), o talude é curto e a trilha só passa 1 m da frente (a rua de cascalho). Não é salvo.
+            /// </summary>
+            public bool NoCorte;
 
             /// <summary>A distância do ponto até o lote (0 dentro).</summary>
             public float Distancia(float x, float z)
@@ -65,7 +70,8 @@ namespace ZombieCityCleaner.Mundo
             public bool Ocupado => Lote.tipo != UsoDoLote.Vazio;
         }
 
-        /// <summary>Os lotes das cidades (os do mapa, na mesma ordem: o índice é o do <see cref="MapaDeLakewood.lotes"/>).</summary>
+        /// <summary>Os lotes das cidades (os do mapa, na mesma ordem: o índice é o do <see cref="MapaDeLakewood.lotes"/>; e no fim
+        /// os em código: o índice é o do <see cref="TodosOsLotes"/>; 11/12/2026, a Parte C, lote 1).</summary>
         public readonly List<LoteNoChao> Lotes = new List<LoteNoChao>();
 
         readonly Dictionary<long, List<int>> _lotes = new Dictionary<long, List<int>>();
@@ -106,14 +112,15 @@ namespace ZombieCityCleaner.Mundo
         {
             Lotes.Clear();
             _lotes.Clear();
-            if (Mapa.lotes == null) return;
+            JuntarOsLotes();   // (11/12/2026, a Parte C, lote 1: os do mapa e, no fim, os em código; ChaoDeLakewood.LugaresDaParteC.cs)
+            if (TodosOsLotes.Count == 0) return;
             // as cidades grandes (23/11/2026, a cidade de Lakewood): o patamar no máximo 20 cm acima da rua da frente (com
             // 60 cm, de longe, o triângulo do terreno entre o lote e a pista cobria a beira do asfalto)
             var grandes = new HashSet<string>();
             foreach (var c in Mapa.cidades) if (c.tipo == TipoDeCidade.Principal) grandes.Add(c.nome);
-            for (int i = 0; i < Mapa.lotes.Count; i++)
+            for (int i = 0; i < TodosOsLotes.Count; i++)
             {
-                var l = Mapa.lotes[i];
+                var l = TodosOsLotes[i];
                 var frente = l.MeioDaFrente;
                 float hr = EstradaPerto(frente.x, frente.y, 25f, out _, out float alt, out _, out _) ? alt : Relevo.Altura(frente.x, frente.y);
                 // o chão de verdade no lote (a média de 5 × 5 pontos)
@@ -126,6 +133,9 @@ namespace ZombieCityCleaner.Mundo
                 }
                 float media = soma / 25f, rua = hr - 0.08f;
                 float altura = rua + Mathf.Clamp(media - rua, -0.3f, l.cidade != null && grandes.Contains(l.cidade) ? 0.2f : 0.6f);
+                // (12/12/2026, a Parte C, lote 3: o F11a) a cidade do clã: o patamar é o degrau da cava (ChaoDeLakewood.LotesNoCorte.cs)
+                bool noCorte = AlturaNoCorte(l, out float hc);
+                if (noCorte) { altura = hc; hr = hc; }
                 // o talude: a maior diferença para o chão logo fora do lote
                 float maior = 0f;
                 for (int a = -1; a <= 1; a++)
@@ -142,7 +152,8 @@ namespace ZombieCityCleaner.Mundo
                     Indice = i,
                     Altura = altura,
                     AlturaDaRua = hr,
-                    Talude = Mathf.Clamp(maior * 2.5f + 2f, 3f, TaludeMaximo),
+                    Talude = noCorte ? TaludeNoCorte : Mathf.Clamp(maior * 2.5f + 2f, 3f, TaludeMaximo),
+                    NoCorte = noCorte,
                     Construcao = Rect.MinMaxRect(pm.x - pmeia.x, pm.y - pmeia.y, pm.x + pmeia.x, pm.y + pmeia.y),
                 };
                 Lotes.Add(lote);
@@ -151,9 +162,9 @@ namespace ZombieCityCleaner.Mundo
             }
             // o que vai em cada lote (Etapa 6, a parte 3): a construção de verdade e a pegada dela
             var cidades = new HashSet<string>();
-            foreach (var l in Mapa.lotes) if (l.cidade != null) cidades.Add(l.cidade);
+            foreach (var l in TodosOsLotes) if (l.cidade != null) cidades.Add(l.cidade);
             foreach (var c in cidades)
-                foreach (var kv in ObrasDeLakewood.Planejar(Mapa, c))
+                foreach (var kv in ObrasDeLakewood.Planejar(Mapa, TodosOsLotes, c))
                 {
                     var lote = Lotes[kv.Key];
                     lote.Plano = kv.Value;
@@ -218,8 +229,10 @@ namespace ZombieCityCleaner.Mundo
             float xf = Mathf.Clamp(e.x + lado, -l.largura * 0.5f + 1.5f, l.largura * 0.5f - 1.5f);
             // além da frente do lote, até o asfalto (no máximo 16 m)
             var naFrente = l.NoMapa(xf, frente);
-            float alem = 16f;
-            for (float d = 0f; d < 16f; d += 0.25f)
+            // (12/12/2026, a Parte C, lote 3: o F11a) na cidade do clã a rua de cascalho começa na frente do lote: a trilha vai
+            // só 1 m além dela (com 16, ela cruzava a rua e entrava 10 m no lote da frente), sem procurar a estrada
+            float alem = lote.NoCorte ? 1f : 16f;
+            for (float d = 0f; d < 16f && !lote.NoCorte; d += 0.25f)
             {
                 var q = naFrente + l.Frente * d;
                 if (EstradaPerto(q.x, q.y, Acostamento + 0.5f, out float dist, out _, out _, out float meia) && dist <= meia + Acostamento + 0.2f)

@@ -25,7 +25,7 @@ namespace ZombieCityCleaner.EditorTools
     /// Menu Zombie City Cleaner > Jogador > Montar o nado e a remada. A montagem dos personagens (MontagemDasArmas) também
     /// põe o nado no controlador do corpo que ela refaz.
     /// </summary>
-    public static class MontagemDaAgua
+    public static partial class MontagemDaAgua
     {
         const string ArteJogador = "Assets/_Game/Art/Characters/Jogador";
         public const string FbxNadar = ArteJogador + "/Jogador_FP_Nadar.fbx";
@@ -158,6 +158,8 @@ namespace ZombieCityCleaner.EditorTools
                 if (nova) AssetDatabase.CreateAsset(copia, caminho);
                 else EditorUtility.SetDirty(copia);
             }
+            // as pernas do Nadar e do Boiar: a pernada de crawl e o pedalar no lugar do sapo do Blender (MontagemDaAgua.PernasDoNado.cs)
+            PernasDoNado();
             AssetDatabase.SaveAssets();
         }
 

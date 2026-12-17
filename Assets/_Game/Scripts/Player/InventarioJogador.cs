@@ -130,7 +130,7 @@ namespace ZombieCityCleaner.Player
         /// arma do atalho continua no <see cref="NaMao"/> (é ela que volta quando o pneu sai), mas está guardada: a sinuca,
         /// o carnear, o assar e o painel de armas conferem por aqui.
         /// </summary>
-        public Item NaMaoParaUsar => CarregandoPneu ? Item.Nada : NaMao;
+        public Item NaMaoParaUsar => MaosCheias ? Item.Nada : NaMao;
         /// <summary>O Id do item da mão (0, a mão vazia).</summary>
         public ushort IdNaMao => NaMao == Item.Nada ? (ushort)0 : Atalho(Escolhido.Value);
 
@@ -166,11 +166,13 @@ namespace ZombieCityCleaner.Player
             Escolhido.OnValueChanged += AoMudarEscolhido;
             MochilaVestida.OnValueChanged += AoMudarEquipamento;
             PneuNasMaos.OnValueChanged += AoMudarPneu;
+            PeixeNasMaos.OnValueChanged += AoMudarPeixe;   // (16/12/2026: o peixe grande nas mãos)
             if (IsServer)
             {
                 Mochila.Clear();
                 MochilaVestida.Value = Item.Nada;
                 PneuNasMaos.Value = SemPneu;
+                PeixeNasMaos.Value = 0UL;
                 Dinheiro.Value = 0;
                 // o que ele leva chega quando o dono cria o personagem (InventarioJogador.Personagem.cs): as coisas do
                 // personagem salvo, ou o começo de um novo (a pistola e a lanterna)
@@ -187,10 +189,12 @@ namespace ZombieCityCleaner.Player
             Escolhido.OnValueChanged -= AoMudarEscolhido;
             MochilaVestida.OnValueChanged -= AoMudarEquipamento;
             PneuNasMaos.OnValueChanged -= AoMudarPneu;
+            PeixeNasMaos.OnValueChanged -= AoMudarPeixe;
             SumirRoupas();
             SumirProtecao();
             if (_pneuNoCorpo != null) Destroy(_pneuNoCorpo);
             if (_pneuNoOlho != null) Destroy(_pneuNoOlho);
+            SumirPeixeDasMaos();
         }
 
         void AoMudarEquipamento(Item antes, Item depois) => Mudou?.Invoke();
@@ -494,6 +498,8 @@ namespace ZombieCityCleaner.Player
         {
             if (!IsServer || item == Item.Nada) return false;
             if (Itens.EhEquipamento(item)) return Vestir(item);
+            // (16/12/2026, a pedido do Pedro) o peixe de 40 kg ou mais vai sempre para as duas mãos, como o pneu
+            if (PeixeNaMochila.Pesado(item, cores)) return PegarPeixeNasMaos(item, cores);
             if (qtd < 0) qtd = Itens.QuantidadePadrao(item);
             if (Itens.EmPilha(item)) return ReceberEmPilha(item, Itens.Quantos(item, qtd), cores) == 0;
             if (!Itens.NoJogo(item)) return false;
@@ -1108,6 +1114,7 @@ namespace ZombieCityCleaner.Player
         public void DerrubarPneu(Vector3 de)
         {
             SoltarOMachadoPreso();   // (05/12/2026, Docs/30: o mesmo golpe forte faz largar o cabo do machado preso)
+            DerrubarPeixe();   // (16/12/2026: e cair o peixe grande das mãos)
             if (!IsServer || !IsSpawned || PneuNasMaos.Value == SemPneu) return;
             // (a revisão) nadando, ele continua nas mãos: rolando na água, ia para o fundo
             if (Nadando) return;
@@ -1611,7 +1618,11 @@ namespace ZombieCityCleaner.Player
                 }
             }
             if (IsSpawned && IsOwner && _pedirComeco) EnviarPersonagem();   // o personagem (InventarioJogador.Personagem.cs)
-            if (IsSpawned) PneuQueSeVe();
+            if (IsSpawned)
+            {
+                PneuQueSeVe();
+                PeixeQueSeVe();   // (16/12/2026)
+            }
             if (IsSpawned && IsOwner) AtualizarDesmontar();   // (a barra do desmontar, 09/11/2026: InventarioJogador.Sucata.cs)
             if (!IsSpawned || !IsOwner || MenuOnline.Bot || !MenuOnline.Controla) return;
             if (_arma.Usando || _arma.Montando || Tratando) return;   // comendo, bebendo, montando ou tratando: nem troca nem larga
@@ -1646,12 +1657,17 @@ namespace ZombieCityCleaner.Player
             }
             // (05/12/2026, a decisão do Pedro, Docs/29) com o pneu nas mãos, as teclas 1, 2 e 3 largam o pneu aos pés e sacam a
             // arma do atalho (a mesma que já estava escolhida também: ela volta quando o pneu sai)
-            if (escolher >= 0 && escolher < Atalhos && CarregandoPneu && !(_rede.Passageiro != null && _rede.Passageiro.NoCarro)) LargarPneu();
+            if (escolher >= 0 && escolher < Atalhos && MaosCheias && !(_rede.Passageiro != null && _rede.Passageiro.NoCarro))
+            {
+                if (CarregandoPneu) LargarPneu();
+                else LargarPeixe();   // (16/12/2026: o peixe grande)
+            }
             if (escolher >= 0 && escolher != Escolhido.Value) Escolhido.Value = (byte)escolher;
             // dentro do carro, não larga nada; com o pneu nas mãos, G larga o pneu
             if (teclado != null && teclado.gKey.wasPressedThisFrame && !(_rede.Passageiro != null && _rede.Passageiro.NoCarro))
             {
                 if (CarregandoPneu) LargarPneu();
+                else if (CarregandoPeixe) LargarPeixe();   // (16/12/2026)
                 else Largar(IdNaMao);
             }
             // com o pneu furado nas mãos, R remenda (com um kit de reparo; a arma está guardada)
@@ -1766,15 +1782,20 @@ namespace ZombieCityCleaner.Player
         }
 
         /// <summary>O ícone do item da mochila (as roupas com as cores delas).</summary>
-        public Texture2D IconeDe(ItemNaMochila it) => Itens.EhRoupa(it.item) ? ZombieCityCleaner.Roupas.IconesDasRoupas.Icone(it.item, it.cores) : IconeDe(it.item);
+        public Texture2D IconeDe(ItemNaMochila it) => Itens.EhRoupa(it.item) ? ZombieCityCleaner.Roupas.IconesDasRoupas.Icone(it.item, it.cores)
+            : JeitoDoPeixe.EhDaVara(it.item) && PeixesDosModelos.IconeDo(it.item, it.cores) is Texture2D peixe ? peixe   // (16/12/2026: o místico e o mutante, pelas cores)
+            : IconeDe(it.item);
 
         /// <summary>A foto do item da mochila (das roupas, um ícone grande, com as cores delas).</summary>
-        public Texture2D FotoDe(ItemNaMochila it) => Itens.EhRoupa(it.item) ? ZombieCityCleaner.Roupas.IconesDasRoupas.Icone(it.item, it.cores, true) : FotoDe(it.item);
+        public Texture2D FotoDe(ItemNaMochila it) => Itens.EhRoupa(it.item) ? ZombieCityCleaner.Roupas.IconesDasRoupas.Icone(it.item, it.cores, true)
+            : JeitoDoPeixe.EhDaVara(it.item) && PeixesDosModelos.FotoDo(it.item, it.cores) is Texture2D peixe ? peixe   // (16/12/2026: o místico e o mutante, pelas cores)
+            : FotoDe(it.item);
 
         /// <summary>O ícone colorido do item (null, nada).</summary>
         public Texture2D IconeDe(Item item)
         {
             if (Itens.EhRoupa(item)) return ZombieCityCleaner.Roupas.IconesDasRoupas.Icone(item, 0);
+            if (PeixesDosModelos.IconeDo(item) is Texture2D peixe) return peixe;   // (16/12/2026: os peixes de verdade)
             int s = Itens.IndiceDaSinuca(item);
             if (s >= 0) return iconesDaSinuca != null && s < iconesDaSinuca.Length ? iconesDaSinuca[s] : null;
             int l = Itens.IndiceDoLoot(item);
@@ -1792,6 +1813,7 @@ namespace ZombieCityCleaner.Player
 
         public Texture2D FotoDe(Item item)
         {
+            if (PeixesDosModelos.FotoDo(item) is Texture2D peixe) return peixe;   // (16/12/2026: os peixes de verdade)
             int s = Itens.IndiceDaSinuca(item);
             if (s >= 0) return fotosDaSinuca != null && s < fotosDaSinuca.Length ? fotosDaSinuca[s] : null;
             int l = Itens.IndiceDoLoot(item);

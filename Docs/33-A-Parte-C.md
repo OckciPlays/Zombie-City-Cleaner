@@ -531,3 +531,50 @@ números de verdade antes de começar.
   invasão no papel com 20 sorteios num quadro só.
 - **A comparação A/B:** a North Shore tem a medida de hoje no mesmo ponto; a refeita tem de chegar com o maior quadro menor.
 - **O número final na build v18**, porque o Editor é mais lento.
+
+## 6. O andamento
+
+**11/12/2026, o lote 1 (as etapas 1 a 5) pronto e testado no Play, sem commit.** A base comum (os contratos, o save, a rede 44, a
+aba Lugares do F1 e a régua), o perigo e o saque dos lugares, a Sullivan com o kit da fazenda, o chão dos pátios (a cava de prova
+ficou a 60 m da Quarry Road, não a 40, porque a 40 a estrada passava por dentro dela) e as 8 fazendas. Os testes T1 a T5 passaram
+sem erro do jogo nas rodadas finais; a rede com cliente não foi testada. O `MapaDeLakewood.asset` ganhou os 16 lotes das fazendas
+pelo menu do C3 (a cópia de antes em `Trabalho-Claude\parte_c\lote1\backup_asset\`) e a cena `Lakewood.unity` ganhou o milharal.
+O resumo para o Pedro, com as fotos, a régua de antes e depois e as perguntas, está em
+`Trabalho-Claude\parte_c\lote1\RESUMO_PARA_O_PEDRO.md`. O que pesa: o milharal soma +600 a +940 mil triângulos (o teto era +35 mil,
+o FPS não cai) e há picos isolados de 100 a 380 ms de carro perto das fazendas.
+
+**Os lotes 2 (etapas 6 a 9) e 3 (etapas 10 a 14):** os projetos estão prontos e criticados em `Trabalho-Claude\parte_c\lote2\` e
+`lote3\`. Os 9 módulos do lote 2 estão escritos em rascunho e compilam juntos numa cópia (`lote2\aplicar_tudo.py`), sem tocar em
+Assets. Do lote 3, o kit do Fort Crowley e da cidade está em rascunho; os conferidores acharam medidas a acertar no projeto (os
+lotes de 17 × 15 m não cabem as casas, o alambrado com 11 m de queda). O lote 3 ficou dividido em duas ondas (o forte e a cidade;
+depois a arena, a usina e a feira).
+
+**12/12/2026, o lote 2 (as etapas 6 a 9) pronto e testado no Play, sem commit.** A briga entre NPCs (as facções, o cérebro lento),
+as invasões do refúgio (na vista a pé ou de perua, ou no papel com o relatório no caderno; os olheiros), a cidadela aliada da North
+Shore (a portaria em degraus, a praça, as lojinhas, os pedidos, a especialidade), a serraria como a base aliada grande (antes e depois
+do ataque) e a pedreira do clã por fora (o muro de T-walls, as 4 torres, o portão, os 8 guardas com o alto-falante, a fumaça preta e o
+feixe de noite). A `VersaoDaRede` foi para 45. Os testes TA e TB acharam e consertaram 7 defeitos (a invasão que nunca nascia, o erro
+no `Combater`, as caras que mudavam entre partidas, a invasão que não aparecia num refúgio no morro, entre outros). A régua ficou igual
+à base (a mediana de 13,4 ms). O resumo para o Pedro: `Trabalho-Claude\parte_c\lote2\RESUMO_PARA_O_PEDRO.md`. A rede com cliente não
+foi testada. Em 12/12 o Pedro avisou que o Gustavo saiu do projeto: as bases militares (o Fort Crowley do lote 3) são nossas.
+
+**13 a 15/12/2026, o lote 3 (as etapas 10 a 13) em Assets, compilado fora da Unity, sem teste no Play e sem commit.** A onda 1 (o
+Fort Crowley, a cidade do clã na pedreira e os moradores; a `VersaoDaRede` foi para 46) entrou em 12/12 e foi revisada (um tranco de
+meio segundo nos setores do forte, consertado); o teste TC dela ficou pela metade, com a rodada 2 pronta. A onda 2 entrou em 15/12, na
+ordem K3b, F13, F12, F11c e R3: a casa de força da hidrelétrica com o galão no gerador, a arena da pedreira (o chefe acorrentado, a
+plateia, o gladiador, o mirante com a luneta), a feira da cidade conquistada e a régua dos pontos novos. A revisão consertou os
+feirantes, que não voltavam ao começo numa partida nova. No mesmo dia saiu o conserto da água que flutuava perto da represa (bug de
+antes da Parte C): o vale do Lakewood River baixava a beira do lago no colo oeste, na junção da West Shore Highway com a Dam West Road,
+e deixava a água até 3,6 m no ar; o `RelevoDeLakewood` agora guarda o piso da beira dos lagos (a junção sobe de 141 m para 150,5 m). O
+relevo de longe (uns 6 m abaixo do de perto) ainda deixa as beiras no ar à distância, o que pede uma etapa à parte. O que testar no
+Play, em ordem e com o tempo de cada: `Trabalho-Claude\parte_c\lote3\PARA_O_PLAY.md`. Falta a etapa 14 (a regressão e a build).
+
+**16/12/2026, o lote 3 testado no Play e a build v19, sem commit.** Os testes TC (o forte), TD1 (a cidade), TE (a usina, a arena, a
+feira) e o da água acharam 20 defeitos do jogo; 18 foram consertados e testados de novo (27 arquivos `.cs`), entre eles a vala depois
+das escadas da cidade, os moradores presos na escada do sobrado, o chefe do heliponto que só nascia depois de 18 mortes, a perua que
+capotava no Editor a partir do segundo Play, o teto do clã passando de 14 e o galão aceito de longe (agora até 5 m do gerador). A
+regressão (TF: a Parte B, a campanha, a fuga, os saves V, Vc, L1, L2 e da onda 1, a régua duas vezes com a mediana de 13,4 ms) não
+achou defeito. A `VersaoDaRede` foi para 47 e saiu a build `Builds/v19.zip` (554 MB), aberta sem erro no Player.log. Ficaram para o
+Pedro decidir: o rombo do alambrado de noite, os 208 mil triângulos da pedreira, o gladiador que mata o chefe acorrentado, o relevo
+de longe da água e a porta da usina, que andou 10 m. O resumo com as fotos e as 22 perguntas:
+`Trabalho-Claude\parte_c\lote3\RESUMO_PARA_O_PEDRO.md`. A rede com cliente não foi testada.

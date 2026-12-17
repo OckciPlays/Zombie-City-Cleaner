@@ -185,10 +185,10 @@ namespace ZombieCityCleaner.Sobreviventes
                     var pos = NoChao(p.Mundo(posto.pos));
                     var go = Instantiate(prefab, pos, Quaternion.Euler(0f, p.GiroNoMundo(posto.giro), 0f));
                     var sob = go.GetComponent<Sobrevivente>();
-                    sob.Identidade.Value = new IdentidadeDoSobrevivente
+                    sob.Preparar(new IdentidadeDoSobrevivente   // (11/12/2026, a Parte C, lote 1: antes do Spawn, sem o aviso da NetworkVariable)
                     {
                         semente = sementeDaRoupa, arma = arma, roupa = 1, grupo = (ushort)(GrupoBase + b), papel = PapelDoSobrevivente.Militar, indice = (byte)indice,
-                    };
+                    });
                     sob.grupo = g;
                     sob.baseMilitar = b;
                     sob.nome = "Militar";

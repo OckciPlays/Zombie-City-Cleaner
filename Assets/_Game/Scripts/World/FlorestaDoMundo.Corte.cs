@@ -140,7 +140,8 @@ namespace ZombieCityCleaner.World
             longe.y = 0f;
             if (longe.sqrMagnitude < 0.01f) longe = Vector3.forward;
             go.AddComponent<ArvoreCaindo>().Comecar(longe.normalized);
-            Efeitos.Som(Efeitos.SocoParede, a.pos + Vector3.up, 1f, true, 45f);
+            var queda = SomDaMadeira.Queda;   // (17/12/2026: o gravado no lugar do soco na parede)
+            Efeitos.Som(queda != null ? queda : Efeitos.SocoParede, a.pos + Vector3.up, 1f, true, 45f);
         }
 
         // ------------------------------------------------------------------ os entalhes (07/11/2026)
@@ -371,7 +372,8 @@ namespace ZombieCityCleaner.World
             {
                 _bateu = true;
                 var topo = _pe + Vector3.Cross(_eixo, Vector3.up) * -6f;
-                Efeitos.Som(Efeitos.SocoParede, topo, 1f, true, 50f);
+                var batida = SomDaMadeira.Batida;   // (17/12/2026: o gravado no lugar do soco na parede)
+                Efeitos.Som(batida != null ? batida : Efeitos.SocoParede, topo, 1f, true, 50f);
                 Efeitos.Impacto(topo, Vector3.up);
             }
             if (_tempo > 4.5f)

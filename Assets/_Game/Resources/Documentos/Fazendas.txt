@@ -1,0 +1,41 @@
+# Os bilhetes das fazendas (11/12/2026, a Parte C do Docs/33, lote 1: o C5; o projeto, 13.2; o mesmo formato do
+# LojaDeArmas.txt). Estes são só os MODELOS: o papel de cada fazenda é um Documento novo, montado na hora (o id
+# "fazenda_N"), com as trocas no título, no tipo e no texto:
+#   {fazenda}   o nome da fazenda do bilhete ("Fazenda Harlan")
+#   {familia}   a família para onde o bilhete manda (no modelo_ultimo, a família da própria fazenda)
+#   {estrada}   a estrada da casa da fazenda para onde ele manda ("West Shore Highway"; sem nome, "estrada do condado")
+#   {placa}     o nome da fazenda em inglês, como na caixa de correio ("SULLIVAN", "MERCER DAIRY", "BRANDT HAY")
+# A cadeia: na Sullivan, o bilhete na mesa da cozinha manda para a fortificada mais perto; em cada fortificada (na porta
+# da frente, por fora), menos a última, o bilhete manda para a próxima; a última (a mais perto de Fort Crowley) manda para
+# Fort Crowley. Os bilhetes são à mão; o tipo e a assinatura em inglês, como as placas (o jogo se passa nos Estados Unidos).
+
+=== modelo_sullivan
+titulo: Bilhete da {fazenda}
+cabecalho:
+tipo: {placa}
+carimbo:
+letra: mao
+---
+Os Sullivan foram embora no terceiro dia. Se você está lendo isto, vá pela {estrada} até os {familia}. Eles tinham gerador e espingarda.
+
+=== modelo_meio
+titulo: Bilhete da {fazenda}
+cabecalho:
+tipo: {placa}
+carimbo:
+letra: mao
+---
+Ficamos onze dias. A comida acabou antes da munição. Vamos para os {familia}, na {estrada}.
+
+— M.
+
+=== modelo_ultimo
+titulo: Bilhete da {fazenda}
+cabecalho:
+tipo: {placa}
+carimbo:
+letra: mao
+---
+Fomos para Fort Crowley, lá tem exército.
+
+— The {familia} family

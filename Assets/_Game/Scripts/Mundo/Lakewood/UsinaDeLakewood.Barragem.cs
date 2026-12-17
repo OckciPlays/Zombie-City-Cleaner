@@ -166,7 +166,8 @@ namespace ZombieCityCleaner.Mundo
             if (yb < FimDoMontanteReto)
                 d.Quad(L(u0, FimDoMontanteReto, -w), L(u1, FimDoMontanteReto, -w), L(u1, yb, vH), L(u0, yb, vH), montanteInclinado, "Concreto");
             d.Quad(L(u0, c, w), L(u1, c, w), L(u1, TopoDoTalude, w), L(u0, TopoDoTalude, w), Vector3.back, "ConcretoClaro");
-            d.Quad(L(u0, TopoDoTalude, w), L(u1, TopoDoTalude, w), L(u1, yb, vT), L(u0, yb, vT), jusante, "ConcretoClaro");
+            // (12/12/2026, o F13) no u da casa de força, a face de jusante para na parede de montante da casa (o salão é oco)
+            FaceForaDaCasa(d, new[] { L(u0, TopoDoTalude, w), L(u1, TopoDoTalude, w), L(u1, yb, vT), L(u0, yb, vT) }, jusante, "ConcretoClaro");
             // as tampas das pontas (o vertedouro e a rocha)
             void Tampa(float u, Vector3 fora)
             {
@@ -179,17 +180,16 @@ namespace ZombieCityCleaner.Mundo
             // a colisão: os três sólidos convexos da seção (o topo da crista, o meio e o pé)
             d.ColideSolido(new[] { L(u0, c, -w), L(u0, c, w), L(u0, TopoDoTalude, w), L(u0, TopoDoTalude, -w) },
                            new[] { L(u1, c, -w), L(u1, c, w), L(u1, TopoDoTalude, w), L(u1, TopoDoTalude, -w) });
-            d.ColideSolido(new[] { L(u0, TopoDoTalude, -w), L(u0, TopoDoTalude, w), L(u0, y128, v128), L(u0, y128, -w) },
-                           new[] { L(u1, TopoDoTalude, -w), L(u1, TopoDoTalude, w), L(u1, y128, v128), L(u1, y128, -w) });
+            // (F13) o meio e o pé: no u da casa de força, cortados no plano da parede de montante dela (as seções em x = 0)
+            SolidoForaDaCasa(d, u0, u1, new[] { L(0f, TopoDoTalude, -w), L(0f, TopoDoTalude, w), L(0f, y128, v128), L(0f, y128, -w) });
             if (yb < FimDoMontanteReto)
-                d.ColideSolido(new[] { L(u0, FimDoMontanteReto, -w), L(u0, FimDoMontanteReto, v128), L(u0, yb, vT), L(u0, yb, vH) },
-                               new[] { L(u1, FimDoMontanteReto, -w), L(u1, FimDoMontanteReto, v128), L(u1, yb, vT), L(u1, yb, vH) });
+                SolidoForaDaCasa(d, u0, u1, new[] { L(0f, FimDoMontanteReto, -w), L(0f, FimDoMontanteReto, v128), L(0f, yb, vT), L(0f, yb, vH) });
             // a junta entre os blocos (uma faixa escura nas duas faces)
             if (junta)
             {
                 const float j = 0.14f;
                 d.Quad(L(u0 - j, c - 0.05f, w + 0.02f), L(u0 + j, c - 0.05f, w + 0.02f), L(u0 + j, TopoDoTalude, w + 0.02f), L(u0 - j, TopoDoTalude, w + 0.02f), Vector3.back, "Bunker");
-                d.Quad(L(u0 - j, TopoDoTalude, w), L(u0 + j, TopoDoTalude, w), L(u0 + j, yb, vT), L(u0 - j, yb, vT), jusante, "Bunker", false);
+                FaceForaDaCasa(d, new[] { L(u0 - j, TopoDoTalude, w), L(u0 + j, TopoDoTalude, w), L(u0 + j, yb, vT), L(u0 - j, yb, vT) }, jusante, "Bunker");
                 d.Quad(L(u0 - j, c - 0.05f, -w - 0.02f), L(u0 + j, c - 0.05f, -w - 0.02f), L(u0 + j, y128, -w - 0.02f), L(u0 - j, y128, -w - 0.02f), Vector3.forward, "Bunker");
             }
             // as bicas da crista e o escorrido escuro embaixo delas (fora do nome)
@@ -202,17 +202,102 @@ namespace ZombieCityCleaner.Mundo
                 float y1 = Mathf.Max(yb + 2f, TopoDoTalude - 8f - (float)sorte.NextDouble() * 30f);
                 var de = L(u, TopoDoTalude - 0.6f, VDeJusante(TopoDoTalude - 0.6f)) + jusante * 0.03f;
                 var ate = L(u, y1, VDeJusante(y1)) + jusante * 0.03f;
-                d.Quad(de + Vector3.left * larg * 0.5f, de + Vector3.right * larg * 0.5f, ate + Vector3.right * larg * 0.3f, ate + Vector3.left * larg * 0.3f,
-                       jusante, sorte.NextDouble() < 0.6 ? "Mofo" : "Bunker");
+                FaceForaDaCasa(d, new[] { de + Vector3.left * larg * 0.5f, de + Vector3.right * larg * 0.5f, ate + Vector3.right * larg * 0.3f, ate + Vector3.left * larg * 0.3f },
+                               jusante, sorte.NextDouble() < 0.6 ? "Mofo" : "Bunker");
             }
             // a umidade no pé (a infiltração): uma faixa escura acima do chão, nos blocos do fundo do vale
             if (yb < AlturaDoPe - 1f && sorte.NextDouble() < 0.6)
             {
                 float y0 = AlturaDoPe - 0.4f, y1 = y0 + 1.5f + (float)sorte.NextDouble() * 2.5f;
                 float a0 = u0 + 1f + (float)sorte.NextDouble() * 4f, a1 = u1 - 1f - (float)sorte.NextDouble() * 4f;
-                d.Quad(L(a0, y1, VDeJusante(y1)) + jusante * 0.03f, L(a1, y1, VDeJusante(y1)) + jusante * 0.03f,
-                       L(a1, y0, VDeJusante(y0)) + jusante * 0.03f, L(a0, y0, VDeJusante(y0)) + jusante * 0.03f, jusante, "Musgo");
+                FaceForaDaCasa(d, new[] { L(a0, y1, VDeJusante(y1)) + jusante * 0.03f, L(a1, y1, VDeJusante(y1)) + jusante * 0.03f,
+                                          L(a1, y0, VDeJusante(y0)) + jusante * 0.03f, L(a0, y0, VDeJusante(y0)) + jusante * 0.03f }, jusante, "Musgo");
             }
+        }
+
+        // ------------------------------------------------------------------ a casa de força oca (12/12/2026, a Parte C, lote 3: o F13)
+
+        // Uma face convexa (na moldura) sem o que fica dentro da casa de força: fora do u da casa, a mesma face (o mesmo objeto, as
+        // mesmas faces de antes); no u dela, só o que tem v <= CasaDeForca.yMin (a parede de montante da casa)
+        void FaceForaDaCasa(Desenho d, Vector3[] p, Vector3 fora, Cor cor)
+        {
+            foreach (var parte in PartesForaDaCasa(p)) d.Face(parte, fora, cor);
+        }
+
+        // A colisão de um sólido de u0 a u1 com a seção dada (no plano y, z; o x de cada ponto é ignorado) sem o que fica dentro da
+        // casa de força: a oeste e a leste dela, inteiro; no u dela, a seção cortada em v <= CasaDeForca.yMin. Fora do u da casa, o
+        // mesmo sólido de antes (o ColideSolido com as mesmas duas seções)
+        void SolidoForaDaCasa(Desenho d, float u0, float u1, Vector3[] secao)
+        {
+            float a = CasaDeForca.xMin, b = CasaDeForca.xMax;
+            if (u1 <= a || u0 >= b)
+            {
+                d.ColideSolido(SecaoNoU(secao, u0), SecaoNoU(secao, u1));
+                return;
+            }
+            if (u0 < a) d.ColideSolido(SecaoNoU(secao, u0), SecaoNoU(secao, a));
+            if (u1 > b) d.ColideSolido(SecaoNoU(secao, b), SecaoNoU(secao, u1));
+            var dentro = CortarNoPlano(new List<Vector3>(secao), Vector3.forward, -CasaDeForca.yMin);
+            if (dentro.Count >= 3 && AreaDoPoligono(dentro) > 1e-4f)
+                d.ColideSolido(SecaoNoU(dentro, Mathf.Max(u0, a)), SecaoNoU(dentro, Mathf.Min(u1, b)));
+        }
+
+        static Vector3[] SecaoNoU(IList<Vector3> secao, float u)
+        {
+            var r = new Vector3[secao.Count];
+            for (int i = 0; i < r.Length; i++) r[i] = new Vector3(u, secao[i].y, secao[i].z);
+            return r;
+        }
+
+        /// <summary>
+        /// As partes de um polígono convexo da moldura (x = u, z = -v) fora da casa de força: o que fica a oeste e a leste dela,
+        /// inteiro; no u dela, só o que tem v &lt;= <see cref="CasaDeForca"/>.yMin. Fora do u da casa, uma parte só, com os mesmos
+        /// pontos na mesma ordem. Puro (o teste do F13 chama pela reflexão).
+        /// </summary>
+        static List<List<Vector3>> PartesForaDaCasa(IList<Vector3> p)
+        {
+            var saida = new List<List<Vector3>>(3);
+            float a = CasaDeForca.xMin, b = CasaDeForca.xMax, min = float.MaxValue, max = float.MinValue;
+            foreach (var q in p)
+            {
+                min = Mathf.Min(min, q.x);
+                max = Mathf.Max(max, q.x);
+            }
+            var lista = new List<Vector3>(p);
+            if (max <= a || min >= b)
+            {
+                saida.Add(lista);
+                return saida;
+            }
+            void Juntar(List<Vector3> parte)
+            {
+                if (parte.Count >= 3 && AreaDoPoligono(parte) > 1e-4f) saida.Add(parte);
+            }
+            Juntar(CortarNoPlano(lista, Vector3.left, -a));    // x <= a
+            Juntar(CortarNoPlano(lista, Vector3.right, b));    // x >= b
+            Juntar(CortarNoPlano(CortarNoPlano(CortarNoPlano(lista, Vector3.right, a), Vector3.left, -b), Vector3.forward, -CasaDeForca.yMin));   // no u da casa, v <= yMin
+            return saida;
+        }
+
+        // o polígono convexo do lado de dentro do plano (Dot(n, p) >= c), no corte de Sutherland-Hodgman
+        static List<Vector3> CortarNoPlano(List<Vector3> p, Vector3 n, float c)
+        {
+            var r = new List<Vector3>(p.Count + 2);
+            for (int i = 0; i < p.Count; i++)
+            {
+                Vector3 a = p[i], b = p[(i + 1) % p.Count];
+                float da = Vector3.Dot(n, a) - c, db = Vector3.Dot(n, b) - c;
+                if (da >= 0f) r.Add(a);
+                if ((da >= 0f) != (db >= 0f)) r.Add(a + (b - a) * (da / (da - db)));
+            }
+            return r;
+        }
+
+        static float AreaDoPoligono(List<Vector3> p)
+        {
+            var n = Vector3.zero;
+            for (int i = 1; i + 1 < p.Count; i++) n += Vector3.Cross(p[i] - p[0], p[i + 1] - p[0]);
+            return n.magnitude * 0.5f;
         }
 
         // a estrada da crista de u0 a u1: as linhas, as calçadas, o parapeito de montante, o guarda-corpo de jusante e os postes

@@ -255,11 +255,11 @@ namespace ZombieCityCleaner.World
                 var arma = SobreviventesDoMundo.ArmaDoCivil(real);
                 var go = Instantiate(sdm.prefab, p, Quaternion.Euler(0f, giro, 0f));
                 var sob = go.GetComponent<Sobrevivente>();
-                sob.Identidade.Value = new IdentidadeDoSobrevivente
+                sob.Preparar(new IdentidadeDoSobrevivente   // (11/12/2026, a Parte C, lote 1: antes do Spawn, sem o aviso da NetworkVariable)
                 {
                     semente = rnd.Next(), arma = arma, roupa = (byte)(rnd.Next(2) == 0 ? 0 : 3), grupo = GrupoDosRebeldes,
                     papel = i == 0 ? PapelDoSobrevivente.Lider : PapelDoSobrevivente.Busca, indice = (byte)i,
-                };
+                });
                 sob.grupo = g;
                 SobreviventesDoMundo.Encher(sob, arma);
                 go.GetComponent<NetworkObject>().Spawn(true);

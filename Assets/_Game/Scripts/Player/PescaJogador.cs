@@ -111,6 +111,11 @@ namespace ZombieCityCleaner.Player
         int _botaoNoQuadro = -1;
         float _proximaRede;
         static AudioClip _plop;
+        // (17/12/2026) o próximo respingo do peixe na briga (os gravados "briga_")
+        float _proximoRespingo;
+        // (17/12/2026, os do Pedro) o som da vara na briga (em laço) e se esta briga usa a carretilha gravada
+        AudioSource _somDaVara;
+        bool _carretilhaGravada;
 
         void Awake()
         {
@@ -343,7 +348,7 @@ namespace ZombieCityCleaner.Player
             _altura = 0.8f + distancia * 0.12f;
             _fase = Fase.Voando;
             _tempo = 0f;
-            Efeitos.Som(Efeitos.SocoVento, olho.position, 0.35f + 0.35f * _carga, false);
+            SomDaPesca("lancar_", olho.position, 0.35f + 0.35f * _carga, false, 60f, Efeitos.SocoVento != null && Efeitos.SocoVento.Length > 0 ? Efeitos.SocoVento[0] : null);   // (17/12/2026: a vara cortando o ar)
             Rede(true);
         }
 
@@ -368,7 +373,7 @@ namespace ZombieCityCleaner.Player
             _tempo = 0f;
             AguaDoLance = AguaDaPesca.Onde(_pontoDaBoia);
             _jeito = Sortear(AguaDoLance, AguaDaPesca.HoraAgora(), AguaDaPesca.TempoAgora(), _isca, Habilidades.Tem(_rede, Habilidade.MestrePescador),
-                             AguaDaPesca.TornadoHoje, Habilidades.Pontos(_rede, Habilidade.PeixeGrande), out _soBelisca);
+                             AguaDaPesca.TornadoHoje, Habilidades.Pontos(_rede, Habilidade.PeixeGrande), NivelDaVara, out _soBelisca);
             _peixe = _jeito != null ? _jeito.item : Item.Nada;
             _quantasBeliscadas = _jeito == null ? 0 : Mathf.Clamp(Random.Range(_jeito.beliscadasMin, _jeito.beliscadasMax + 1), 0, MaxBeliscadas);
             _espera = Mathf.Max(SortearEspera() * vezes, 3.5f + 1.8f * _quantasBeliscadas);
@@ -419,13 +424,24 @@ namespace ZombieCityCleaner.Player
             // a briga no círculo, pelo jeito do peixe; a câmera e o corpo param até ela acabar
             // (27/11/2026, os 22 peixes) pelo tamanho dele e pela isca: a isca acima da raridade dele facilita
             _peso01 = Mathf.Pow(Random.value, 1.6f);
-            _briga = new BrigaDoPeixe(_jeito ?? JeitoDoPeixe.De(_peixe), _peso01, JeitoDoPeixe.NivelDa(_isca));
+            _briga = new BrigaDoPeixe(_jeito ?? JeitoDoPeixe.De(_peixe), _peso01, JeitoDoPeixe.NivelDa(_isca), nivelDaVara: NivelDaVara);
             _cor = PeixeNaMochila.SortearCor();
             _briga.CorRara = _cor;   // (o círculo já mostra o albino ou o escuro)
             _ondeFisgou = _pontoDaBoia;
             _pertoNaAgua = PertoNaAgua();
             if (_movimento != null) _movimento.NaBriga = true;
-            Plop(_pontoDaBoia, 0.8f);
+            // (17/12/2026) o fisgar: o místico salta e ronca; o de 40 kg ou mais pula; os outros, o respingo
+            if (_rede != null) SomDaPesca("fisgar_", _rede.Olho.position, 0.6f, false, 20f);   // (a fisgada, a do Pedro)
+            _carretilhaGravada = Random.value < 0.5f;
+            var fichaDoSom = _jeito ?? JeitoDoPeixe.De(_peixe);
+            float kgDoSom = Mathf.Lerp(fichaDoSom.pesoMin, fichaDoSom.pesoMax, _peso01);
+            if (fichaDoSom.especie != 0)
+            {
+                SomDaPesca("misticosalto_", _pontoDaBoia, 1f, true, 45f, _plop);
+                SomDaPesca("misticoronco_", _pontoDaBoia, 0.8f, true, 40f);
+            }
+            else if (kgDoSom * 100f >= PeixeNaMochila.DagPesado) SomDaPesca("pulo_", _pontoDaBoia, 0.9f, true, 40f, _plop);
+            else Plop(_pontoDaBoia, 0.8f);
             AguaNaSuperficie.Respingo(_pontoDaBoia, 10, 0.6f);
             Rede(true);
         }
@@ -437,6 +453,7 @@ namespace ZombieCityCleaner.Player
             _inventario.PegouOPeixe(Item.Nada, !fina, false, 0f, IscasDaPesca.ItemDa(_isca));
             if (_briga != null) CirculoDaPesca.Acabou(_briga);
             AguaNaSuperficie.Onda(_boiaAgora, 0.6f);
+            if (_rede != null) SomDaPesca("linha_", _rede.Olho.position, 0.6f, false, 20f);   // (17/12/2026: a linha arrebenta)
             Recolher();
         }
 
@@ -446,8 +463,10 @@ namespace ZombieCityCleaner.Player
             var ficha = _jeito ?? JeitoDoPeixe.De(_peixe);
             // (28/11/2026, a etapa 3) a colher volta na linha: só se perde quando o peixe escapa
             bool gasta = !fina && IscasDaPesca.GastaAoPegar(_isca);
-            _inventario.PegouOPeixe(_peixe, gasta, ficha.mutante, Mathf.Lerp(ficha.pesoMin, ficha.pesoMax, _peso01), IscasDaPesca.ItemDa(_isca), _cor);
+            _inventario.PegouOPeixe(_peixe, gasta, ficha.mutante, Mathf.Lerp(ficha.pesoMin, ficha.pesoMax, _peso01), IscasDaPesca.ItemDa(_isca), _cor, ficha.especie);
             if (_briga != null) CirculoDaPesca.Acabou(_briga);   // (o peixe salta do círculo)
+            SomDaPesca("debate_", transform.position + Vector3.up * 1f, 0.6f, true, 15f);   // (17/12/2026: o peixe se debatendo fora d'água)
+            SomDaPesca("saindo_", _boiaAgora, 0.6f, true, 20f);   // (a água escorrendo do peixe, a do Pedro)
             AguaNaSuperficie.Respingo(_boiaAgora, 14, 0.8f);
             Plop(_boiaAgora, 0.9f);
             Recolher();
@@ -468,7 +487,7 @@ namespace ZombieCityCleaner.Player
         /// </list>
         /// </summary>
         public static JeitoDoPeixe Sortear(AguaDoPeixe lugar, HoraDoPeixe hora, TempoDoPeixe tempo, Isca isca, bool mestre, bool tornadoHoje,
-                                           int peixeGrande, out bool soBelisca)
+                                           int peixeGrande, int nivelDaVara, out bool soBelisca)
         {
             soBelisca = false;
             _candidatos.Clear();
@@ -477,6 +496,9 @@ namespace ZombieCityCleaner.Player
             foreach (var j in JeitoDoPeixe.Todos)
             {
                 if (!AguaDaPesca.Combina(j, lugar, hora, tempo, mestre, tornadoHoje)) continue;
+                if (!Varas.PescaA(nivelDaVara, j.raridade)) continue;   // (16/12/2026: a vara da raridade dele ou acima)
+                // (16/12/2026) o místico que alguém já pescou hoje não morde mais (só 1 de cada por dia no mapa)
+                if (JeitoDoPeixe.UmPorDia(j) && World.CicloDoDia.MisticoPegoHoje(JeitoDoPeixe.Indice(j.item, j.mutante, j.especie))) continue;
                 int k = j.iscas != null ? System.Array.IndexOf(j.iscas, isca) : -1;
                 if (k < 0) continue;
                 float w = AguaDaPesca.PesoDa(j.raridade) * (k == 0 ? 3f : 1f);
@@ -503,7 +525,11 @@ namespace ZombieCityCleaner.Player
 
         // ------------------------------------------------------------------ a isca da vara (28/11/2026, a etapa 3)
 
-        bool TemAIsca(Isca i) => _inventario != null && _inventario.Quantos(IscasDaPesca.ItemDa(i)) > 0;
+        // (16/12/2026) e a vara leva a isca (a do nível dela ou abaixo: VarasDePesca.cs)
+        bool TemAIsca(Isca i) => _inventario != null && _inventario.Quantos(IscasDaPesca.ItemDa(i)) > 0 && Varas.LevaAIsca(NivelDaVara, i);
+
+        /// <summary>O nível da vara na mão (1 o graveto a 5 a mística; 0, nenhuma).</summary>
+        int NivelDaVara => _arma != null ? Varas.Nivel(_arma.NaMao) : 0;
 
         // a primeira isca que houver na mochila, na ordem do R; false sem nenhuma
         bool PrimeiraIsca()
@@ -571,6 +597,7 @@ namespace ZombieCityCleaner.Player
         {
             _fase = Fase.Parado;
             _briga = null;
+            if (_somDaVara != null) _somDaVara.Stop();   // (17/12/2026)
             if (_movimento != null) _movimento.NaBriga = false;
             _linha.Esconder();
             Rede(true);
@@ -583,7 +610,7 @@ namespace ZombieCityCleaner.Player
             if (_fase == Fase.Parado) return;
             // trocou de item, saiu de perto ou caiu: a linha volta
             // (e o pneu nas mãos: a vara está guardada; a segunda revisão de 05/12/2026, Docs/29)
-            if (_arma == null || _arma.NaMao != Item.VaraDePesca || _arma.MaosOcupadas || !_arma.isActiveAndEnabled
+            if (_arma == null || !Varas.EhVara(_arma.NaMao) || _arma.MaosOcupadas || !_arma.isActiveAndEnabled
                 || (_rede.Vida != null && _rede.Vida.Caido.Value)
                 || (_fase != Fase.Carregando && new Vector2(transform.position.x - _pontoDaBoia.x, transform.position.z - _pontoDaBoia.z).magnitude > AlcanceDoLance + 8f))
             {
@@ -732,11 +759,26 @@ namespace ZombieCityCleaner.Player
         bool Briga_(float dt)
         {
             if (Time.time >= _trancoAte) _briga.Passo(_movimento != null ? _movimento.OlharDaBriga : Vector2.zero, dt);
-            if (_briga.NoPeixe && Time.time >= _proximaCatraca)
+            SomDaVaraNaBriga();   // (17/12/2026)
+            // (17/12/2026) a vara de graveto não tem molinete; metade das brigas, a carretilha gravada (a do Pedro) no lugar dos grãos
+            bool semMolinete = _arma != null && _arma.NaMao == Item.VaraDeGraveto;
+            if (_briga.NoPeixe && !semMolinete && _carretilhaGravada && Time.time >= _proximaCatraca
+                && SonsGravados.Um("Pesca", "carretilha_") is AudioClip carretilha)
+            {
+                _proximaCatraca = Time.time + carretilha.length * 0.9f;
+                Efeitos.Som(carretilha, _rede.Olho.position, 0.3f, false);
+            }
+            if (_briga.NoPeixe && !semMolinete && Time.time >= _proximaCatraca)
             {
                 _proximaCatraca = Time.time + 0.075f;
                 // (20/11/2026) o molinete recolhendo: grãos da fita rebobinando (o sfxjar)
                 Efeitos.Som(SonsGravados.Um("Pesca", "molinete_"), _rede.Olho.position, 0.3f, false);
+            }
+            // (17/12/2026) o peixe se debatendo na água, de tempos em tempos; o maior, mais forte
+            if (Time.time >= _proximoRespingo)
+            {
+                _proximoRespingo = Time.time + Random.Range(0.9f, 2.2f);
+                SomDaPesca("briga_", _boiaAgora, 0.3f + 0.5f * _peso01, true, 25f);
             }
             float perto = Mathf.Clamp01((_briga.Captura - BrigaDoPeixe.Comeco) / (1f - BrigaDoPeixe.Comeco));
             Vector3 centro = Vector3.Lerp(_ondeFisgou, _pertoNaAgua, perto);
@@ -815,7 +857,45 @@ namespace ZombieCityCleaner.Player
         void Plop(Vector3 onde, float volume)
         {
             if (_plop == null) _plop = GerarPlop();
-            Efeitos.Som(_plop, onde, volume, true, 20f);
+            // (17/12/2026) os gravados: o forte (a mordida), o peixe na água; os outros, a isca caindo
+            SomDaPesca(volume >= 0.8f ? "briga_" : "isca_", onde, volume, true, 20f, _plop);
+        }
+
+        /// <summary>
+        /// Um som da pesca gravado (17/12/2026, os do Pixabay aprovados pelo Pedro, em Resources/Pesca: lancar_, isca_, briga_,
+        /// pulo_, misticosalto_, misticoronco_, linha_, debate_, baque_, baquepesado_, tampa_abrir_, tampa_fechar_), sorteado
+        /// entre os do prefixo; sem nenhum, o de antes (ou nada).
+        /// </summary>
+        /// <summary>
+        /// (17/12/2026, os sons do Pedro) a vara rangendo na briga, em laço até ela acabar: a de graveto, a lendária e a mística têm
+        /// o seu; as outras, o "puxando_".
+        /// </summary>
+        void SomDaVaraNaBriga()
+        {
+            if (_somDaVara == null)
+            {
+                _somDaVara = gameObject.AddComponent<AudioSource>();
+                _somDaVara.loop = true;
+                _somDaVara.playOnAwake = false;
+                _somDaVara.spatialBlend = 0f;
+            }
+            if (_somDaVara.isPlaying) return;
+            var vara = _arma != null ? _arma.NaMao : Item.Nada;
+            string prefixo = vara == Item.VaraDeGraveto ? "varamadeira_" : vara == Item.VaraLendaria ? "varalendaria_"
+                           : vara == Item.VaraMistica ? "varamistica_" : "puxando_";
+            var c = SonsGravados.Um("Pesca", prefixo) ?? SonsGravados.Um("Pesca", "puxando_");
+            if (c == null) return;
+            _somDaVara.clip = c;
+            _somDaVara.time = Random.Range(0f, c.length * 0.5f);
+            MixerDeSom.NoCanal(_somDaVara, CanalDoSom.Objetos, 0.35f);
+            _somDaVara.Play();
+        }
+
+        public static void SomDaPesca(string prefixo, Vector3 onde, float volume, bool espacial = true, float alcance = 25f, AudioClip senao = null)
+        {
+            var c = SonsGravados.Varios("Pesca", prefixo);
+            if (c != null) Efeitos.Som(c, onde, volume, espacial, alcance);
+            else if (senao != null) Efeitos.Som(senao, onde, volume, espacial, alcance);
         }
 
         /// <summary>Um "plop" na água: um estalo grave que cai de tom, com chiado (também para quem olha).</summary>
@@ -869,7 +949,7 @@ namespace ZombieCityCleaner.Player
         /// </summary>
         void DesenharAIsca()
         {
-            if (_arma == null || _arma.NaMao != Item.VaraDePesca || _arma.MaosOcupadas || _inventario == null) return;   // (com o pneu, a vara está guardada)
+            if (_arma == null || !Varas.EhVara(_arma.NaMao) || _arma.MaosOcupadas || _inventario == null) return;   // (com o pneu, a vara está guardada)
             if (_tela == null) _tela = GetComponent<TelaDoInventario>();
             if (_tela != null && _tela.Aberta) return;
             var tex = _inventario.IconeDe(IscasDaPesca.ItemDa(_isca));

@@ -53,6 +53,8 @@ namespace ZombieCityCleaner.Salvar
         public Player.ProgressoDoPersonagem progresso;
         public int mochila;
         public int pneu = InventarioJogador.SemPneu;
+        /// <summary>O peixe grande nas mãos (16/12/2026: InventarioJogador.PeixeNasMaos; 0, nenhum).</summary>
+        public long peixeNasMaos;
         public List<ItemSalvo> itens = new List<ItemSalvo>();
         /// <summary>Os 3 atalhos: o índice do item em <see cref="itens"/> (-1, vazio).</summary>
         public int[] atalhos = { -1, -1, -1 };

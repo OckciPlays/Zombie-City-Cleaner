@@ -94,11 +94,16 @@ namespace ZombieCityCleaner.Sobreviventes
             Instancia = this;
             // as bases militares (03/11/2026): no mesmo objeto, posto aqui (sem mexer na cena do Mundo, que é dos dois)
             if (GetComponent<BasesMilitaresDoMundo>() == null) gameObject.AddComponent<BasesMilitaresDoMundo>();
+            // os gerentes da Parte C, lote 2 (11/12/2026): as invasões do refúgio e a pedreira; só o anfitrião age (os corpos são
+            // do D6b, do D9a e do D9b, nos partials deles)
+            if (GetComponent<InvasoesDoMundo>() == null) gameObject.AddComponent<InvasoesDoMundo>();
+            if (GetComponent<PedreiraDoMundo>() == null) gameObject.AddComponent<PedreiraDoMundo>();
             // as emboscadas nas cidades grandes (18/11/2026), também daqui
             if (GetComponent<EmboscadasDoMundo>() == null) gameObject.AddComponent<EmboscadasDoMundo>();
             // os moradores do bunker (06/11/2026, a parte 6 do Plano_NPCs_Bunker.md), também daqui
             if (GetComponent<Moradores.MoradoresDoBunker>() == null) gameObject.AddComponent<Moradores.MoradoresDoBunker>();
             CriarAsListasDaParteB();   // (10/12/2026, a Parte B do Docs/32: SobreviventesDoMundo.ParteB.cs)
+            CriarAsListasDaParteC();   // (11/12/2026, a Parte C, lote 1: SobreviventesDoMundo.ParteC.cs)
             // as falas já prontas (16/11/2026: a tabela delas era montada na primeira fala, 9 ms no meio da partida)
             System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(FalasDosSobreviventes).TypeHandle);
         }
@@ -117,6 +122,7 @@ namespace ZombieCityCleaner.Sobreviventes
             _aNascer.Clear();
             _proximoNascimento = 0f;
             if (IsServer) ZerarAsListasDaParteB();
+            ComecarAPartidaC();   // (11/12/2026, a Parte C, lote 1: nas duas máquinas; o gancho AoComecarAPartida)
         }
 
         public override void OnNetworkDespawn()
@@ -163,6 +169,7 @@ namespace ZombieCityCleaner.Sobreviventes
 
         void Update()
         {
+            AplicarAParteCSePreciso();   // (11/12/2026, a Parte C, lote 1: as duas metades do save e o log da troca)
             if (!Pronto) return;
             if (_aNascer.Count > 0) NascerUm();
             float agora = Time.time;
@@ -328,7 +335,7 @@ namespace ZombieCityCleaner.Sobreviventes
                 var olhar = new Vector3(a.olharPara.x - p.x, 0f, a.olharPara.z - p.z);
                 var go = Instantiate(prefab, p, Quaternion.LookRotation(olhar.sqrMagnitude < 1e-6f ? Vector3.forward : olhar));
                 var sob = go.GetComponent<Sobrevivente>();
-                sob.Identidade.Value = a.id;
+                sob.Preparar(a.id);   // (11/12/2026, a Parte C, lote 1: a identidade antes do Spawn, sem o aviso da NetworkVariable)
                 sob.grupo = a.grupo;
                 Encher(sob, a.arma, false, a.branca);
                 go.GetComponent<NetworkObject>().Spawn(true);

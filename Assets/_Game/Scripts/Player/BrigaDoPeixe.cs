@@ -90,9 +90,9 @@ namespace ZombieCityCleaner.Player
         /// A briga com o peixe da ficha: 'peso01' é o tamanho dele (0 o menor da espécie, 1 o maior), 'nivelDaIsca' o nível da
         /// isca que ele mordeu (0, sem conta) e 'correnteza' a deriva da água (raios por segundo; zero no lago).
         /// </summary>
-        public BrigaDoPeixe(JeitoDoPeixe jeito, float peso01 = 0.5f, int nivelDaIsca = 0, Vector2 correnteza = default)
+        public BrigaDoPeixe(JeitoDoPeixe jeito, float peso01 = 0.5f, int nivelDaIsca = 0, Vector2 correnteza = default, int nivelDaVara = 0)
         {
-            _j = jeito.Ajustado(peso01, nivelDaIsca);
+            _j = jeito.Ajustado(peso01, nivelDaIsca, nivelDaVara);
             _correnteza = correnteza;
             // o peixe começa num canto, e a boia no meio
             float a = Random.Range(0f, Mathf.PI * 2f);

@@ -166,7 +166,7 @@ namespace ZombieCityCleaner.Player
         static Transform Criar(string nome, Transform pai, int camada, out MeshRenderer r)
         {
             r = null;
-            var malha = ItensDaCaca.MalhaDoItem(Item.Salmao);
+            var malha = PeixesDosModelos.MalhaDo(Item.Salmao) ?? ItensDaCaca.MalhaDoItem(Item.Salmao);   // (16/12/2026: o modelo de verdade)
             var itens = ItensNoMundo.Instancia;
             if (malha == null || itens == null) return null;
             var go = new GameObject(nome);

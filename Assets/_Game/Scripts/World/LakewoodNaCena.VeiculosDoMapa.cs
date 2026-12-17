@@ -135,15 +135,41 @@ namespace ZombieCityCleaner.World
                     chave = NaObra(motel, new Vector3(p.X0 + EspeciaisDeLakewood.LarguraDaRecepcaoDoMotel + 0.3f, 0.15f + 1.5f, p.Z0 - 0.6f)), tampo = true,
                 });
             }
-            // a perua no celeiro do sítio e a chave na bancada
-            var sitio = LoteDoEspecial("sitio");
-            if (sitio != null)
+            // a perua no celeiro e a chave na bancada. (11/12/2026, a Parte C, lote 1: o C5; o projeto, 13.3) No celeiro da Farm 2,
+            // achado pelo registro dos lugares (não pelo nome do lote; a Farm 2 nunca é queimada nem fortificada); sem ela, no
+            // celeiro do sítio da West Shore Highway, como antes. Num save velho com o bit 1 << 0, a perua já é do save (o laço
+            // do Acompanhar pula o bit), e o sítio continua como o 9º lugar.
+            LugarDaParteC daPerua = null;
+            foreach (var lp in Chao.Lugares)
+                if (lp.Nome == "Farm 2" && lp.Ativo) { daPerua = lp; break; }
+            ChaoDeLakewood.LoteNoChao celeiroDaPerua = null;
+            if (daPerua != null && daPerua.Lotes != null)
+                foreach (int iLote in daPerua.Lotes)
+                    if (iLote >= 0 && iLote < Chao.Lotes.Count && Chao.Lotes[iLote].Lote != null && Chao.Lotes[iLote].Lote.nome == "celeiro"
+                        && Chao.Lotes[iLote].Plano != null)
+                        celeiroDaPerua = Chao.Lotes[iLote];
+            if (celeiroDaPerua != null)
+            {
+                var (peruaNoCeleiro, giroDaPerua) = KitDaFazenda.PeruaNoCeleiro(daPerua.Desenho);
                 lista.Add(new LugarDoVeiculo
                 {
-                    qual = 0, bit = 1 << 0, onde = "o celeiro do sítio da West Shore Highway",
-                    pos = NaObra(sitio, EspeciaisDeLakewood.PeruaNoSitio), giro = GiroNaObra(sitio, 180f),
-                    chave = NaObra(sitio, EspeciaisDeLakewood.ChaveNoSitio), tampo = true,
+                    qual = 0, bit = 1 << 0, onde = $"o celeiro da {daPerua.NomeNaTela}",
+                    pos = NaObra(celeiroDaPerua, peruaNoCeleiro), giro = GiroNaObra(celeiroDaPerua, giroDaPerua),
+                    chave = NaObra(celeiroDaPerua, KitDaFazenda.ChaveNoCeleiro(daPerua.Desenho)),
+                    tampo = daPerua.Desenho != DesenhoDaFazenda.SitioDeFeno,   // (no galpão aberto, a chave fica no chão)
                 });
+            }
+            else
+            {
+                var sitio = LoteDoEspecial("sitio");
+                if (sitio != null)
+                    lista.Add(new LugarDoVeiculo
+                    {
+                        qual = 0, bit = 1 << 0, onde = "o celeiro do sítio da West Shore Highway",
+                        pos = NaObra(sitio, EspeciaisDeLakewood.PeruaNoSitio), giro = GiroNaObra(sitio, 180f),
+                        chave = NaObra(sitio, EspeciaisDeLakewood.ChaveNoSitio), tampo = true,
+                    });
+            }
             // o cupê na garagem aberta da casa, e a chave no chão dela, entre o carro e a parede da casa
             int iCupe = LoteDoCupe;
             if (iCupe >= 0)

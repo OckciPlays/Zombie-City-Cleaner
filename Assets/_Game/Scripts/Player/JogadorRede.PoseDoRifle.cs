@@ -160,7 +160,7 @@ namespace ZombieCityCleaner.Player
         // o rifle na mão do corpo, à vista, com o corpo de pé (como na pegada, mas também na recarga)
         bool RifleParaORepouso()
         {
-            if (Inventario == null || bocasCorpo == null || _naMaoEscondida || Inventario.CarregandoPneu) return false;
+            if (Inventario == null || bocasCorpo == null || _naMaoEscondida || Inventario.MaosCheias) return false;
             if (Passageiro != null && Passageiro.NoCarro) return false;
             if (SentadoNoChao.Value || Morto || (Vida != null && Vida.Caido.Value)) return false;
             var tipo = Itens.Arma(Inventario.NaMao);

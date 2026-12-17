@@ -171,9 +171,9 @@ namespace ZombieCityCleaner.Loot
                 inv.AvisarDono("Acenda a fogueira antes de assar");
                 return;
             }
-            if (inv.CarregandoPneu)
+            if (inv.MaosCheias)
             {
-                inv.AvisarDono("Largue o pneu (G) para assar");
+                inv.AvisarDono($"Largue {inv.OQueCarrega} (G) para assar");
                 return;
             }
             Item comida = inv.NaMao;
@@ -416,7 +416,7 @@ namespace ZombieCityCleaner.Loot
             opcao = default;
             var inv = quem.Inventario;
             // (05/12/2026, a segunda revisão do Docs/29) com o pneu nas mãos, a comida está guardada
-            if (inv == null || inv.CarregandoPneu || !Assavel(inv.NaMao)) return false;
+            if (inv == null || inv.MaosCheias || !Assavel(inv.NaMao)) return false;
             string texto;
             bool pronto = true;
             int lugar = -1;

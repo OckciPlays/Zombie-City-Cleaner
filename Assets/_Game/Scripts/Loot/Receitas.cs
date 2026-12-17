@@ -215,6 +215,12 @@ namespace ZombieCityCleaner.Loot
             R(Item.Enfermaria, 1, true, Item.Nada, P(Item.Madeira, 3), P(Item.Pano, 4), P(Item.Atadura, 2), P(Item.Corda, 1)),
             R(Item.TorreDeVigia, 1, true, Item.Nada, P(Item.Toras, 4), P(Item.Madeira, 6), P(Item.Corda, 2), P(Item.Pregos, 10)),
             R(Item.Gerador, 1, true, Item.Nada, P(Item.PecasDeMetal, 4), P(Item.Fios, 3), P(Item.Sucata, 5), P(Item.FitaAdesiva, 1)),
+            // as varas de pesca (16/12/2026, Player/VarasDePesca.cs; no fim, para os índices das outras não mudarem): o graveto
+            // à mão; a rara e a lendária na mesa, cada uma a partir da de baixo (a lendária com a carne de chefe, a pedido do Pedro);
+            // a mística não tem receita: só se ganha numa missão dos NPCs pescadores
+            R(Item.VaraDeGraveto, 1, false, Item.Nada, P(Item.Gravetos, 3), P(Item.Fios)),
+            R(Item.VaraRara, 1, true, Item.Nada, P(Item.VaraDePesca), P(Item.PecasDeMetal, 4), P(Item.Fios, 3)),
+            R(Item.VaraLendaria, 1, true, Item.Nada, P(Item.VaraRara), P(Item.PecasDeMetal, 6), P(Item.Fios, 4), P(Item.CarneDeChefe)),
         };
 
         /// <summary>
@@ -230,6 +236,7 @@ namespace ZombieCityCleaner.Loot
         {
             Item.MesaDeFerramentas, Item.Bandagem, Item.BandagemAntisseptica, Item.Tala, Item.Corda, Item.Fogueira, Item.Tocha,
             Item.Espeto, Item.Isca, Item.Cama, Item.KitDeReparo, Item.Gazua, Item.Molotov, Item.CercaFogo, Item.TabuasBarricada,
+            Item.VaraDeGraveto,   // (16/12/2026)
         };
 
         // (25/11/2026, a pedido: "panela e lanterna não são mais craftáveis") continuam no saque

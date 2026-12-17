@@ -986,7 +986,7 @@ namespace ZombieCityCleaner.Player
                 if (r.Contains(mouse) && !_arrastando)
                 {
                     _sobMouse = it.id;
-                    _dicaTexto = Maiuscula(Itens.Nome(it.item)) + (Itens.ComUsos(it.item) ? $" ({TextoDosUsos(Itens.UsosQueSobram(it.desgaste))})"
+                    _dicaTexto = Maiuscula(NomeNaMochila(it)) + (Itens.ComUsos(it.item) ? $" ({TextoDosUsos(Itens.UsosQueSobram(it.desgaste))})"
                         : Itens.EmPilha(it.item) ? $" ({Itens.Quantos(it.item, it.qtd)} de {Itens.Pilha(it.item)})" : Itens.ComEstado(it.item) ? $" ({it.qtd}%)"
                         : Itens.EhRoupa(it.item) && it.desgaste > 0 ? $" (molhada: {it.desgaste}%)" : "");
                 }

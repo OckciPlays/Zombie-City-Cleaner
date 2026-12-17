@@ -163,6 +163,8 @@ namespace ZombieCityCleaner.Player
         void DormirRpc(RpcParams parametros = default)
         {
             if (parametros.Receive.SenderClientId != OwnerClientId) return;
+            // (11/12/2026, a Parte C, lote 2) a invasão do refúgio a ≤ 250 m não deixa deitar
+            if (Sobreviventes.InvasoesDoMundo.EmAndamento(transform.position, Sobreviventes.RegrasDoLote2.PertoDoRefugio)) { if (_inventario != null) _inventario.AvisarDono("Não dá para dormir com o refúgio sendo invadido."); return; }
             Dormir(false, 0f);
         }
 
@@ -172,7 +174,7 @@ namespace ZombieCityCleaner.Player
             if (!IsServer || !IsSpawned || Caido.Value || !CorpoAnda) return;
             // (05/12/2026, a revisão do Docs/29) o pneu nas mãos: a cama não deixa dormir com ele (o dono nem pede); no sono
             // forçado (o apagão do cansaço, o terceiro calmante), ele cai rolando, como no desmaio
-            if (_inventario != null && _inventario.CarregandoPneu)
+            if (_inventario != null && _inventario.MaosCheias)
             {
                 if (!forcado) return;
                 _inventario.DerrubarPneu(transform.position - transform.forward);

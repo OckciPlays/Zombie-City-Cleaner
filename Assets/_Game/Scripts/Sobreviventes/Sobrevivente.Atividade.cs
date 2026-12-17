@@ -57,7 +57,7 @@ namespace ZombieCityCleaner.Sobreviventes
         {
             if (corpo == null || corpo.animador == null || _controladorDaArma == null || NoBanco || DaEstrada) return;
             var papel = Identidade.Value.papel;
-            if (papel != PapelDoSobrevivente.Acampado && papel != PapelDoSobrevivente.Recrutado) return;
+            if (papel != PapelDoSobrevivente.Acampado && papel != PapelDoSobrevivente.Recrutado && !NaCidadela && !MoradorDaCidadeDoCla) return;   // (11/12/2026, a Parte C, lote 2: e a cidadela; 12/12/2026, lote 3: o F11b, e as casas do clã)
             var an = corpo.animador;
             var a = Atividade;
             bool parado = a != AtividadeDoNpc.Nada && !_caido && !_morto.Value;

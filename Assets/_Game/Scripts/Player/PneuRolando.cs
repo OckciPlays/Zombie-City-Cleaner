@@ -36,6 +36,10 @@ namespace ZombieCityCleaner.Player
         const int Mascara = InventarioJogador.MascaraDoCenario;
 
         static bool _camadaPronta;
+        // (16/12/2026, o conserto do Play, D3 do TC2) o Editor entra no Play sem recarregar o domínio: o estático ficava true do Play
+        // anterior, mas a matriz de colisão volta à do projeto (a cabeça batia no carro em que o jogador está sentado e o capotava)
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void EsquecerACamadaDoPneu() => _camadaPronta = false;
 
         static ushort _ultimo;
         static readonly Dictionary<ushort, PneuRolando> _rolando = new Dictionary<ushort, PneuRolando>();

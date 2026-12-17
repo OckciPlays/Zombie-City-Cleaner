@@ -129,7 +129,8 @@ namespace ZombieCityCleaner.UI
                     _area = OrigemDeLakewood.NoMundo(new Rect(0f, 0f, mapa.largura, mapa.comprimento));
                     _largura = w;
                     _altura = h;
-                    _pintando = Task.Run(() => ComMipmaps(PintorDeLakewood.Pintar(mapa, relevo, w), w, h));
+                    var lotes = lakewood.ChaoNoMapa.TodosOsLotes;   // (11/12/2026, a Parte C, lote 1: também os lotes em código)
+                    _pintando = Task.Run(() => ComMipmaps(PintorDeLakewood.Pintar(mapa, relevo, w, null, lotes), w, h));
                     _rotulos = RotulosDoLakewood(mapa, relevo);
                 }
                 // os maiores primeiro: na hora de escrever, o que encostaria num já escrito fica de fora

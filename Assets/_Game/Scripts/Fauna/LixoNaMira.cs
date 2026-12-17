@@ -62,7 +62,24 @@ namespace ZombieCityCleaner.Fauna
         public override float Segurar(ArmaJogador quem) =>
             Valido && Dentro() == 0 && !FaunaDoMundo.Revirado(indice) ? SegundosDeRevirar : 0f;
 
-        public override string Segurando(ArmaJogador quem) => "Revirando o lixo";
+        public override string Segurando(ArmaJogador quem)
+        {
+            SomDeRevirar();
+            return "Revirando o lixo";
+        }
+
+        // (17/12/2026, a pedido do Pedro: os sons do lixo do guaxinim "não só no guaxinim, mas quando reviramos o lixo também")
+        // uma vez por revirada: a tampa da caçamba abrindo, e o remexer (as sacolas, o plástico)
+        float _somAte;
+
+        void SomDeRevirar()
+        {
+            if (Time.time < _somAte) return;
+            _somAte = Time.time + SegundosDeRevirar + 0.5f;
+            var p = transform.position;
+            if (tipo == TipoDeLixo.Cacamba) SomDosBichos.Tocar(SomDoBicho.Cacamba, p);
+            SomDosBichos.Tocar(tipo == TipoDeLixo.Sacolas ? SomDoBicho.Sacola : SomDoBicho.Remexer, p);
+        }
 
         public override void Segurado(ArmaJogador quem)
         {

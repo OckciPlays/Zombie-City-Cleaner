@@ -36,14 +36,15 @@ namespace ZombieCityCleaner.Player
             var mundo = ItensNoMundo.Instancia;
             // a vara nova (07/11/2026: os braços dela na primeira pessoa, ArmaJogador.VaraNosBracos; no corpo, a VaraNoCorpo):
             // a lata e o lugar dela ficam vazios
-            bool varaNova = item == Item.VaraDePesca && (p.bracos != null ? ArmaJogador.TemBracosDaVara : VaraNovaNoCorpo(modelo));
-            p.Mostrar(!varaNova && Itens.NaMaoComMalhaPropria(item) && mundo != null ? mundo.MalhaDoLoot(item) : null, varaNova);
+            bool varaNova = Varas.EhVara(item) && (p.bracos != null ? ArmaJogador.TemBracosDaVara : VaraNovaNoCorpo(modelo));
+            p.Mostrar(!varaNova && Itens.NaMaoComMalhaPropria(item) && mundo != null ? mundo.MalhaDoLoot(item) : null, varaNova,
+                      PeixesDosModelos.MaterialDo(item));   // (16/12/2026: o peixe com a textura dele)
             // a vara de pesca antiga (06/11/2026): no lugar da lata, mas apontando para onde ele olha (a lata fica em pé na mão)
             if (p.lugar != null)
             {
                 var vara = p.lugar.GetComponent<VaraNaMao>();
-                if (item == Item.VaraDePesca && !varaNova && vara == null) vara = p.lugar.AddComponent<VaraNaMao>();
-                if (vara != null) vara.Ligar(item == Item.VaraDePesca && !varaNova);
+                if (Varas.EhVara(item) && !varaNova && vara == null) vara = p.lugar.AddComponent<VaraNaMao>();
+                if (vara != null) vara.Ligar(Varas.EhVara(item) && !varaNova);
             }
         }
 
@@ -54,13 +55,22 @@ namespace ZombieCityCleaner.Player
         }
 
         /// <summary>A malha do item no lugar da lata (null: a lata de volta; com 'nada', nem a lata nem o item).</summary>
-        public void Mostrar(Mesh malha, bool nada = false)
+        Material _materialDoLugar;
+
+        public void Mostrar(Mesh malha, bool nada = false, Material material = null)
         {
             bool proprio = malha != null || nada;
             if (lugar != null)
             {
                 var filtro = lugar.GetComponent<MeshFilter>();
                 if (filtro != null) filtro.sharedMesh = malha;
+                // (16/12/2026) o material próprio (o peixe com a textura dele); sem ele, o de sempre (a paleta)
+                var pintura = lugar.GetComponent<MeshRenderer>();
+                if (pintura != null)
+                {
+                    if (_materialDoLugar == null) _materialDoLugar = pintura.sharedMaterial;
+                    pintura.sharedMaterial = material != null ? material : _materialDoLugar;
+                }
                 lugar.SetActive(malha != null);
             }
             if (lata != null) lata.sharedMesh = proprio ? null : malhaDaLata;

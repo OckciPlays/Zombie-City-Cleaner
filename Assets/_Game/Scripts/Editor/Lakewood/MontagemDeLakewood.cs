@@ -284,6 +284,8 @@ namespace ZombieCityCleaner.EditorTools
             // as árvores até 480 m sem a neblina (o Plano_Lakewood; a copa de longe sobe de 430 a 650 m): a cena guardava os
             // 320 m de antes, e entre 320 e 430 m os morros ficavam pelados
             mapa.plantasSemNeblina = 480f;
+            // (11/12/2026, a Parte C, lote 1: o C3) o milho do milharal, como o menu "Docs 33: o milho na cena"
+            LugaresDaParteCNoEditor.PorOMilho(mapa);
             EditorUtility.SetDirty(mapa);
         }
 

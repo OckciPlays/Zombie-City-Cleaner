@@ -13,7 +13,7 @@ namespace ZombieCityCleaner.Mundo
     /// Estados Unidos). Os tipos: "igreja", "escola", "bombeiros", "guarda florestal", "motel" e "cabana" (as 26 do Cabin
     /// Loop). Sem espelhar (as letras sairiam ao contrário), menos as cabanas.
     /// </summary>
-    public static class EspeciaisDeLakewood
+    public static partial class EspeciaisDeLakewood
     {
         /// <summary>O desenho de um especial: a planta, as medidas (o pé-direito da igreja e dos bombeiros é mais alto), o
         /// recuo da frente do lote até a frente da construção e o que fica na frente dela (a torre da igreja).</summary>
@@ -35,6 +35,7 @@ namespace ZombieCityCleaner.Mundo
             "cabana" => "Cabana",
             "oficina" => "Oficina mecânica",
             "sitio" => "Sítio",
+            _ when EhDaFazenda(tipo) => NomeDaFazenda(tipo),   // (o C3: as fazendas, no EspeciaisDeLakewood.Fazenda.cs)
             _ => "Especial",
         };
 
@@ -52,6 +53,7 @@ namespace ZombieCityCleaner.Mundo
                 "cabana" => Cabana(r),
                 "oficina" => Oficina(r),
                 "sitio" => Sitio(r),
+                _ when EhDaFazenda(tipo) => DesenharCasaDaFazenda(tipo, r),   // (o C3; o celeiro dá null: é o PlanoDoCeleiro)
                 _ => null,
             };
             if (d == null) return null;

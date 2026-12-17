@@ -171,7 +171,10 @@ namespace ZombieCityCleaner.Sobreviventes
             {
                 // o militar longe do NavMesh dos jogadores (aparece a 170 m): parado no posto, vê e atira de longe
                 if (DoRefugio && NaTorre) VigiarDaTorre();   // (10/12/2026, a Parte B: M8, o guarda na torre; a plataforma não tem NavMesh)
-                else if (DaBase || naEmboscada) PensarParado();   // (e a emboscada no telhado sem o NavMesh, 18/11/2026)
+                // (11/12/2026, a Parte C, lote 2: o D6a) e os guardas da pedreira nas torres, e os da passarela e dos andaimes da
+                // cidadela: olham, viram e atiram no inimigo do grupo
+                // (12/12/2026, a Parte C, lote 3: o F11b) e o morador de fora da cidade do clã, no quintal: a pose dele
+                else if (DaBase || naEmboscada || DoAcampamento || (grupo != null && grupo.lugar >= 0)) { PensarParado(); AtividadeDoMoradorParado(); }   // (e a emboscada no telhado sem o NavMesh, 18/11/2026)
                 return;
             }
             float agora = Time.time;
@@ -215,14 +218,22 @@ namespace ZombieCityCleaner.Sobreviventes
             // (18/11/2026) no tiroteio, com o inimigo visto há pouco, só o zumbi colado (a 6 m) tira ele da luta
             else if (_zumbi != null && ZumbiAmeaca(_zumbi)
                      && (!combate || agora - grupo.viuEm > 3f || (_zumbi.transform.position - transform.position).sqrMagnitude < 6f * 6f)) LutarComZumbi(agora);
+            // (11/12/2026, a Parte C, lote 2: o D6a) o guarda do refúgio no chão, com um NPC inimigo: o combate de verdade (a
+            // proteção, a rajada, a recarga); quem não é guarda, só com o invasor à vista a 30 m (os outros ficam onde estão)
+            else if (DoRefugio && combate && !NaTorre && grupo.inimigo is Sobrevivente && (EhGuarda || InvasorPerto(out _))) Combater(agora);
             else if (DoRefugio && InvasorPerto(out var invasor)) CombaterOInvasor(agora, invasor);   // (10/12/2026, a Parte B: M8, antes do Aliado)
+            else if (_sentadoDoTeste) SentarNoTeste(agora);   // (11/12/2026, a Parte C, lote 2: a ação 104 do F1, Sobrevivente.Lento.cs)
             else if (DoRefugio) TrabalharNaBase(agora);   // (10/12/2026, a Parte B: M8, Sobrevivente.Refugio.cs)
             else if (Aliado) PensarComoAliado(agora);   // (24/11/2026: o Capitão, Sobrevivente.Escolta.cs)
             else if (combate) Combater(agora);
+            else if (grupo != null && grupo.invasao >= 0) PensarComoInvasor(agora);   // (11/12/2026, a Parte C, lote 2: o invasor e o olheiro, Sobrevivente.Invasao.cs)
             else if (naEmboscada) Aguardar(agora);   // (a emboscada, 18/11/2026: Sobrevivente.Emboscada.cs)
             else if (NaEstrada) FicarNaEstrada(agora);
             else if (DaMata) FicarNaMata(agora);   // (10/12/2026, a Parte B: o acampamento da mata, Sobrevivente.Mata.cs)
-            else if (DoAcampamento || DaBase) FicarNoPosto(agora);
+            else if (DoAcampamento && NaCidadela && PensarNaCidadela(agora)) { }   // (11/12/2026, a Parte C, lote 2: a cidadela, o D7a; false = segue)
+            else if (PensarNaArena(agora)) { }   // (15/12/2026, a Parte C, lote 3: o F12, a plateia e o gladiador; Sobrevivente.Arena.cs; false = segue)
+            else if (PensarComoMorador(agora)) { }   // (12/12/2026, a Parte C, lote 3: o F11b, a agenda das casas do clã, Sobrevivente.Morador.cs; false = segue)
+            else if (DoAcampamento || DaBase || (grupo != null && grupo.lugar >= 0)) FicarNoPosto(agora);   // (11/12/2026, lote 2: e os guardas da pedreira)
             else Explorar(agora);
             Mirar();
             if (_ajoelhado.Value != _querAjoelhar) _ajoelhado.Value = _querAjoelhar;
@@ -241,7 +252,8 @@ namespace ZombieCityCleaner.Sobreviventes
                 Olhar(agora);
             }
             bool combate = grupo != null && grupo.estado == EstadoDoGrupo.Combate && grupo.inimigo != null && grupo.inimigo.AlvoValido;
-            bool luz = CicloDoDia.Noite > 0.5f && !combate;
+            // (11/12/2026, a Parte C, lote 2: o acampamento sem o agente também passa por aqui) no acampamento, só os guardas
+            bool luz = CicloDoDia.Noite > 0.5f && !combate && (!DoAcampamento || DeGuarda);
             if (_luz.Value != luz) _luz.Value = luz;
             _mirandoEm = null;
             if (combate)
@@ -290,7 +302,8 @@ namespace ZombieCityCleaner.Sobreviventes
                 Vector3 para = peito - Olho;
                 float d = para.magnitude;
                 // (o militar vê mais longe: 90 m de dia, e o de sniper 150; à noite, 20)
-                float alcance = DaBase ? Mathf.Lerp(Arma == TipoDeArma.Sniper ? 150f : 90f, 20f, noite) : Mathf.Lerp(50f, 15f, noite);
+                // (11/12/2026, a Parte C, lote 2: e os guardas da pedreira, como os militares)
+                float alcance = DaBase || grupo.lugar >= 0 ? Mathf.Lerp(Arma == TipoDeArma.Sniper ? 150f : 90f, 20f, noite) : Mathf.Lerp(50f, 15f, noite);
                 if (j.Lanterna != null && j.Lanterna.Ligada.Value) alcance = Mathf.Max(alcance, 35f);
                 if (noite > 0.5f && PosteDeLuz.Ilumina(j.transform.position)) alcance = Mathf.Max(alcance, 25f);
                 int discreto = Habilidades.Pontos(j, Habilidade.Discreto);   // (o Discreto, 06/11/2026: 15% e 25% por ponto)
@@ -299,6 +312,7 @@ namespace ZombieCityCleaner.Sobreviventes
                 // os passos: perto, ele ouve de qualquer lado, até atrás de uma parede (correndo, mais longe), e sabe mais ou
                 // menos onde (o grupo vai procurar)
                 float ouvido = (j.Velocidade > 3f ? 20f : j.Velocidade > 0.5f ? 9f : 3f) * (1f - 0.25f * discreto) * Protecao.FatorDosPassos(j);
+                AlcanceDoMorador(j, d, ref alcance, ref ouvido);   // (12/12/2026, a Parte C, lote 3: o F11b, o sono e as paredes da casa; Sobrevivente.Morador.cs)
                 if (d <= ouvido && grupo.estado != EstadoDoGrupo.Combate)
                 {
                     grupo.Ver(j, j.transform.position + new Vector3(Random.Range(-3f, 3f), 0f, Random.Range(-3f, 3f)), this);
@@ -310,6 +324,9 @@ namespace ZombieCityCleaner.Sobreviventes
                 grupo.Ver(j, j.transform.position, this);
                 break;
             }
+            // (11/12/2026, a Parte C, lote 2: o D6a) os NPCs do outro lado (Sobrevivente.Faccao.cs)
+            var lado = Lado;
+            if (lado == LadoDoNpc.Nosso || lado == LadoDoNpc.Rival) OlharOsNpcs();
             // os zumbis: o mais perto que ameaça (vindo atrás dele, ou a menos de 9 m)
             _zumbi = null;
             var zm = ZombieManager.Instancia;
@@ -321,7 +338,9 @@ namespace ZombieCityCleaner.Sobreviventes
             {
                 if (z == null || z.Morto || z.Petrificado || z.NivelAtual == Zumbi.Nivel.Longe) continue;
                 if (z.Distraido) continue;   // (28/11/2026: o Brutamonte do ataque, brotando na beira da rua, ainda não ameaça)
+                if (z.Preso && z.NaJaula) continue;   // (16/12/2026, o conserto do Play, D2 da arena) o preso na jaula da arena não ameaça: o gladiador o atacava pela grade na Chamando
                 float d2 = (z.transform.position - transform.position).sqrMagnitude;
+                if (d2 < RegrasDoLote2.ZumbiAcorda * RegrasDoLote2.ZumbiAcorda) _zumbiPertoEm = agora;   // (11/12/2026, lote 2: acorda o cérebro lento)
                 if (d2 > menor) continue;
                 bool atrasDeMim = ReferenceEquals(z.Alvo, this);
                 if (!atrasDeMim && d2 > semAlvo * semAlvo) continue;
@@ -435,6 +454,13 @@ namespace ZombieCityCleaner.Sobreviventes
         {
             // (18/11/2026) o jogador mais perto que ele vê, se houver; senão, o do grupo
             IAlvoDeZumbi inimigo = _alvoProprio != null && _alvoProprio.AlvoValido ? _alvoProprio : grupo.inimigo;
+            // (12/12/2026, o TA) o NPC inimigo que saiu do mundo (o Despawn: a ação 105, o corpo recolhido) fica no grupo até o
+            // Pensar dele largar; o transform dele dava MissingReferenceException em cada um do grupo
+            if (inimigo == null || (inimigo is Object destruido && destruido == null))
+            {
+                Parar();
+                return;
+            }
             Vector3 alvo = inimigo.transform.position;
             Vector3 peito = alvo + Vector3.up * 1.3f;
             var olho = OlhoAgora;   // (18/11/2026: o olho na pose; agachado ou atrás da quina, ele não vê)
@@ -958,8 +984,14 @@ namespace ZombieCityCleaner.Sobreviventes
             {
                 _feridosAgora.Clear();
                 foreach (var kv in _noOutroNpc) _feridosAgora.Add((kv.Key, kv.Value.regiao, kv.Value.ponto, kv.Value.dano));
-                foreach (var f in _feridosAgora)
-                    if (f.s != null && !f.s.Morto) f.s.LevarTiro(f.r, f.dano * DanoNoJogador, f.p, null, false);
+                // (11/12/2026, a Parte C, lote 2: o D6a) quem atirou, para o Ferir (o grupo do ferido passa a lutar com ele)
+                QuemAtirou = this;
+                try
+                {
+                    foreach (var f in _feridosAgora)
+                        if (f.s != null && !f.s.Morto) f.s.LevarTiro(f.r, f.dano * DanoNoJogador, f.p, null, false);
+                }
+                finally { QuemAtirou = null; }
             }
             TiroRpc((byte)Arma, impactos);
             ZombieManager.Barulho(origem, this);
@@ -996,7 +1028,8 @@ namespace ZombieCityCleaner.Sobreviventes
                     // (28/11/2026, a etapa 3) o aliado (o Capitão na caçamba, "eu cubro a traseira") fere quem é hostil; antes, o
                     // tiro de um NPC parava em outro NPC sem ferir, e o Capitão atirava nos rebeldes à toa
                     var outro = parte.sobrevivente;
-                    if (Aliado && !outro.Morto && outro.grupo != null && outro.grupo.Hostil)
+                    // (11/12/2026, a Parte C, lote 2: o D6a) e o tiro de um lado no outro (o Nosso no Rival e o Rival no Nosso)
+                    if (!outro.Morto && (Inimigos(this, outro) || (Aliado && outro.grupo != null && outro.grupo.Hostil && !outro.Imortal)))
                     {
                         float dano = Armas.Dano(d, hit.distance);
                         if (!_noOutroNpc.TryGetValue(outro, out var antes) || dano > antes.dano) _noOutroNpc[outro] = (parte.regiao, hit.point, dano);
@@ -1007,7 +1040,8 @@ namespace ZombieCityCleaner.Sobreviventes
                 var jogador = hit.collider.gameObject.layer == JogadorRede.CamadaDaCabeca ? hit.collider.GetComponentInParent<JogadorRede>() : hit.collider.GetComponent<JogadorRede>();
                 // (29/11/2026, a pedido: "tirar o dano que o NPC do Capitão dá na gente e nos outros jogadores") o tiro do aliado
                 // (o Capitão, o Gus) passa pelos jogadores sem ferir
-                if (jogador != null && (Aliado || Imortal)) continue;
+                // (11/12/2026, a Parte C, lote 2: a decisão 23.6) e o do nosso lado (os guardas do refúgio e da cidadela amiga)
+                if (jogador != null && (Aliado || Imortal || (Lado == LadoDoNpc.Nosso && grupo != null && !grupo.Hostil))) continue;
                 if (jogador != null && jogador.AlvoValido)
                 {
                     float dano = Armas.Dano(d, hit.distance);
@@ -1117,14 +1151,29 @@ namespace ZombieCityCleaner.Sobreviventes
                 if (autor != null) Reclamar(autor.transform.position);
                 return;
             }
+            // (11/12/2026, a Parte C, lote 2: o D6a) o tiro acorda o cérebro lento; o tiro de um NPC do outro lado põe o grupo
+            // contra quem atirou; o tiro do jogador solta o fogo segurado (antes do Ver dele, lá embaixo)
+            _proximoPensarLento = 0f;
+            var npc = QuemAtirou;
+            if (autor == null && npc != null && grupo != null && Inimigos(this, npc)) grupo.Ver(npc, npc.transform.position, this);
+            if (autor != null && grupo != null) grupo.segurarFogoAte = 0f;
             vida -= dano;
+            if (autor == null && npc != null) LogarAFerida(npc, this, dano);
             // ferir alguém do acampamento deixa o acampamento inteiro contra os jogadores
-            if (autor != null && DoAcampamento) AcampamentosDoMundo.Instancia?.TornarHostil(acampamento, autor);
+            // (11/12/2026, a Parte C, lote 2) a não ser que o D7b trate (o "Cuidado com a mira!" na cidadela amiga)
+            if (autor != null && DoAcampamento)
+            {
+                bool tratado = false;
+                FerirNaCidadela(autor, vida <= 0f, ref tratado);
+                if (!tratado) AcampamentosDoMundo.Instancia?.TornarHostil(acampamento, autor);
+            }
             if (autor != null && NaEstrada) CarrosQuebradosDoMundo.Instancia?.TornarHostil(cena, autor);
             // (10/12/2026, a Parte B) o fogo amigo na mata: o primeiro acerto só avisa; o grupo só parte para cima com o acampamento hostil
             if (autor != null && DaMata) AcampamentosDaMata.Instancia?.AoFerir(mata, autor, vida <= 0f);
             if (autor != null && DoRefugio) RefugioDoMundo.Instancia?.AoFerirORecrutado(this, autor);   // (10/12/2026, a Parte B: M8, o "Sou eu!")
-            if (autor != null && !DoRefugio && !(DaMata && !SobreviventesDoMundo.MataHostil(mata))) grupo?.Ver(autor, autor.transform.position, this);
+            // (11/12/2026, a Parte C, lote 2) e a cidadela amiga, como a mata (o primeiro acerto só avisa)
+            if (autor != null && !DoRefugio && !(DaMata && !SobreviventesDoMundo.MataHostil(mata)) && !(NaCidadela && grupo != null && !grupo.Hostil))
+                grupo?.Ver(autor, autor.transform.position, this);
             else if (vida > 0f && Random.value < 0.3f) Falar(Frase.Zumbis);
             VozDoNpc(vida > 0f ? TipoDeVoz.Golpe : TipoDeVoz.Dor);   // (19/11/2026: a voz)
             if (vida > 0f)

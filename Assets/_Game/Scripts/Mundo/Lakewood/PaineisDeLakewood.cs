@@ -124,7 +124,7 @@ namespace ZombieCityCleaner.Mundo
         // os lotes vazios (o baldio) e a frente das lojas e do posto (o estacionamento)
         void NosLotesDoLakewood(ChaoDeLakewood chao)
         {
-            foreach (var l in chao.Mapa.lotes)
+            foreach (var l in chao.TodosOsLotes)   // (11/12/2026, a Parte C, lote 1: também os lotes em código)
             {
                 bool vazio = l.tipo == UsoDoLote.Vazio;
                 bool comercio = l.tipo == UsoDoLote.Loja || l.tipo == UsoDoLote.Posto;

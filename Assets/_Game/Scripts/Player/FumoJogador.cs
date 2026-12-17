@@ -262,6 +262,12 @@ namespace ZombieCityCleaner.Player
             float t0 = Time.time;
             Vector3 Onde() => _rede != null && _rede.ossoCabeca != null ? _rede.ossoCabeca.position : transform.position + Vector3.up * 1.6f;
             void Tocar(AudioClip c, float volume) => Efeitos.Som(c, Onde(), volume, espacial, 10f);
+            // (17/12/2026, a pedido do Pedro: o sopro numa versão feminina para a personagem mulher)
+            AudioClip SoproDaPessoa()
+            {
+                var g = _rede != null && _rede.Aparencia.Value.EhMulher ? SomGerado.Gravados("Sopro", "sopro_mulher_") : null;
+                return g != null ? g[Random.Range(0, g.Length)] : SomDoFumo.Sopro;
+            }
             IEnumerator Ate(float t) { while (Time.time - t0 < t) yield return null; }
             if (qual == 0)
             {
@@ -274,7 +280,7 @@ namespace ZombieCityCleaner.Player
             else if (qual == 1)
             {
                 yield return Ate(PuxaDe); Tocar(SomDoFumo.Tragada, 0.55f);
-                yield return Ate(Baforada); Tocar(SomDoFumo.Sopro, 0.5f);
+                yield return Ate(Baforada); Tocar(SoproDaPessoa(), 0.5f);
                 if (espacial) Baforar();
             }
         }

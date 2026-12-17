@@ -96,7 +96,7 @@ namespace ZombieCityCleaner.Player
             boca = null;
             if (Inventario == null || bocasCorpo == null || _naMaoEscondida || animadorCorpo == null) return false;
             var item = Inventario.NaMao;
-            if (!Itens.EhArma(item) || Inventario.CarregandoPneu) return false;
+            if (!Itens.EhArma(item) || Inventario.MaosCheias) return false;
             int a = (int)Itens.Arma(item);
             if (a < 0 || a >= bocasCorpo.Length || bocasCorpo[a] == null || !bocasCorpo[a].gameObject.activeInHierarchy) return false;
             // no carro, sentado, morto ou caído o corpo inteiro muda de pose num quadro: a correção sai junto, de uma vez

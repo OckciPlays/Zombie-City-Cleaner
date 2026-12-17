@@ -22,6 +22,12 @@ namespace ZombieCityCleaner.Zombies
 
         AmbienteDoDia _ambiente;
 
+        /// <summary>
+        /// (11/12/2026, a Parte C) O ponto (os pés) está debaixo do milho alto (posto pelo milharal, o C3): é sombra para o sol e
+        /// esconde quem está agachado. Zerado no SubsystemRegistration (ZombieManager.Lugares.cs).
+        /// </summary>
+        public static System.Func<Vector3, bool> SobOMilho;
+
         /// <summary>Dia claro o bastante para o sol petrificar (do meio do amanhecer ao meio do anoitecer).</summary>
         public bool EDia => CicloDoDia.Noite < 0.5f;
 
@@ -67,6 +73,7 @@ namespace ZombieCityCleaner.Zombies
         public bool Exposto(Vector3 pes, float hora)
         {
             if (AreaInterna.Contem(pes)) return false;
+            if (SobOMilho != null && SobOMilho(pes)) return false;   // (a Parte C: o milho alto é sombra)
             Vector3 paraOSol = ParaOSol(hora);
             if (paraOSol.y < 0.05f) return false;   // sem sol
             if (Physics.Raycast(pes + Vector3.up * AlturaDoTesteDoSol, paraOSol, 200f, MascaraDaSombra, QueryTriggerInteraction.Ignore)) return false;

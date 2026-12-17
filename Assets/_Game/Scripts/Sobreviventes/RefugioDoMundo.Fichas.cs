@@ -139,6 +139,7 @@ namespace ZombieCityCleaner.Sobreviventes
         // uma hora inteira do jogo (h: as horas absolutas) para todas as fichas, pela ordem do id
         void UmaHora(int h)
         {
+            InvasaoNoPapel(h);   // (11/12/2026, a Parte C, lote 2: a invasão no papel pendente; antes do "sem fichas", que sai cedo)
             var fichas = Fichas;
             if (fichas == null || fichas.Count == 0) return;
             bool temBase = ConstrucoesNoMundo.NivelDoRefugio() > 0;
@@ -581,7 +582,7 @@ namespace ZombieCityCleaner.Sobreviventes
                     bool repetido = false;
                     foreach (var o in d.fichas) repetido |= o.id == r.id;
                     if (repetido) continue;
-                    var origem = r.origem >= 0 && r.origem <= (int)OrigemDoNpc.Mata ? (OrigemDoNpc)r.origem : OrigemDoNpc.Nenhuma;
+                    var origem = r.origem >= 0 && r.origem <= (int)OrigemDoNpc.Base ? (OrigemDoNpc)r.origem : OrigemDoNpc.Nenhuma;   // (11/12/2026, a Parte C, lote 2: até a Base)
                     d.fichas.Add(new FichaNaRede
                     {
                         id = (ushort)r.id,

@@ -29,6 +29,7 @@ namespace ZombieCityCleaner.Loot
             // o Lúcio-Oco, de olhos brancos; o Guardião, albino, de olhos rosados
             Item.LucioOco => Peixe(0.7f, 0.1f, (0, 9), (3, 5), (5, 13), cabeca: 1.5f, olho: (14, 11)),
             Item.Guardiao => Peixe(1.4f, 0.2f, (15, 11), (14, 11), (5, 13), bigodes: true, cabeca: 1.3f, olho: (13, 11)),
+            Item.PeixeMistico => Peixe(1.3f, 0.2f, (0, 9), (3, 5), (5, 13), cabeca: 1.3f, olho: (14, 11)),   // (16/12/2026)
             _ => null,
         };
 

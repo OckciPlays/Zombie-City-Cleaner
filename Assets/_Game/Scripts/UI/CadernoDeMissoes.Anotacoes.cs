@@ -215,6 +215,7 @@ namespace ZombieCityCleaner.UI
                 }
             }
             LinhasDoRefugio(dir.x + margem, largura, altura, ref yd);   // (10/12/2026, a Parte B)
+            LinhasDasInvasoes(dir.x + margem, largura, altura, ref yd);   // (11/12/2026, a Parte C, lote 2: CadernoDeMissoes.Invasao.cs)
             if (feitas > 0)
             {
                 yd += altura;

@@ -34,6 +34,17 @@ namespace ZombieCityCleaner.Sobreviventes
         /// <summary>(10/12/2026, a Parte B) O acampamento da mata (AcampamentosDaMata; -1: nenhum) e o refúgio (os recrutados).</summary>
         public int mata = -1;
         public bool refugio;
+        /// <summary>(11/12/2026, a Parte C, lote 2: o D6a) O número da invasão (o InvasoesDoMundo); -1 fora dela.</summary>
+        public int invasao = -1;
+        /// <summary>O índice do lugar da Parte C de onde o grupo é (a pedreira; o lote 3); -1: nenhum.</summary>
+        public int lugar = -1;
+        /// <summary>Até quando (Time.time) o grupo não entra em combate com jogador (a pedreira, os olheiros): a trava do Ver.</summary>
+        public float segurarFogoAte;
+        /// <summary>Os dois olheiros do clã: não brigam primeiro, e ninguém do refúgio os vê (quem acha é o jogador).</summary>
+        public bool olheiros;
+        /// <summary>O jogador visto com o fogo segurado, e quando (para o log e o lote 3).</summary>
+        public IAlvoDeZumbi avistado;
+        public float avistadoEm = -99f;
         /// <summary>Quantos ainda vão nascer (16/11/2026: o grupo nasce um por quadro, SobreviventesDoMundo.NascerUm).</summary>
         public int nascendo;
         public readonly List<Sobrevivente> membros = new List<Sobrevivente>();
@@ -60,7 +71,10 @@ namespace ZombieCityCleaner.Sobreviventes
         public void Reservar(Vector3 p, Sobrevivente eu) => _protecoes[eu] = p;
         float _proximoDestino;
         // (as pessoas do acampamento não fogem: estão em casa; os do carro quebrado não largam o carro; os militares, a base)
-        public bool Fugindo => acampamento < 0 && cena < 0 && baseMilitar < 0 && mata < 0 && !refugio && quantos >= 2 && Vivos == 1 && nascendo == 0;
+        // (11/12/2026, a Parte C, lote 2: o D6a) os guardas da pedreira também não largam o posto; e a invasão foge com metade
+        // morta (os olheiros, não)
+        public bool Fugindo => (acampamento < 0 && cena < 0 && baseMilitar < 0 && mata < 0 && lugar < 0 && !refugio && quantos >= 2 && Vivos == 1 && nascendo == 0)
+            || (invasao >= 0 && !olheiros && quantos >= 2 && nascendo == 0 && Vivos <= quantos * RegrasDoLote2.FogeComMetade);
 
         /// <summary>
         /// Contra os jogadores: o grupo de busca e os militares, sempre; o acampamento, depois que alguém feriu um deles; os
@@ -104,6 +118,14 @@ namespace ZombieCityCleaner.Sobreviventes
         public void Ver(IAlvoDeZumbi quem, Vector3 onde, Sobrevivente quemViu)
         {
             if (quem == null || !quem.AlvoValido) return;
+            // (11/12/2026, a Parte C, lote 2: o D6a) o fogo segurado (a pedreira, os olheiros): o jogador é visto, mas o grupo
+            // não briga com ele (esta é a única porta para o combate)
+            if (quem is JogadorRede && Time.time < segurarFogoAte)
+            {
+                avistado = quem;
+                avistadoEm = Time.time;
+                return;
+            }
             bool novo = estado != EstadoDoGrupo.Combate || inimigo != quem;
             inimigo = quem;
             ondeViu = onde;
@@ -122,7 +144,8 @@ namespace ZombieCityCleaner.Sobreviventes
                 inimigo = null;
                 temDestino = false;
             }
-            if (acampamento >= 0 || cena >= 0 || baseMilitar >= 0 || emboscada || mata >= 0 || refugio) return;   // o acampamento, o carro quebrado e a base não exploram: cada um no seu posto
+            if (acampamento >= 0 || cena >= 0 || baseMilitar >= 0 || emboscada || mata >= 0 || refugio
+                || invasao >= 0 || lugar >= 0) return;   // (11/12/2026, a Parte C, lote 2: a invasão e os guardas da pedreira também não)   // o acampamento, o carro quebrado e a base não exploram: cada um no seu posto
             var lider = Lider;
             if (estado != EstadoDoGrupo.Explorando || lider == null) return;
             bool chegou = temDestino && Vector3.Distance(lider.transform.position, destino) < 2.5f;

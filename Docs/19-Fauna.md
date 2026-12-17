@@ -556,6 +556,24 @@ cada animal ficaria em um corpo, ou dividiria o mesmo".
   - No máximo houve 2 bandos e 12 urubus no mundo. Nenhum terceiro bando apareceu.
 - **Conferido também:** os sons carregaram (urubu 8, ganso 7, braçadas 4), e o log teve 0 erros.
 
+### O ganso novo (17/12/2026, a pedido)
+
+O Pedro fez um ganso branco novo no Tripo (de asa aberta, com o rig automático do Tripo) e pediu as asas batendo no voo,
+como nas outras aves novas (o pato, o urubu e a águia, que vêm do `aves_prontas.py` da sessão das aves, em
+`D:\teste blender\Fauna\scripts`, e do menu **Zombie City Cleaner > Fauna > Montar as aves novas**).
+- **O Blender** (`D:\Zombiegame\Trabalho-Claude\ganso\scripts\ganso_pronto.py`, o mesmo método): os ossos do Tripo
+  com os nomes do jogo (o `Right` do Tripo fica em +X, que é a esquerda do bicho; as duas caudas viraram a `Cauda_1`), o
+  tamanho do jogo (0,8 m de comprimento: 1,24 m de envergadura, 0,85 m até o alto da cabeça), a textura de 1024 e as
+  ações `Ganso_Aberta`, `Ganso_AsaFechada` e `Ganso_Bater`. Na asa fechada, a ponta e as penas também vão para trás (sem
+  isso, ficavam de lado).
+- **No jogo:** `Art/Fauna/Aves/Ganso.fbx` e `Ganso_Cor.png`, a entrada "Ganso" no `Aves/Medidas.json` e a linha no
+  `ModelosDosBichos.NomeDoPronto` (a fêmea, a 0,92 do macho). O outro modelo que o Pedro mandou (o ganso de asa fechada,
+  sem rig) ficou só como referência da asa fechada, em `D:\Zombiegame\Trabalho-Claude\ganso\fontes`.
+- **Conferido** (o menu Montar as aves novas: as 18 peças da asa com a pose fechada; o laboratório de poses no editor; e o
+  Play, com 0 erros, fotos em `D:\Zombiegame\Trabalho-Claude\ganso\play3`): no lago, os 10 gansos de asa fechada; no
+  V do F1, os 7 a ~55 m batendo as asas, com as pernas penduradas. Já era assim antes: na água, o ganso e o pato boiam com
+  as patas por cima da superfície (o corpo não afunda).
+
 ## O que ficou para depois
 
 - O "derrubar" do urso é o empurrão com o tremor (o jogador não fica caído no chão: não há queda sem morrer no jogo).

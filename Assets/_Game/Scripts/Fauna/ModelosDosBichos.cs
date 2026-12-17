@@ -24,6 +24,8 @@ namespace ZombieCityCleaner.Fauna
         public readonly List<Transform> cauda = new List<Transform>();
         public readonly List<Transform> orelhas = new List<Transform>();
         public readonly List<Transform> asas = new List<Transform>();
+        /// <summary>(15/12) A asa fechada das aves novas (null nas outras: a asa fica no repouso quando não voa).</summary>
+        public AsasDoModelo asaFechada;
         /// <summary>Os gomos da cobra (e o corpo do peixe), do primeiro ao último.</summary>
         public readonly List<Transform> gomos = new List<Transform>();
         /// <summary>(14/11) A boca (presa na cabeça, nos eixos do bicho: a carga do castor e o salmão do urso) e a barriga
@@ -115,6 +117,8 @@ namespace ZombieCityCleaner.Fauna
             if (!_prontos.TryGetValue(nome, out var prefab))
             {
                 prefab = Resources.Load<GameObject>("Fauna/" + nome);
+                // (15/12) as aves novas ainda sem o prefab (falta rodar Fauna > Montar as aves novas): as do Tripo
+                if (prefab == null && nome.StartsWith("Aves/")) prefab = Resources.Load<GameObject>("Fauna/Tripo/" + nome.Substring(5));
                 _prontos[nome] = prefab;
             }
             if (prefab == null) return null;
@@ -135,6 +139,7 @@ namespace ZombieCityCleaner.Fauna
             foreach (var n in new[] { "Orelha.L", "Orelha.R" }) if (O(n) != null) m.orelhas.Add(O(n));
             foreach (var n in new[] { "Asa.L", "Asa.R" }) if (O(n) != null) m.asas.Add(O(n));   // a esquerda primeiro (a AnimacaoDoBicho.Ave)
             if (O("Pescoco_2") != null) m.gomos.Add(O("Pescoco_2"));   // o pescoço de cima acompanha o de baixo
+            m.asaFechada = go.GetComponent<AsasDoModelo>();
             var d = Especies.De(e);
             // os animais do Tripo: as medidas do modelo (do Blender) dão os colisores, a boca e a altura
             var med = go.GetComponent<MedidasDoModelo>();
@@ -192,9 +197,10 @@ namespace ZombieCityCleaner.Fauna
                 case Especie.Castor: return ("Tripo/Castor", Rel(Variante.Adulto));
                 case Especie.Guaxinim: return ("Tripo/Guaxinim", Rel(Variante.Adulto));
                 case Especie.Gamba: return ("Tripo/Gamba", Rel(Variante.Adulto));
-                case Especie.Pato: return ("Tripo/Pato", Rel(Variante.Adulto));
-                case Especie.Aguia: return ("Tripo/Aguia", Rel(Variante.Adulto));
-                case Especie.Urubu: return ("Tripo/Urubu", Rel(Variante.Adulto));
+                case Especie.Pato: return ("Aves/Pato", Rel(Variante.Adulto));
+                case Especie.Aguia: return ("Aves/Aguia", Rel(Variante.Adulto));
+                case Especie.Urubu: return ("Aves/Urubu", Rel(Variante.Adulto));
+                case Especie.Ganso: return ("Aves/Ganso", Rel(Variante.Adulto));   // (17/12/2026, o ganso branco novo do Pedro; a fêmea menor)
                 case Especie.Peru: return ("Tripo/Peru", Rel(Variante.Adulto));
                 case Especie.Sapo: return ("Tripo/Sapo", Rel(Variante.Adulto));
                 default: return (null, 1f);

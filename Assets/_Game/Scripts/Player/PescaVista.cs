@@ -40,7 +40,7 @@ namespace ZombieCityCleaner.Player
             }
             var v = _inventario.BoiaNaRede.Value;
             var fase = (PescaJogador.Fase)Mathf.FloorToInt(v.w + 0.001f);   // (a fração do w é a força na vara: VaraQueEntorta)
-            bool comVara = _inventario.NaMao == Item.VaraDePesca;
+            bool comVara = Varas.EhVara(_inventario.NaMao);
             if (fase == PescaJogador.Fase.Parado || !comVara || !LinhaDaPesca.PontaNoCorpo(_rede, out var ponta))
             {
                 _fase = PescaJogador.Fase.Parado;
@@ -57,7 +57,7 @@ namespace ZombieCityCleaner.Player
                 {
                     if (_plop == null) _plop = PescaJogador.GerarPlop();
                     float forca = fase == PescaJogador.Fase.Mordendo ? 0.8f : fase == PescaJogador.Fase.Beliscando ? 0.12f : 0.5f;
-                    Efeitos.Som(_plop, ponto, forca, true, 20f);
+                    PescaJogador.SomDaPesca(fase == PescaJogador.Fase.Mordendo ? "briga_" : "isca_", ponto, forca, true, 20f, _plop);   // (17/12/2026: os gravados)
                     AguaNaSuperficie.Onda(ponto, fase == PescaJogador.Fase.Mordendo ? 0.8f : fase == PescaJogador.Fase.Beliscando ? 0.3f : 0.6f);
                     if (fase == PescaJogador.Fase.Mordendo) AguaNaSuperficie.Respingo(ponto, 6, 0.35f);
                 }

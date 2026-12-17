@@ -306,3 +306,36 @@ Pausas para o Pedro testar depois de 1 a 3 e depois do resto.
 - Os testes antigos em `_TestesDoClaude` que ligam e desligam a terceira pessoa pelo `Ligada` (a pé, agora não muda nada).
 - Não há tecla para religar a primeira pessoa a pé (é a constante).
 - O medo: a terceira pessoa deixa ver por cima dos muros; conferir nas fotos.
+
+## A primeira pessoa na pesca e no caiaque (16/12/2026)
+
+A pedido do Pedro ("na pesca eu quero que deixe em primeira pessoa também, igual o mecanismo do carro"; "o caiaque também
+pode ter primeira pessoa"): com uma vara na mão a pé, e sentado no caiaque, o V troca entre a terceira e a primeira pessoa,
+como no carro. A primeira pessoa é a que a pesca já tinha (os braços da vara, a linha saindo da ponta na tela); no caiaque,
+a do remo de 07/11 (o corpo sem a cabeça).
+
+- O código: `Player/CameraTerceiraPessoa.Pesca.cs` (a escolha `PrimeiraNaPesca`, o `PodeTrocarNaPesca`, o aviso "V: 1ª
+  pessoa"/"V: de fora") e três trocas no `CameraTerceiraPessoa.cs`; no `JogadorRede.CorpoDoDono`, o peixe pesado no corpo
+  tratado como o pneu. Nada pela rede.
+- A escolha é uma só para a pesca e o caiaque, separada da do carro, e começa cada Play na terceira pessoa.
+- Volta à terceira (e o V não troca): sem vara a pé, com arma, com o pneu ou o peixe pesado nas mãos (também sentado), nadando,
+  na proteção, no craft, caído. Sacar a vara de novo volta à escolha lembrada.
+- Testado no Play (3 rodadas, `Trabalho-Claude\pesca_primeira_pessoa\teste_play`): o lance, a boia, a briga e a pegada nas
+  duas vistas, trocar com a boia na água e no meio da briga, o caiaque remando e pescando, o carro e a pistola como antes.
+- Para o Pedro: na primeira pessoa no caiaque, olhando para trás (até 150°), o ombro e a mochila cobrem metade da tela.
+- O giro limitado (16/12/2026, o Pedro: "limitar o giro"): na primeira pessoa no caiaque o olhar vai até 110° para os
+  lados (`PassageiroDoCaiaque.GiroNaPrimeira`); na terceira, 150°. Trocar pelo V olhando a 150° já sai a 110°, sem deslizar.
+  Com a vara a 110° a tela fica limpa; remando, o ombro e a manga ainda cobrem 4–25% da tela (quase igual de 60° a 110°):
+  em 17/12 o Pedro decidiu deixar como está.
+  Testado no Play (`Trabalho-Claude\nado_e_caiaque`).
+
+## O nado sem o sapo (16/12/2026)
+
+O Pedro: "as pernas abrem demais, parece um sapo". O `Nadar.anim` e o `Boiar.anim` (do Blender, `agua_animacoes.py`) tinham
+a pernada de peito: os joelhos abriam até 0,73 m nadando e 0,79 m boiando (o quadril mede 0,19 m). Agora as pernas são
+reescritas na Unity pelo `Editor/MontagemDaAgua.PernasDoNado.cs` (menu "Zombie City Cleaner > Jogador > Corrigir as pernas
+do nado", e no fim do "Montar o nado e a remada", para o sapo não voltar): no Nadar, a pernada alternada de crawl, pequena,
+3 batidas de cada perna por braçada; no Boiar, as pernas juntas pedalando. Os braços, o tronco e o quadril não mudaram
+(ainda o nado de peito). Os números ficam nas structs `PernasDoNadar` e `PernasDoBoiar`. Joelhos a 0,22 m, coxas abrindo 2–3°.
+Testado no Play (nadar, rápido, boiar, mergulho, entrar e sair, visto por outro jogador); as cópias de antes em
+`Trabalho-Claude\nado_e_caiaque\antes`.

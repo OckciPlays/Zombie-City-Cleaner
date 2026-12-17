@@ -139,6 +139,9 @@ namespace ZombieCityCleaner.Sobreviventes
                 });
             }
             if (lista.Count == 0) return;
+            // (11/12/2026, a Parte C, lote 1: o C5; o projeto, 13.4) o acampamento que ficou dentro de um lugar da Parte C (a caixa
+            // dele mais 80 m: um save de antes das 8 fazendas) é sorteado de novo, com o estado inicial
+            AcampamentosDaMata.ForaDosLugares(lista);
             var acampamentos = AcampamentosDaMata.Instancia;
             if (acampamentos != null) acampamentos.GuardarDoSave(lista);
             else Debug.LogWarning("[Mata] O save tem acampamentos da mata, mas o AcampamentosDaMata não está no objeto do mundo.");

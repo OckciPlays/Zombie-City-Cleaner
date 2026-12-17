@@ -502,7 +502,7 @@ namespace ZombieCityCleaner.Player
             }
             // com o pneu nas mãos (pesado): devagar, sem correr nem pular
             if (_inventario == null) _inventario = GetComponent<InventarioJogador>();
-            bool pesado = _inventario != null && _inventario.CarregandoPneu;
+            bool pesado = _inventario != null && _inventario.MaosCheias;
             if (pesado) correr = pular = false;
             // abaixar (o C): abaixa e levanta. Abaixado, o Espaço só levanta (sem pular) e o correr levanta e corre; sem
             // lugar em cima para levantar, ele continua abaixado

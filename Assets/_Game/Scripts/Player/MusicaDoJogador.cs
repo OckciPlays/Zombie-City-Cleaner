@@ -165,7 +165,7 @@ namespace ZombieCityCleaner.Player
 
         bool PodeTocar() =>
             (_rede.Vida == null || !_rede.Vida.Caido.Value) && (_rede.Passageiro == null || !_rede.Passageiro.NoCarro)
-            && (_rede.Inventario == null || !_rede.Inventario.CarregandoPneu)   // (com o pneu nas mãos, não: 05/12/2026)
+            && (_rede.Inventario == null || !_rede.Inventario.MaosCheias)   // (com o pneu nas mãos, não: 05/12/2026)
             && !(_rede.TryGetComponent<MovimentoPrimeiraPessoa>(out var mov) && mov.Nadando);
 
         /// <summary>

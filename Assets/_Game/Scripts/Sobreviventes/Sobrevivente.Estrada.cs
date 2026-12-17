@@ -33,7 +33,14 @@ namespace ZombieCityCleaner.Sobreviventes
         public bool Ajoelhado => IsSpawned && _ajoelhado.Value;
 
         /// <summary>No anfitrião, antes do Spawn: já nasce ajoelhado na roda (de longe, antes do NavMesh ficar pronto).</summary>
-        internal void NascerAjoelhado() => _ajoelhado.Value = true;
+        internal void NascerAjoelhado()
+        {
+            // (11/12/2026, a Parte C, lote 1) antes do Spawn, guardado: o OnNetworkSpawn escreve (sem o aviso da NetworkVariable)
+            if (IsSpawned) _ajoelhado.Value = true;
+            else _ajoelhadoInicial = true;
+        }
+
+        bool _ajoelhadoInicial;
 
         void AoMudarAjoelhado(bool antes, bool depois) => MostrarArma();
 

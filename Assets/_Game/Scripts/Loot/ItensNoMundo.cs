@@ -185,6 +185,13 @@ namespace ZombieCityCleaner.Loot
             return k < 0 ? Item.Nada : _itens[k].item;
         }
 
+        /// <summary>As cores do item do chão (16/12/2026: o peso e a espécie do peixe).</summary>
+        public ulong CoresDe(ushort id)
+        {
+            int k = Indice(id);
+            return k < 0 ? 0UL : _itens[k].cores;
+        }
+
         /// <summary>As balas do item (da caixa, ou do pente da arma).</summary>
         public int Quantidade(ushort id)
         {
@@ -247,6 +254,9 @@ namespace ZombieCityCleaner.Loot
         /// <summary>A malha do item do saque (null: não é um, ou ainda não foi montada).</summary>
         public Mesh MalhaDoLoot(Item item)
         {
+            // (16/12/2026) os peixes com modelo de verdade (PeixesDosModelos), no lugar das caixinhas e do loot.py
+            var peixe = PeixesDosModelos.MalhaDo(item);
+            if (peixe != null) return peixe;
             int k = Itens.IndiceDoLoot(item);
             var m = malhasDeLoot != null && k >= 0 && k < malhasDeLoot.Length ? malhasDeLoot[k] : null;
             // as melhorias das armas de sucata (10/11/2026) vêm do Resources/MelhoriasDaSucata (as cenas ainda não têm)
@@ -281,6 +291,8 @@ namespace ZombieCityCleaner.Loot
         {
             var roupas = Itens.EhRoupa(item) ? Roupas.ItensDasRoupas.Carregar() : null;
             if (roupas != null) return roupas.material;
+            var peixe = PeixesDosModelos.MaterialDo(item);   // (16/12/2026: o peixe com a textura dele)
+            if (peixe != null) return peixe;
             int m = Itens.Modelo(item), e = Itens.Equipamento(item), mun = Itens.IndiceDaMunicao(item), pc = Itens.IndiceDaPeca(item);
             var proprio = m >= 0 && e < 0 && mun < 0 && pc < 0 ? Itens.MaterialProprio(m) : null;
             return proprio != null ? proprio : material;
@@ -305,10 +317,13 @@ namespace ZombieCityCleaner.Loot
         void Montar(ItemNoChaoNaMira o, ItemNoChao it)
         {
             o.item = it.item;
-            var malha = MalhaDe(it.item);
+            // (16/12/2026) o peixe: o modelo pelas cores (a espécie do místico novo, o mutante)
+            bool mistico = Player.JeitoDoPeixe.EhDaVara(it.item);
+            var malha = (mistico ? PeixesDosModelos.MalhaDo(it.item, it.cores) : null) ?? MalhaDe(it.item);
             o.GetComponent<MeshFilter>().sharedMesh = malha;
             var render = o.GetComponent<MeshRenderer>();
-            render.sharedMaterials = MateriaisDe(it.item);
+            var daEspecie = mistico ? PeixesDosModelos.MaterialDo(it.item, it.cores) : null;
+            render.sharedMaterials = daEspecie != null ? new[] { daEspecie } : MateriaisDe(it.item);
             // a roupa com as cores dela
             var roupas = Itens.EhRoupa(it.item) ? Roupas.ItensDasRoupas.Carregar() : null;
             if (roupas != null) roupas.Pintar(render, it.item, it.cores);
@@ -346,6 +361,8 @@ namespace ZombieCityCleaner.Loot
         {
             var inventario = quem.Inventario;
             if (inventario == null || mundo.Do(id) == Item.Nada) return null;
+            ulong cores = mundo.CoresDe(id);   // (16/12/2026: o peixe grande vai nas duas mãos)
+            if (Player.PeixeNaMochila.Pesado(item, cores)) return inventario.DicaDoPeixePesado(item, cores);
             return inventario.DicaDePegar(item, Itens.EmPilha(item) || Itens.EhArma(item) || Itens.ComEstado(item) ? mundo.Quantidade(id) : -1);
         }
 

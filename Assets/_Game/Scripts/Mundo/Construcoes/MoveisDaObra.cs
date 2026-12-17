@@ -40,8 +40,17 @@ namespace ZombieCityCleaner.Mundo
         /// variedades).
         /// </summary>
         public const int Mercado = 1002, VinteQuatroHoras = 1003, Armas = 1004, Roupas = 1005, Ferragens = 1006, Esportes = 1007, Variedades = 1008;
-        /// <summary>O galpão da zona industrial (23/11/2026): as estantes de aço, as caixas e o escritório.</summary>
-        public const int Galpao = 1009;
+        /// <summary>
+        /// O galpão da zona industrial (23/11/2026): as estantes de aço, as caixas e o escritório. E as unidades dos lugares
+        /// (11/12/2026, a Parte C do Docs/33, lote 1): a fazenda, a base militar, a usina e o rival (os baús e os caixotes:
+        /// SaqueDoLugar; os móveis antigos deles: CatalogoDoSaque.RegraDaLoja).
+        /// </summary>
+        public const int Galpao = 1009, Fazenda = 1010, Militar = 1011, Usina = 1012, Rival = 1013;
+        /// <summary>
+        /// (12/12/2026, a Parte C, lote 3: o F10b) O comando do Fort Crowley (o S5): a regra da base militar, com as armas reais 5 vezes
+        /// mais (SaqueDoLugar.FatorDasArmas), e o caixote de armas.
+        /// </summary>
+        public const int MilitarForte = 1014;
         /// <summary>A unidade é de loja (a farmácia, o hospital), não uma moradia.</summary>
         public bool DeLoja => unidade >= Farmacia;
         /// <summary>O ponto foi espelhado (<see cref="Espelhado"/>): o móvel antigo é desenhado espelhado, e os lugares dele também.</summary>
@@ -254,6 +263,11 @@ namespace ZombieCityCleaner.Mundo
             nameof(TipoDeLoja.VinteQuatroHoras) or nameof(TipoDeLoja.Conveniencia) => PontoDeMovel.VinteQuatroHoras,
             nameof(TipoDeLoja.Armas) => PontoDeMovel.Armas,
             nameof(TipoDeLoja.Comum) => PontoDeMovel.Roupas + (int)(((uint)semente >> 5) % 4u),
+            // os lugares da Parte C (11/12/2026, lote 1)
+            "fazenda" => PontoDeMovel.Fazenda,
+            "militar" => PontoDeMovel.Militar,
+            "usina" => PontoDeMovel.Usina,
+            "rival" => PontoDeMovel.Rival,
             _ => 0,
         };
 

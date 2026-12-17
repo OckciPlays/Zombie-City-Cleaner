@@ -34,6 +34,10 @@ namespace ZombieCityCleaner.Mundo
         // ponto dentro dele (NaN fora): o vale de um rio não leva a ilha para baixo dela
         bool[] _noLago;
         float[] _aguaDoLago;
+        // (15/12/2026, a água flutuando no colo oeste da represa) o piso da beira de cada lago, nos pontos de fora até 400 m dele
+        // (NaN longe): a altura que a margem ficou, no máximo a água + 0,5 m. O vale de um rio que não cai num lago (o Lakewood
+        // River, abaixo da barragem) não baixa o chão para baixo disso
+        float[] _beiraDosLagos;
 
         /// <summary>A direção perpendicular à crista da barragem, para fora do lago (a jusante).</summary>
         public Vector2 Jusante { get; private set; } = Vector2.down;
@@ -254,6 +258,8 @@ namespace ZombieCityCleaner.Mundo
                     _noLago = new bool[n];
                     _aguaDoLago = new float[n];
                     Array.Fill(_aguaDoLago, float.NaN);
+                    _beiraDosLagos = new float[n];
+                    Array.Fill(_beiraDosLagos, float.NaN);
                 }
                 var lg = lago;
                 float larguraDoCanal = Mathf.Max(1f, d.larguraDoCanal), funduraDoCanal = d.funduraDoCanal;
@@ -301,6 +307,11 @@ namespace ZombieCityCleaner.Mundo
                         if (h > nivel + 0.5f) h = nivel + 0.5f + (h - nivel - 0.5f) * perfil;
                         else if (ddp < 400f) h = Mathf.Lerp(nivel + 0.5f, h, Geo.Suave(150f, 400f, ddp));
                         Alturas[k] = h;
+                        if (ddp < 400f)
+                        {
+                            float pisoDaBeira = Mathf.Min(h, nivel + 0.5f);
+                            _beiraDosLagos[k] = float.IsNaN(_beiraDosLagos[k]) ? pisoDaBeira : Mathf.Max(_beiraDosLagos[k], pisoDaBeira);
+                        }
                     }
                 });
             }
@@ -428,6 +439,11 @@ namespace ZombieCityCleaner.Mundo
                         float abre = AberturaEm(t, larg) * (1f + 4f * (_montanha != null ? _montanha[kk] : 0f));
                         float fora = Mathf.Max(0f, dd - beira) / abre;
                         h = piso + (h - piso) * (1f - Mathf.Exp(-fora * fora));
+                        // (15/12/2026, a pedido: "perto da represa, a água fica flutuando sem chão embaixo") na serra o vale do
+                        // Lakewood River abre mais de 1 km e baixava o colo oeste da represa, ao lado do reservatório, até 4 m
+                        // abaixo da água: a malha do lago (que passa da margem) ficava no ar. A beira do lago fica
+                        if (!desemboca && _beiraDosLagos != null && !float.IsNaN(_beiraDosLagos[kk]))
+                            h = Mathf.Max(h, Mathf.Min(Alturas[kk], _beiraDosLagos[kk]));
                     }
                     else if (!noLago && dd < beira + 30f)
                         // o chão baixo junto do rio sobe até o alto do barranco (as margens ficam acima da água)

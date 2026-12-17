@@ -56,6 +56,8 @@ namespace ZombieCityCleaner.Player
         InputAction _olhar, _interagir, _mover;
         bool _ccLigado = true, _semMaos, _remoLocal, _avisouDoRemo;
         float _yaw, _pitch, _sentouEm, _paradoDesde;
+        /// <summary>O giro máximo para os lados na primeira pessoa (16/12/2026); na terceira, 150°.</summary>
+        public const float GiroNaPrimeira = 110f;
         int _temLugar = -1, _temRemando = -1;
         Animator _animadorVisto;
         GameObject _bracosRemando;
@@ -317,6 +319,9 @@ namespace ZombieCityCleaner.Player
                 _yaw = Mathf.Clamp(_yaw + o.x, -150f, 150f);
                 _pitch = Mathf.Clamp(_pitch - o.y, -60f, 75f);
             }
+            // (16/12/2026, a pedido do Pedro: "limitar o giro") na primeira pessoa (o V no caiaque, CameraTerceiraPessoa.Pesca),
+            // até 110° para os lados, como o carro com algo na mão: olhando mais para trás, o ombro e a mochila cobriam meia tela
+            if (_rede != null && !_rede.EmTerceiraPessoa) _yaw = Mathf.Clamp(_yaw, -GiroNaPrimeira, GiroNaPrimeira);
             // o corpo acompanha este olhar (como no carro, 07/11/2026: senão ficava o do momento de entrar)
             if (_rede != null && _rede.IsOwner && Mathf.Abs(_rede.Pitch.Value - _pitch) > 0.5f) _rede.Pitch.Value = _pitch;
             if (_cabeca != null)
